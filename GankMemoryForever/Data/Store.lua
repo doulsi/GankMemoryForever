@@ -27,7 +27,7 @@ local function recentDuplicate(db, ev)
   local n = #db.events
   for i = n, math.max(1, n - 20), -1 do
     local e = db.events[i]
-    if ev.t - e.t > GMF.Schema.DEDUPE_WINDOW then break end
+    if e.t > ev.t or ev.t - e.t > GMF.Schema.DEDUPE_WINDOW then break end
     if e.type == ev.type and e.name == ev.name then return true end
   end
   return false

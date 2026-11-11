@@ -266,3 +266,20 @@ for _, l in ipairs(GMF.errors) do
 end
 ok(sawRegErr, "refused registration is logged to /gmf errors")
 ok(#GMF.Events.regErrors > 0, "refused registration recorded in regErrors")
+
+-- regression: the Forever client's sandbox has NO `os` global
+-- ("attempt to index global 'os' (a nil value)") — nothing may touch os.*
+local realOs = os
+os = nil
+local okH = pcall(GMF.UnitEvents.onUnitHealth, "target", nil)
+eq(okH, true, "onUnitHealth works with os = nil (GetTime fallback)")
+local okL = pcall(function()
+  for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_LOGIN") end
+end)
+eq(okL, true, "PLAYER_LOGIN/prune works with os = nil")
+local okC = pcall(GMF.ChatCombat.onChat, "CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT", "X hits you for 1.", "X")
+eq(okC, true, "chat combat tracking works with os = nil")
+local okR = pcall(GMF.recordEvent, { type = "kill", name = "NoOs", t = GMF.now() })
+eq(okR, true, "recordEvent works with os = nil")
+eq(type(GMF.date("%Y", GMF.now())), "string", "GMF.date works with os = nil")
+os = realOs

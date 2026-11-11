@@ -16,7 +16,7 @@ function GMF.Slash.test(rest)
       class = class,
       faction = myF == "Horde" and "Alliance" or "Horde",
       level = myL,
-      t = os.time(),
+      t = GMF.now(),
     }
   end
   GMF.recordEvent({

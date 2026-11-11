@@ -9,7 +9,7 @@ GMF.Schema.CACHE_TTL = 3600
 
 function GMF.Schema.newEvent(o)
   return {
-    t = o.t or os.time(),
+    t = o.t or GMF.now(),
     type = o.type,
     name = o.name or "",
     class = o.class,

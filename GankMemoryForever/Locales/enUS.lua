@@ -30,6 +30,24 @@ function GMF.recordEvent(ctx)
   end
 end
 
+-- Safe clock. The Forever client's Lua sandbox can lack the whole `os`
+-- global ("attempt to index global 'os' (a nil value)"), so never touch os.*
+-- directly: prefer the global time()/date(), then os.time/os.date if present,
+-- then GetTime() (client seconds). Within one session the source is stable;
+-- across sessions the store dedupe ignores non-monotonic timestamps.
+function GMF.now()
+  if type(time) == "function" then return time() end
+  if os and type(os.time) == "function" then return os.time() end
+  if type(GetTime) == "function" then return GetTime() end
+  return 0
+end
+
+function GMF.date(fmt, t)
+  if type(date) == "function" then return date(fmt, t) end
+  if os and type(os.date) == "function" then return os.date(fmt, t) end
+  return tostring(t)
+end
+
 -- ring buffer of the last errors caught by the addon, dumped with /gmf errors
 GMF.errors = {}
 local ERROR_LOG_MAX = 20

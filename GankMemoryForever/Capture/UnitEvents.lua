@@ -36,7 +36,7 @@ end
 
 function GMF.UnitEvents.onUnitHealth(unit, t)
   if unit == nil or GMF.isSecret(unit) then return end
-  t = t or os.time()
+  t = t or GMF.now()
   local dead = isDead(unit)
   local wasDead = unitDead[unit] == true
   unitDead[unit] = dead
@@ -63,7 +63,7 @@ end
 function GMF.UnitEvents.onPlayerDead(t)
   if unitDead.player == true then return end
   unitDead.player = true
-  t = t or os.time()
+  t = t or GMF.now()
   local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
   local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
   GMF.recordEvent({ type = "death", t = t, killer = killer, hitters = hitters })

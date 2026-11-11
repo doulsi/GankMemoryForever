@@ -106,6 +106,9 @@ function UnitCanAttack(a, b)
 end
 
 -- secret values are plain tables flagged __secret in the stub
+local realOsTime = os.time
+function GetTime() return realOsTime() end
+
 function issecretvalue(v)
   return type(v) == "table" and v.__secret == true
 end

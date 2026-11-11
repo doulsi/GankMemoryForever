@@ -29,13 +29,13 @@ function GMF.EnemyCache.snapshot(unit)
   e.race = race
   e.faction = f
   e.level = level
-  e.t = os.time()
+  e.t = GMF.now()
 end
 
 function GMF.EnemyCache.lookup(name)
   local e = GMF.EnemyCache.entries[name]
   if not e then return nil end
-  if os.time() - (e.t or 0) > GMF.Schema.CACHE_TTL then return nil end
+  if GMF.now() - (e.t or 0) > GMF.Schema.CACHE_TTL then return nil end
   return e
 end
 
@@ -46,7 +46,7 @@ function GMF.EnemyCache.count()
 end
 
 function GMF.EnemyCache.prune()
-  local cutoff = os.time() - GMF.Schema.CACHE_TTL
+  local cutoff = GMF.now() - GMF.Schema.CACHE_TTL
   for name, e in pairs(GMF.EnemyCache.entries) do
     if (e.t or 0) < cutoff then GMF.EnemyCache.entries[name] = nil end
   end

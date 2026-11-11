@@ -29,7 +29,7 @@ local function touch(map, name, t)
   if not name or name == "" then return end
   local me = GMF.safeName(UnitName and UnitName("player"))
   if me and name == me then return end
-  map[name] = t or os.time()
+  map[name] = t or GMF.now()
 end
 
 -- enUS combat text, tolerant about "hit/hits" and "for N"/"N Type" styles
@@ -65,7 +65,7 @@ end
 
 local function latest(map, within)
   local best, bt = nil, -math.huge
-  local now = os.time()
+  local now = GMF.now()
   for name, t in pairs(map) do
     if now - t <= (within or ATTACKER_WINDOW) and t > bt then best, bt = name, t end
   end
@@ -76,7 +76,7 @@ function GMF.ChatCombat.lastAttacker(within) return latest(GMF.ChatCombat.attack
 function GMF.ChatCombat.lastDamaged(within) return latest(GMF.ChatCombat.damaged, within) end
 
 function GMF.ChatCombat.attackersWithin(within)
-  local out, now = {}, os.time()
+  local out, now = {}, GMF.now()
   for name, t in pairs(GMF.ChatCombat.attackers) do
     if now - t <= (within or ATTACKER_WINDOW) then out[#out + 1] = name end
   end
@@ -87,7 +87,7 @@ end
 -- (victim had no nameplate / was not targeted), record it now, attributed to
 -- the enemy we damaged most recently
 function GMF.ChatCombat.onHonor(t)
-  t = t or os.time()
+  t = t or GMF.now()
   local evs = GMF.Store.events()
   local last = evs[#evs]
   if last and last.type == "kill" and t - last.t <= 3 then return end
@@ -95,7 +95,7 @@ function GMF.ChatCombat.onHonor(t)
 end
 
 function GMF.ChatCombat.prune()
-  local now = os.time()
+  local now = GMF.now()
   for name, t in pairs(GMF.ChatCombat.attackers) do
     if now - t > PRUNE_AFTER then GMF.ChatCombat.attackers[name] = nil end
   end

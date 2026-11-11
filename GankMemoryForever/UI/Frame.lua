@@ -69,7 +69,7 @@ GMF.UI.fmtKD = fmtKD
 
 local function cellText(e, key, tab)
   if tab == "kills" or tab == "deaths" then
-    if key == "t" then return os.date("%m-%d %H:%M", e.t or 0) end
+    if key == "t" then return GMF.date("%m-%d %H:%M", e.t or 0) end
     return tostring(e[key] ~= nil and e[key] or "-")
   end
   if key == "kd" then return fmtKD(e.kills, e.deaths) end
@@ -162,7 +162,7 @@ end
 
 local function exportText()
   local lines = {
-    "# GankMemoryForever export " .. os.date("%Y-%m-%d %H:%M"),
+    "# GankMemoryForever export " .. GMF.date("%Y-%m-%d %H:%M"),
     "# t|type|name|class|race|faction|level|zone|subzone|x|y|context|killer",
   }
   for _, e in ipairs(GMF.Store.events()) do
