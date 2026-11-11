@@ -4,7 +4,8 @@
 
 ### Added
 - Addon icon (`## IconTexture`) shown in the AddOn list, window title and on the minimap button
-- Launcher UI: draggable minimap button (placed outside the ring, square-minimap aware, secret-guarded, angle saved) and addon-compartment entry (`## AddonCompartmentFunc` + OnEnter/OnLeave tooltip callbacks) near the minimap / in the escape menu; both toggle the `/gmf` window
+- Launcher UI: draggable minimap button (placed outside the ring, square-minimap aware, secret-guarded, angle saved), addon-compartment entry (`## AddonCompartmentFunc` + OnEnter/OnLeave tooltip callbacks) near the minimap / in the escape menu, and a GankMemoryForever entry in Options -> AddOns (Settings API panel with an open-window button); all toggle the `/gmf` window
+- Module init in ADDON_LOADED is now fault-isolated (pcall per module) so one failing module cannot block the launcher, and reports the error in chat
 
 ### Fixed
 - WoW: Forever client compatibility: no longer registers `COMBAT_LOG_EVENT_UNFILTERED` (Blizzard-UI-only on Forever — it got the addon blocked with "an action only available to the Blizzard UI"). Kills/deaths are captured from `UNIT_HEALTH` unit events instead

@@ -24,6 +24,7 @@ function WOW.reset()
   WOW.units = {}
   WOW.frames = {}
   WOW.chat = {}
+  WOW.settingsCategories = nil
   GankMemoryDB = nil
   GankMemoryCharDB = nil
   SlashCmdList = {}
@@ -43,6 +44,7 @@ WOW.addonFiles = {
   "UI/Frame.lua",
   "Core/Slash.lua",
   "Core/Launcher.lua",
+  "Core/Options.lua",
   "Core/Init.lua",
 }
 
@@ -193,6 +195,14 @@ GameTooltip = {
 }
 
 Minimap = CreateFrame("Frame", "Minimap", UIParent)
+
+Settings = {
+  RegisterCanvasLayoutCategory = function(frame, name) return { frame = frame, name = name } end,
+  RegisterAddOnCategory = function(cat)
+    WOW.settingsCategories = WOW.settingsCategories or {}
+    table.insert(WOW.settingsCategories, cat)
+  end,
+}
 function Minimap:GetWidth() return 140 end
 function Minimap:GetCenter() return 0, 0 end
 function Minimap:GetEffectiveScale() return 1 end

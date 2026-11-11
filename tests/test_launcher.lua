@@ -45,3 +45,22 @@ if btn and btn.scripts.OnDragStart and btn.scripts.OnDragStop then
 else
   ok(false, "minimap button has drag scripts")
 end
+
+-- Options -> AddOns entry via the Settings API
+ok(WOW.settingsCategories ~= nil and #WOW.settingsCategories == 1, "one addon category registered in Options -> AddOns")
+if WOW.settingsCategories and WOW.settingsCategories[1] then
+  eq(WOW.settingsCategories[1].name, "GankMemoryForever", "category named after the addon")
+  eq(WOW.settingsCategories[1].frame.name, "GankMemoryForever", "panel frame named")
+  -- the panel's open button toggles the window
+  local panel = WOW.settingsCategories[1].frame
+  local openBtn
+  for _, f in ipairs(WOW.frames) do
+    if f.parent == panel and f.scripts.OnClick then openBtn = f end
+  end
+  ok(openBtn ~= nil, "options panel has an open-window button")
+  if openBtn then
+    eq(GMF.UI.state.visible, false, "window still closed before click")
+    openBtn.scripts.OnClick(openBtn)
+    eq(GMF.UI.state.visible, true, "options panel button opens the window")
+  end
+end

@@ -25,6 +25,8 @@ read_globals = {
   "GameTooltip",
   "GetMinimapShape",
   "GetCursorPosition",
+  "Settings",
+  "MinimapCluster",
   "UnitName",
   "UnitClass",
   "UnitRace",

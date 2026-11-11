@@ -66,8 +66,9 @@ function GMF.Launcher.init()
     GMF.Launcher.angle = tonumber(GankMemoryDB.minimapAngle)
   end
   GMF.Launcher.angle = GMF.Launcher.angle or 225
-  if not Minimap then return end
-  button = CreateFrame("Button", "GankMemoryForeverMinimapButton", Minimap)
+  local minimap = Minimap or (MinimapCluster and MinimapCluster.Minimap)
+  if not minimap then return end
+  button = CreateFrame("Button", "GankMemoryForeverMinimapButton", minimap)
   button:SetSize(31, 31)
   button:SetFrameStrata("MEDIUM")
   button:SetFrameLevel(8)
@@ -109,5 +110,6 @@ function GMF.Launcher.init()
     if type(GankMemoryDB) == "table" then GankMemoryDB.minimapAngle = GMF.Launcher.angle end
   end)
   place()
+  button:Show()
   GMF.Launcher.button = button
 end
