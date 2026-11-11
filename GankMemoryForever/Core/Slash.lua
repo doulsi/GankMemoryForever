@@ -40,6 +40,23 @@ function GMF.Slash.handle(msg)
     GMF.UI.printList(10)
   elseif cmd == "export" then
     GMF.UI.set({ visible = true, tab = "export" })
+  elseif cmd == "status" then
+    local missing = {}
+    local mods = { "Store", "Pipeline", "EnemyCache", "ChatCombat", "UnitEvents", "Events", "UI", "Slash", "Launcher", "Options" }
+    for _, m in ipairs(mods) do
+      if GMF[m] == nil then missing[#missing + 1] = m end
+    end
+    if #missing == 0 then
+      GMF.print("modules: all loaded")
+    else
+      GMF.print("modules MISSING: " .. table.concat(missing, ", "))
+    end
+    local keys = {}
+    for e in pairs(GMF.Events.registration or {}) do keys[#keys + 1] = e end
+    table.sort(keys)
+    for _, e in ipairs(keys) do GMF.print("event " .. e .. ": ok") end
+    for _, e in ipairs(GMF.Events.regErrors or {}) do GMF.print("event FAILED " .. e) end
+    GMF.print(#GMF.errors .. " error(s) logged - /gmf errors for details")
   elseif cmd == "errors" then
     if #GMF.errors == 0 then
       GMF.print(GMF.L.NO_ERRORS)

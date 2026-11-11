@@ -41,7 +41,7 @@ end
 
 GMF.L = {
   LOADED = "GankMemoryForever v%s loaded. Type /gmf to open the window.",
-  USAGE = "Usage: /gmf [show|hide|stats|list|export|errors|reset|test kill|death <name> [class]]",
+  USAGE = "Usage: /gmf [show|hide|stats|list|export|status|errors|reset|test kill|death <name> [class]]",
   ERRORS = "Last %d GankMemoryForever errors (oldest first):",
   NO_ERRORS = "No GankMemoryForever errors recorded.",
   TEST_USAGE = "Usage: /gmf test kill <name> [class]  |  /gmf test death <name> [class]",

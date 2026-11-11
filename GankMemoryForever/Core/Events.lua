@@ -1,4 +1,4 @@
-GMF.Events = { frame = nil }
+GMF.Events = { frame = nil, registration = {}, regErrors = {} }
 
 local unpack = unpack or table.unpack
 
@@ -71,11 +71,35 @@ end
 function GMF.Events.init()
   local frame = CreateFrame("Frame")
   GMF.Events.frame = frame
+  GMF.Events.registration = {}
+  GMF.Events.regErrors = {}
+  -- every registration is pcall'd (some events throw on Forever) and every
+  -- failure is logged, so /gmf errors + /gmf status show exactly what the
+  -- client refused
+  local function tryReg(fn, key, event, ...)
+    local ok, err = pcall(fn, frame, event, ...)
+    if ok then
+      GMF.Events.registration[key] = true
+    else
+      if GMF.isSecret(err) then err = "<secret>" end
+      GMF.Events.regErrors[#GMF.Events.regErrors + 1] = key .. ": " .. tostring(err)
+      if GMF.logError then GMF.logError("register " .. key, err) end
+    end
+    return ok
+  end
   -- COMBAT_LOG_EVENT_UNFILTERED is Blizzard-UI-only on the Forever client;
-  -- kill/death detection goes through unit events instead.
-  frame:RegisterUnitEvent("UNIT_HEALTH", unpack(HEALTH_UNITS))
+  -- kill/death detection goes through unit events instead. If the bulk
+  -- unit registration is refused, fall back to per-unit, then to the bare
+  -- event.
+  if not tryReg(frame.RegisterUnitEvent, "UNIT_HEALTH", "UNIT_HEALTH", unpack(HEALTH_UNITS)) then
+    local any = false
+    for _, u in ipairs(HEALTH_UNITS) do
+      if tryReg(frame.RegisterUnitEvent, "UNIT_HEALTH:" .. u, "UNIT_HEALTH", u) then any = true end
+    end
+    if not any then tryReg(frame.RegisterEvent, "UNIT_HEALTH", "UNIT_HEALTH") end
+  end
   for event in pairs(handlers) do
-    if event ~= "UNIT_HEALTH" then pcall(function() frame:RegisterEvent(event) end) end
+    if event ~= "UNIT_HEALTH" then tryReg(frame.RegisterEvent, event, event) end
   end
   frame:SetScript("OnEvent", function(self, event, ...)
     dispatch(self, event, ...)

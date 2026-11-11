@@ -39,6 +39,7 @@ Releases are published as `GankMemoryForever-<version>.zip` + `SHA256SUMS` on th
 | `/gmf test kill <name> [class]` | inject a synthetic kill (pipeline smoke test) |
 | `/gmf test death <name> [class]` | inject a synthetic death |
 | `/gmf errors` | print the last 20 addon errors caught by the circuit breaker |
+| `/gmf status` | diagnostic: modules loaded, event registrations ok/FAILED, error count |
 
 ## Troubleshooting Lua errors
 

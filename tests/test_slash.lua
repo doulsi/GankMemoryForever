@@ -56,3 +56,14 @@ for _, m in ipairs(WOW.chat) do
   if tostring(m):find("Last 20 GankMemoryForever errors", 1, true) then sawHeader = true end
 end
 ok(sawHeader, "/gmf errors prints the header with the log size")
+
+-- /gmf status reports module and event registration state
+GMF.Slash.handle("status")
+local sawModules, sawEventLine = false, false
+for _, m in ipairs(WOW.chat) do
+  local st = tostring(m)
+  if st:find("modules: all loaded", 1, true) then sawModules = true end
+  if st:find("event PLAYER_DEAD: ok", 1, true) then sawEventLine = true end
+end
+ok(sawModules, "/gmf status reports modules loaded")
+ok(sawEventLine, "/gmf status lists registered events")

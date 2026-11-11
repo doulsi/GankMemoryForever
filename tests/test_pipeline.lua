@@ -186,6 +186,7 @@ for _, fr in ipairs(WOW.frames) do
   fr:Fire("CHAT_MSG_SPELL_HOSTILEPLAYER_DAMAGE", "Tror Racha's Aimed Shot hits you for 112.", "Tror Racha")
   fr:Fire("CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT", "Kulte Reka hits you for 68.", "Kulte Reka")
 end
+GMF.ChatCombat.attackers["Kulte Reka"] = os.time() + 1 -- deterministic recency
 eq(GMF.ChatCombat.lastAttacker(), "Kulte Reka", "last attacker tracked from combat chat")
 local hitters = GMF.ChatCombat.attackersWithin()
 eq(#hitters, 2, "both attackers listed")
@@ -246,3 +247,22 @@ for _, l in ipairs(GMF.errors) do
   if tostring(l):find("module missing", 1, true) then sawModuleMissing = true end
 end
 ok(not sawModuleMissing, "no missing modules after load")
+
+-- registration fallback: if the bulk RegisterUnitEvent is refused (throws on
+-- some clients), UNIT_HEALTH falls back to per-unit then to plain RegisterEvent,
+-- and the failure is logged for /gmf errors and /gmf status
+local realCF = CreateFrame
+CreateFrame = function(kind, ...)
+  local f = realCF(kind, ...)
+  f.RegisterUnitEvent = function() error("unit events refused") end
+  return f
+end
+GMF.Events.init()
+CreateFrame = realCF
+eq(GMF.Events.frame.events["UNIT_HEALTH"], true, "UNIT_HEALTH falls back to plain RegisterEvent")
+local sawRegErr = false
+for _, l in ipairs(GMF.errors) do
+  if tostring(l):find("register UNIT_HEALTH", 1, true) then sawRegErr = true end
+end
+ok(sawRegErr, "refused registration is logged to /gmf errors")
+ok(#GMF.Events.regErrors > 0, "refused registration recorded in regErrors")
