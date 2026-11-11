@@ -19,6 +19,7 @@ local tests = {
   "tests/test_pipeline.lua",
   "tests/test_slash.lua",
   "tests/test_ui_state.lua",
+  "tests/test_launcher.lua",
 }
 
 for _, t in ipairs(tests) do dofile(t) end

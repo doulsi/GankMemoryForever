@@ -19,6 +19,7 @@ GankMemoryForever/
 ├── Core/
 │   ├── Events.lua               event frame + dispatcher
 │   ├── Slash.lua                /gmf commands incl. test injector
+│   ├── Launcher.lua             ## AddonCompartmentFunc global, draggable minimap button (icon in toc + window title)
 │   └── Init.lua                 ADDON_LOADED bootstrap, GMF.print
 └── UI/
     ├── State.lua                single UI state object + GMF.UI.set() mutator (validated)
@@ -72,7 +73,7 @@ The repo started empty, so this analysis was run on the design and then verified
 ### Prioritized action list
 
 1. Keep the three machines explicit as the code grows — any new state goes through `GMF.UI.set` / a pipeline stage / `Schema.migrate`, never through scattered flags. (impact: high, risk: none — convention)
-2. Phase 3: add a minimap button; it must also go through `GMF.UI.set({ visible = ... })` so the frame state stays single-sourced.
+2. Phase 3: the minimap button and compartment callback are done (`Core/Launcher.lua`); both toggle via `GMF.UI.set({ visible = ... })` so the frame state stays single-sourced. Remaining: frFR locale, perf pass, smoke checklist.
 3. Phase 4: if CurseForge automation is added, keep the release workflow as the single packaging path (CI package check already guards the zip structure).
 
 ## Performance notes

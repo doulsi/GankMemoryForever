@@ -1,6 +1,7 @@
 GMF = GMF or {}
 GMF.VERSION = "0.1.0"
 GMF.ADDON_NAME = "GankMemoryForever"
+GMF.ICON = "Interface\\Icons\\INV_Sword_04"
 
 -- WoW: Forever (Mainline-family API) can hand addons Secret values: unit names
 -- may be secret strings, health a secret number, UnitExists/UnitCanAttack

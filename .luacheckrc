@@ -3,6 +3,7 @@ unused_args = false
 
 globals = {
   "GMF",
+  "GankMemoryForever_OnCompartmentClick",
   "SLASH_GMF1",
   "SLASH_GMF2",
   "GankMemoryDB",
@@ -18,6 +19,8 @@ read_globals = {
   "SlashCmdList",
   "CreateFrame",
   "UIParent",
+  "Minimap",
+  "GameTooltip",
   "UnitName",
   "UnitClass",
   "UnitRace",

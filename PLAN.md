@@ -9,7 +9,7 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 | 0 — Scaffolding | repo layout, `.toc` (`Interface: 16001`), XML manifest, CI (validate + wasmoon Lua tests + luacheck + package check), release workflow on `v*` tags, README/PLAN/ARCHITECTURE, LICENSE (MIT), local-only deploy tool | done |
 | 1 — MVP capture | combat-log kill/death detection, enemy cache (target/mouseover), zone/coords/context, saved variables with caps + migration + dedupe, `/gmf test` injector | done |
 | 2 — Aggregations & UI | `/gmf` window with Overview/Kills/Deaths/Players/Zones/Classes/Export tabs, sort/search/filters, death recap, chat summaries | done |
-| 3 — Polish | frFR locale, minimap button, perf pass (`GetAddOnMemoryUsage`), in-game smoke checklist on the `_forever_` client | todo |
+| 3 — Polish | frFR locale, perf pass (`GetAddOnMemoryUsage`), in-game smoke checklist on the `_forever_` client; minimap button + addon-compartment launcher + icon done | todo |
 | 4 — Distribution | CurseForge project + API upload (`CURSEFORGE_API_TOKEN` secret) or CurseForge app; keep GitHub releases as fallback | todo |
 
 ## Step-by-step (what was built, in order)

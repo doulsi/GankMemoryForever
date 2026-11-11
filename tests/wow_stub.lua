@@ -42,6 +42,7 @@ WOW.addonFiles = {
   "UI/State.lua",
   "UI/Frame.lua",
   "Core/Slash.lua",
+  "Core/Launcher.lua",
   "Core/Init.lua",
 }
 
@@ -123,6 +124,10 @@ local function newText(parent)
   local t = { text = "", parent = parent }
   function t:SetPoint() end
   function t:SetWidth() end
+  function t:SetHeight() end
+  function t:SetTexture() end
+  function t:SetTexCoord() end
+  function t:SetAllPoints() end
   function t:SetJustifyH() end
   function t:SetText(s) self.text = s end
   function t:GetText() return self.text or "" end
@@ -175,6 +180,18 @@ end
 function CreateFrame(kind, name, parent, template)
   return newFrame(kind, name, parent, template)
 end
+
+GameTooltip = {
+  SetOwner = function() end,
+  SetText = function() end,
+  AddLine = function() end,
+  Show = function() end,
+  Hide = function() end,
+}
+
+Minimap = CreateFrame("Frame", "Minimap", UIParent)
+function Minimap:GetWidth() return 140 end
+function Minimap:GetCenter() return 0, 0 end
 
 DEFAULT_CHAT_FRAME = {
   AddMessage = function(self, msg) table.insert(WOW.chat, tostring(msg)) end,

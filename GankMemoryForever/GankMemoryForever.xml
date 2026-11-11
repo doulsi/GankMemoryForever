@@ -9,5 +9,6 @@
   <Script file="UI\State.lua"/>
   <Script file="UI\Frame.lua"/>
   <Script file="Core\Slash.lua"/>
+  <Script file="Core\Launcher.lua"/>
   <Script file="Core\Init.lua"/>
 </Ui>
