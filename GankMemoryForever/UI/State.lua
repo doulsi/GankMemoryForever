@@ -1,0 +1,88 @@
+GMF.UI = GMF.UI or {}
+
+GMF.UI.TABS = { "overview", "kills", "deaths", "players", "zones", "classes", "export" }
+
+-- Multi-select filters are sets of allowed values. An EMPTY set means "no
+-- filtering" (every value passes); otherwise only listed values pass.
+-- "classes" options are dynamic (built from the recorded data).
+GMF.UI.FILTERS = {
+  factions = { label = "Faction", options = { "Alliance", "Horde" } },
+  classes = { label = "Class", options = nil },
+  contexts = {
+    label = "Where",
+    options = { "world", "bg", "arena", "instance" },
+    labels = { world = "World", bg = "BG", arena = "Arena", instance = "Instance" },
+  },
+}
+
+local VALID = {
+  visible = true,
+  search = true,
+  sortAsc = true,
+  factions = true,  -- table (set)
+  classes = true,   -- table (set)
+  contexts = true,  -- table (set)
+  tab = {
+    overview = true, kills = true, deaths = true, players = true,
+    zones = true, classes = true, export = true,
+  },
+  sortCol = {
+    t = true, name = true, class = true, faction = true, level = true,
+    zone = true, context = true, kills = true, deaths = true, kd = true,
+  },
+}
+
+local DEFAULTS = {
+  visible = false,
+  tab = "overview",
+  sortCol = "t",
+  sortAsc = false,
+  search = "",
+  factions = {},
+  classes = {},
+  contexts = {},
+}
+
+local function copyState()
+  local s = {}
+  for k, v in pairs(DEFAULTS) do
+    if type(v) == "table" then
+      local c = {}
+      for kk, vv in pairs(v) do c[kk] = vv end
+      s[k] = c
+    else
+      s[k] = v
+    end
+  end
+  return s
+end
+
+GMF.UI.state = copyState()
+
+function GMF.UI.set(patch)
+  local s = GMF.UI.state
+  for k, v in pairs(patch) do
+    local rule = VALID[k]
+    if rule == true then
+      if (k == "factions" or k == "classes" or k == "contexts") and type(v) ~= "table" then
+        -- filter keys only accept set tables
+      else
+        s[k] = v
+      end
+    elseif type(rule) == "table" and rule[v] then
+      s[k] = v
+    end
+  end
+  if GMF.UI.apply then GMF.UI.apply() end
+  return s
+end
+
+-- true when the filter set imposes no restriction (empty = all) or lists v
+function GMF.UI.setAllows(set, v)
+  if type(set) ~= "table" or next(set) == nil then return true end
+  return set[v or "?"] == true
+end
+
+function GMF.UI.resetState()
+  GMF.UI.state = copyState()
+end

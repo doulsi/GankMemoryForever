@@ -1,0 +1,702 @@
+GMF.UI = GMF.UI or {}
+
+-- PvP "blood & war" theme: near-black blood-red window, red edge, dark metal
+-- title bar with the addon icon, red hover highlights, parchment text.
+local unpack = unpack or table.unpack
+
+local THEME = {
+  bg       = { 0.10, 0.01, 0.02, 0.94 },  -- window fill
+  border   = { 0.85, 0.12, 0.08, 1.0 },   -- blood-red frame edge
+  titleBg  = { 0.30, 0.02, 0.03, 1.0 },   -- title bar
+  accent   = { 0.85, 0.15, 0.10, 0.50 },  -- hover/active highlight
+  buttonBg = { 0.20, 0.03, 0.04, 1.0 },   -- tab / filter buttons
+  text     = { 1.00, 0.82, 0.55 },        -- parchment
+  dim      = { 0.80, 0.45, 0.35 },        -- dimmed labels
+  head     = { 1.00, 0.35, 0.25 },        -- column headers
+}
+
+local MIN_W, MIN_H = 460, 320
+local MAX_W, MAX_H = 1100, 900
+local FRAME_W, FRAME_H = 620, 480
+local TITLE_H = 28
+local ROW_H, MAX_ROWS, MAX_COLS = 18, 20, 8
+
+local frame, titleBar, scrollFrame, scrollChild, popup
+local tabButtons = {}
+local headerButtons = {}
+local dropdowns = {}
+local rows = {}
+local els = {}
+local scrollOffset, lastTotal, lastTab = 0, 0, nil
+local popupKey = nil
+
+local CHECK_UP = "Interface\\Buttons\\UI-CheckBox-Up"
+local CHECK_ON = "Interface\\Buttons\\UI-CheckBox-Check"
+local CHECK_HL = "Interface\\Buttons\\UI-CheckBox-Highlight"
+local BG_TEX   = "Interface\\DialogFrame\\UI-DialogBox-Background"
+local EDGE_TEX = "Interface\\Tooltips\\UI-Tooltip-Border"
+
+local EVENT_COLS = {
+  { "t", "Time", 76 },
+  { "name", "Name", 110 },
+  { "class", "Class", 70 },
+  { "faction", "Faction", 62 },
+  { "level", "Lvl", 34 },
+  { "zone", "Zone", 120 },
+  { "context", "Where", 52 },
+}
+
+local COLUMNS = {
+  kills = EVENT_COLS,
+  deaths = EVENT_COLS,
+  players = {
+    { "name", "Name", 120 }, { "class", "Class", 80 }, { "faction", "Faction", 70 },
+    { "level", "Lvl", 40 }, { "kills", "Kills", 52 }, { "deaths", "Deaths", 58 }, { "kd", "K/D", 52 },
+  },
+  zones = {
+    { "name", "Zone", 190 }, { "kills", "Kills", 90 }, { "deaths", "Deaths", 90 }, { "kd", "K/D", 80 },
+  },
+  classes = {
+    { "name", "Class", 150 }, { "kills", "Kills", 90 }, { "deaths", "Deaths", 90 }, { "kd", "K/D", 80 },
+  },
+}
+
+local function fmtKD(k, d)
+  if (k or 0) + (d or 0) == 0 then return "-" end
+  return string.format("%.2f", (k or 0) / math.max(1, d or 0))
+end
+GMF.UI.fmtKD = fmtKD
+
+local function cellText(e, key, tab)
+  if tab == "kills" or tab == "deaths" then
+    if key == "t" then return GMF.date("%m-%d %H:%M", e.t or 0) end
+    return tostring(e[key] ~= nil and e[key] or "-")
+  end
+  if key == "kd" then return fmtKD(e.kills, e.deaths) end
+  return tostring(e[key] ~= nil and e[key] or "-")
+end
+GMF.UI.cellText = cellText
+
+function GMF.UI.sortValue(e, col, tab)
+  if tab == "kills" or tab == "deaths" then
+    if col == "t" then return e.t or 0 end
+    local v = e[col]
+    if type(v) == "number" then return v end
+    return tostring(v or "")
+  end
+  if col == "kd" then return (e.kills or 0) / math.max(1, e.deaths or 0) end
+  if col == "kills" or col == "deaths" or col == "level" then return e[col] or 0 end
+  return tostring(e[col] ~= nil and e[col] or e.name or "")
+end
+
+function GMF.UI.matchesEvent(e)
+  local s = GMF.UI.state
+  if not GMF.UI.setAllows(s.factions, e.faction) then return false end
+  if not GMF.UI.setAllows(s.classes, e.class) then return false end
+  if not GMF.UI.setAllows(s.contexts, e.context) then return false end
+  if s.search ~= "" and not string.find(string.lower(e.name or ""), string.lower(s.search), 1, true) then
+    return false
+  end
+  return true
+end
+
+function GMF.UI.matchesPlayer(p)
+  local s = GMF.UI.state
+  if not GMF.UI.setAllows(s.factions, p.faction) then return false end
+  if not GMF.UI.setAllows(s.classes, p.class) then return false end
+  if s.search ~= "" and not string.find(string.lower(p.name or ""), string.lower(s.search), 1, true) then
+    return false
+  end
+  return true
+end
+
+function GMF.UI.collect(tab)
+  local s = GMF.UI.state
+  local out = {}
+  if tab == "kills" or tab == "deaths" then
+    local want = tab == "kills" and "kill" or "death"
+    for _, e in ipairs(GMF.Store.events()) do
+      if e.type == want and GMF.UI.matchesEvent(e) then table.insert(out, e) end
+    end
+  elseif tab == "players" then
+    for _, p in pairs(GMF.Store.players()) do
+      if GMF.UI.matchesPlayer(p) then table.insert(out, p) end
+    end
+  elseif tab == "zones" then
+    for name, z in pairs(GMF.Store.db().zones) do
+      table.insert(out, { name = name, kills = z.kills, deaths = z.deaths })
+    end
+  elseif tab == "classes" then
+    for name, c in pairs(GMF.Store.db().classes) do
+      table.insert(out, { name = name, kills = c.kills, deaths = c.deaths })
+    end
+  end
+  local col = s.sortCol
+  table.sort(out, function(a, b)
+    local va, vb = GMF.UI.sortValue(a, col, tab), GMF.UI.sortValue(b, col, tab)
+    if va == vb then return tostring(a.name or "") < tostring(b.name or "") end
+    if s.sortAsc then return va < vb end
+    return va > vb
+  end)
+  return out
+end
+
+local function overviewText()
+  local t = GMF.Store.totals()
+  local lines = {
+    string.format(GMF.L.STATS, t.kills, t.deaths, fmtKD(t.kills, t.deaths), t.bestStreak),
+    "",
+    "Recent:",
+  }
+  local evs = GMF.Store.events()
+  if #evs == 0 then
+    table.insert(lines, GMF.L.EMPTY)
+  else
+    for i = math.max(1, #evs - 8), #evs do
+      local e = evs[i]
+      table.insert(lines, string.format(GMF.L.EVENT, e.type, e.name or "?", e.class or GMF.L.UNKNOWN, e.level or "?", e.zone or "?", e.subzone or "", e.context))
+    end
+  end
+  return table.concat(lines, "\n")
+end
+
+local function exportText()
+  local lines = {
+    "# GankMemoryForever export " .. GMF.date("%Y-%m-%d %H:%M"),
+    "# t|type|name|class|race|faction|level|zone|subzone|x|y|context|killer",
+  }
+  for _, e in ipairs(GMF.Store.events()) do
+    table.insert(lines, table.concat({
+      e.t, e.type, e.name or "", e.class or "", e.race or "",
+      e.faction or "", e.level or "", e.zone or "", e.subzone or "",
+      string.format("%.3f", e.x or 0), string.format("%.3f", e.y or 0),
+      e.context or "", e.killer or "",
+    }, "|"))
+  end
+  return table.concat(lines, "\n")
+end
+
+function GMF.UI.showDetail(e)
+  if not els.detail or not e then return end
+  if e.type then
+    els.detail:SetText(string.format(GMF.L.EVENT, e.type, e.name or "?", e.class or GMF.L.UNKNOWN, e.level or "?", e.zone or "?", e.subzone or "", e.context))
+  else
+    els.detail:SetText(string.format(GMF.L.DETAIL_PLAYER, e.name or "?", e.faction or "?", e.class or GMF.L.UNKNOWN, e.level or "?", e.kills or 0, e.deaths or 0, fmtKD(e.kills, e.deaths)))
+  end
+end
+
+-------------------------------------------------------------------------------
+-- filter dropdowns: multi-select checkbox popups (empty set = "all")
+-------------------------------------------------------------------------------
+
+local closePopup, openPopup, toggleOption
+
+local function classOptions()
+  local list = {}
+  for name in pairs(GMF.Store.db().classes) do table.insert(list, name) end
+  table.sort(list)
+  return list
+end
+
+local function displayLabel(key, opt)
+  local f = GMF.UI.FILTERS[key]
+  if f and f.labels and f.labels[opt] then return f.labels[opt] end
+  return opt
+end
+
+local function summaryFor(key)
+  local set = GMF.UI.state[key]
+  local options = dropdowns[key] and dropdowns[key].options() or {}
+  if type(set) ~= "table" or next(set) == nil then return "All" end
+  local names, n = {}, 0
+  for _, o in ipairs(options) do
+    if set[o] then
+      table.insert(names, displayLabel(key, o))
+      n = n + 1
+    end
+  end
+  if n == 0 then return "All" end
+  if #names <= 2 then return table.concat(names, ", ") end
+  return n .. " selected"
+end
+
+local function makePopupRow(parent, i)
+  local row = CreateFrame("Button", nil, parent)
+  row:SetSize(176, 20)
+  row:SetPoint("TOPLEFT", parent, "TOPLEFT", 6, -(i - 1) * 20 - 6)
+  local bg = row:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints(row)
+  bg:SetColorTexture(unpack(THEME.buttonBg))
+  local hl = row:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints(row)
+  hl:SetColorTexture(unpack(THEME.accent))
+  local cb = CreateFrame("Button", nil, row)
+  cb:SetSize(16, 16)
+  cb:SetPoint("LEFT", row, "LEFT", 2, 0)
+  cb:SetNormalTexture(CHECK_UP)
+  cb:SetHighlightTexture(CHECK_HL)
+  cb:EnableMouse(false)
+  row.cb = cb
+  local label = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  label:SetPoint("LEFT", cb, "RIGHT", 5, 0)
+  label:SetTextColor(unpack(THEME.text))
+  row.label = label
+  return row
+end
+
+toggleOption = function(key, opt)
+  local s = GMF.UI.state
+  local old = s[key]
+  if type(old) ~= "table" then old = {} end
+  local newSet = {}
+  for k, v in pairs(old) do newSet[k] = v end
+  local options = dropdowns[key] and dropdowns[key].options() or {}
+  if next(old) == nil then
+    -- was "all": materialize every option, then drop the clicked one
+    for _, o in ipairs(options) do newSet[o] = true end
+    newSet[opt] = nil
+  else
+    if newSet[opt] then newSet[opt] = nil else newSet[opt] = true end
+    local all = true
+    for _, o in ipairs(options) do
+      if not newSet[o] then all = false break end
+    end
+    if all then newSet = {} end
+  end
+  GMF.UI.set({ [key] = newSet })
+  -- reopen the popup so the checkbox states refresh
+  if popupKey == key and dropdowns[key] and dropdowns[key].anchor then
+    closePopup()
+    openPopup(key, dropdowns[key].anchor, dropdowns[key].options())
+  end
+end
+
+GMF.UI._toggleOption = function(key, opt) toggleOption(key, opt) end
+
+closePopup = function()
+  if popup then popup:Hide() end
+  popupKey = nil
+end
+
+openPopup = function(key, anchor, options)
+  if popupKey == key and popup and popup:IsShown() then
+    closePopup()
+    return
+  end
+  popupKey = key
+  if dropdowns[key] then dropdowns[key].anchor = anchor end
+  for _, r in ipairs(popup.rows) do r:Hide() end
+  popup:SetWidth(196)
+  popup:SetHeight(#options * 20 + 14)
+  popup:ClearAllPoints()
+  popup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+  for i, opt in ipairs(options) do
+    local row = popup.rows[i]
+    if not row then
+      row = makePopupRow(popup, i)
+      popup.rows[i] = row
+    end
+    row:Show()
+    row.key = key
+    row.opt = opt
+    row.label:SetText(displayLabel(key, opt))
+    local allowed = GMF.UI.setAllows(GMF.UI.state[key], opt)
+    row.checked = allowed
+    row.cb:SetNormalTexture(allowed and CHECK_ON or CHECK_UP)
+    row:SetScript("OnClick", function() toggleOption(row.key, row.opt) end)
+  end
+  popup:Show()
+end
+
+-------------------------------------------------------------------------------
+-- list rendering (pooled rows, mouse-wheel scroll)
+-------------------------------------------------------------------------------
+
+local function layoutHeaders(cols)
+  local x = 14
+  for i = 1, MAX_COLS do
+    local b = headerButtons[i]
+    if i <= #cols then
+      local col = cols[i]
+      b:Show()
+      b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(TITLE_H + 58))
+      b:SetWidth(col[3])
+      b.label:SetText(col[2])
+      b.colKey = col[1]
+      x = x + col[3] + 4
+    else
+      b:Hide()
+    end
+  end
+end
+
+local function fillRow(row, cols, e, tab)
+  local x = 4
+  for i, col in ipairs(cols) do
+    local fs = row.texts[i]
+    fs:SetPoint("TOPLEFT", row, "TOPLEFT", x, -3)
+    fs:SetWidth(col[3])
+    fs:SetText(cellText(e, col[1], tab))
+    x = x + col[3] + 4
+  end
+  for i = #cols + 1, MAX_COLS do row.texts[i]:SetText("") end
+end
+
+local function renderList(tab)
+  local cols = COLUMNS[tab]
+  layoutHeaders(cols)
+  local data = GMF.UI.collect(tab)
+  local total = #data
+  lastTotal = total
+  if tab ~= lastTab then scrollOffset = 0 lastTab = tab end
+  local maxOffset = math.max(0, total - MAX_ROWS)
+  if scrollOffset > maxOffset then scrollOffset = maxOffset end
+  local offset = scrollOffset
+  scrollChild:SetHeight(math.max(ROW_H * MAX_ROWS, total * ROW_H))
+  local shown = math.max(0, math.min(total - offset, MAX_ROWS))
+  for i = 1, MAX_ROWS do
+    local row = rows[i]
+    local idx = offset + i
+    if idx <= total then
+      row:Show()
+      row.entry = data[idx]
+      fillRow(row, cols, data[idx], tab)
+    else
+      row:Hide()
+      row.entry = nil
+    end
+  end
+  els.footer:SetText(string.format(GMF.L.SHOWING, shown, total))
+end
+
+function GMF.UI.refresh()
+  if not frame then return end
+  local s = GMF.UI.state
+  for id, b in pairs(tabButtons) do
+    if id == s.tab then b:LockHighlight() else b:UnlockHighlight() end
+  end
+  for key, d in pairs(dropdowns) do
+    d.btn:SetText(d.label .. ": " .. summaryFor(key))
+  end
+  if els.detail then els.detail:SetText("") end
+  if s.tab == "overview" then
+    els.overview:Show()
+    els.overview:SetText(overviewText())
+    scrollFrame:Hide()
+    els.exportBox:Hide()
+    for i = 1, MAX_COLS do headerButtons[i]:Hide() end
+  elseif s.tab == "export" then
+    els.overview:Hide()
+    scrollFrame:Hide()
+    for i = 1, MAX_COLS do headerButtons[i]:Hide() end
+    els.exportBox:Show()
+    els.exportBox:SetText(exportText())
+  else
+    els.overview:Hide()
+    els.exportBox:Hide()
+    scrollFrame:Show()
+    renderList(s.tab)
+  end
+end
+
+function GMF.UI.apply()
+  if not frame then
+    -- build on first use: a click must never be a silent no-op
+    local ok, err = pcall(GMF.UI.init)
+    if not ok then
+      GMF.print("UI init failed: " .. tostring(err))
+      return
+    end
+  end
+  if not frame then return end
+  closePopup()
+  if GMF.UI.state.visible then
+    frame:Raise()
+    frame:Show()
+    GMF.UI.refresh()
+  else
+    frame:Hide()
+  end
+end
+
+function GMF.UI.toggle(force)
+  local show = force
+  if show == nil then show = not GMF.UI.state.visible end
+  GMF.UI.set({ visible = show })
+end
+
+function GMF.UI.printSummary()
+  local t = GMF.Store.totals()
+  GMF.print(string.format(GMF.L.STATS, t.kills, t.deaths, fmtKD(t.kills, t.deaths), t.bestStreak))
+end
+
+function GMF.UI.printList(n)
+  local evs = GMF.Store.events()
+  if #evs == 0 then
+    GMF.print(GMF.L.EMPTY)
+    return
+  end
+  for i = math.max(1, #evs - (n or 10) + 1), #evs do
+    local e = evs[i]
+    GMF.print(string.format(GMF.L.EVENT, e.type, e.name or "?", e.class or GMF.L.UNKNOWN, e.level or "?", e.zone or "?", e.subzone or "", e.context))
+  end
+end
+
+
+-------------------------------------------------------------------------------
+-- window construction
+-------------------------------------------------------------------------------
+
+local function themedBackdrop()
+  return {
+    bgFile = BG_TEX,
+    edgeFile = EDGE_TEX,
+    tile = true, tileSize = 16, edgeSize = 16,
+    insets = { left = 6, right = 6, top = 6, bottom = 6 },
+  }
+end
+
+-- plain themed button (tabs, filter dropdowns): dark metal fill + red hover
+local function themedButton(parent, w, h)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(w, h)
+  local bg = b:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints(b)
+  bg:SetColorTexture(unpack(THEME.buttonBg))
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints(b)
+  hl:SetColorTexture(unpack(THEME.accent))
+  b:SetNormalFontObject("GameFontNormalSmall")
+  local fs = b.GetFontString and b:GetFontString()
+  if fs and fs.SetTextColor then fs:SetTextColor(unpack(THEME.text)) end
+  return b
+end
+
+local function makeRow(i)
+  local row = CreateFrame("Button", nil, scrollChild)
+  row:SetWidth(FRAME_W - 60)
+  row:SetHeight(ROW_H)
+  row:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 0, -(i - 1) * ROW_H)
+  local hl = row:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints(row)
+  hl:SetColorTexture(unpack(THEME.accent))
+  row.texts = {}
+  for c = 1, MAX_COLS do
+    local fs = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -3)
+    fs:SetTextColor(unpack(THEME.text))
+    row.texts[c] = fs
+  end
+  row:SetScript("OnClick", function(self)
+    if self.entry then GMF.UI.showDetail(self.entry) end
+  end)
+  return row
+end
+
+local function makeHeaderButton(i)
+  local b = CreateFrame("Button", nil, frame)
+  b:SetHeight(16)
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints(b)
+  hl:SetColorTexture(unpack(THEME.accent))
+  b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  b.label:SetPoint("LEFT", b, "LEFT", 2, 0)
+  b.label:SetTextColor(unpack(THEME.head))
+  b:SetScript("OnClick", function(self)
+    local s = GMF.UI.state
+    if s.sortCol == self.colKey then
+      GMF.UI.set({ sortAsc = not s.sortAsc })
+    else
+      GMF.UI.set({ sortCol = self.colKey, sortAsc = self.colKey ~= "t" })
+    end
+  end)
+  return b
+end
+
+local function layoutTabs()
+  local w = frame:GetWidth()
+  if GMF.isSecret(w) or type(w) ~= "number" or w <= 0 then w = FRAME_W end
+  local tabW = (w - 24) / #GMF.UI.TABS
+  for i, id in ipairs(GMF.UI.TABS) do
+    local b = tabButtons[id]
+    b:SetPoint("TOPLEFT", frame, "TOPLEFT", 12 + (i - 1) * tabW, -(TITLE_H + 6))
+    b:SetWidth(tabW - 4)
+  end
+end
+
+local function makeFilterButton(x, w, key)
+  local def = GMF.UI.FILTERS[key]
+  local b = themedButton(frame, w, 20)
+  b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(TITLE_H + 34))
+  b:SetScript("OnClick", function() openPopup(key, b, def.options or classOptions()) end)
+  dropdowns[key] = {
+    btn = b,
+    label = def.label,
+    options = function() return def.options or classOptions() end,
+    anchor = b,
+  }
+  return b
+end
+
+function GMF.UI.init()
+  if frame then return end
+  frame = CreateFrame("Frame", "GankMemoryForeverFrame", UIParent, "BackdropTemplate")
+  frame:SetFrameStrata("DIALOG")
+  frame:SetWidth(FRAME_W)
+  frame:SetHeight(FRAME_H)
+  frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  frame:SetBackdrop(themedBackdrop())
+  frame:SetBackdropColor(unpack(THEME.bg))
+  frame:SetBackdropBorderColor(unpack(THEME.border))
+  frame:SetMovable(true)
+  frame:EnableMouse(true)
+  frame:RegisterForDrag("LeftButton")
+  frame:SetScript("OnDragStart", function() frame:StartMoving() end)
+  frame:SetScript("OnDragStop", function() frame:StopMovingOrSizing() end)
+  frame:Hide()
+
+  -- title bar: icon + title + close; dragging the bar moves the window
+  titleBar = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+  titleBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+  titleBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+  titleBar:SetHeight(TITLE_H)
+  titleBar:SetBackdrop(themedBackdrop())
+  titleBar:SetBackdropColor(unpack(THEME.titleBg))
+  titleBar:SetBackdropBorderColor(unpack(THEME.border))
+  titleBar:EnableMouse(true)
+  titleBar:SetMovable(true)
+  titleBar:RegisterForDrag("LeftButton")
+  titleBar:SetScript("OnDragStart", function() frame:StartMoving() end)
+  titleBar:SetScript("OnDragStop", function() frame:StopMovingOrSizing() end)
+
+  local titleIcon = titleBar:CreateTexture(nil, "ARTWORK")
+  titleIcon:SetTexture(GMF.ICON)
+  titleIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  titleIcon:SetSize(18, 18)
+  titleIcon:SetPoint("LEFT", titleBar, "LEFT", 6, 0)
+  local title = titleBar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  title:SetPoint("LEFT", titleIcon, "RIGHT", 6, 0)
+  title:SetText("GankMemoryForever")
+  title:SetTextColor(unpack(THEME.text))
+  local close = CreateFrame("Button", nil, titleBar, "UIPanelCloseButton")
+  close:SetPoint("RIGHT", titleBar, "RIGHT", -2, -2)
+  close:SetScript("OnClick", function() GMF.UI.toggle(false) end)
+
+  -- tab strip
+  local labels = {
+    overview = GMF.L.TAB_OVERVIEW, kills = GMF.L.TAB_KILLS, deaths = GMF.L.TAB_DEATHS,
+    players = GMF.L.TAB_PLAYERS, zones = GMF.L.TAB_ZONES, classes = GMF.L.TAB_CLASSES,
+    export = GMF.L.TAB_EXPORT,
+  }
+  for _, id in ipairs(GMF.UI.TABS) do
+    local b = themedButton(frame, 80, 20)
+    b:SetText(labels[id])
+    b:SetScript("OnClick", function() GMF.UI.set({ tab = id }) end)
+    tabButtons[id] = b
+  end
+  layoutTabs()
+
+  -- filter row: search box + multi-select dropdowns
+  local search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+  search:SetSize(130, 20)
+  search:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(TITLE_H + 34))
+  search:SetAutoFocus(false)
+  search:SetText(GMF.L.SEARCH_HINT)
+  search:SetScript("OnEditFocusGained", function(self)
+    if self:GetText() == GMF.L.SEARCH_HINT then self:SetText("") end
+    self:HighlightText()
+  end)
+  search:SetScript("OnEditFocusLost", function(self)
+    if self:GetText() == "" then self:SetText(GMF.L.SEARCH_HINT) end
+  end)
+  search:SetScript("OnTextChanged", function(self)
+    local txt = self:GetText() or ""
+    if txt == GMF.L.SEARCH_HINT then txt = "" end
+    GMF.UI.set({ search = txt })
+  end)
+
+  makeFilterButton(150, 104, "factions")
+  makeFilterButton(260, 104, "classes")
+  makeFilterButton(370, 104, "contexts")
+
+  for i = 1, MAX_COLS do headerButtons[i] = makeHeaderButton(i) end
+
+  scrollFrame = CreateFrame("ScrollFrame", nil, frame)
+  scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(TITLE_H + 86))
+  scrollFrame:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -36, 44)
+  scrollChild = CreateFrame("Frame", nil, scrollFrame)
+  scrollChild:SetWidth(FRAME_W - 60)
+  scrollChild:SetHeight(ROW_H * MAX_ROWS)
+  scrollFrame:SetScrollChild(scrollChild)
+  scrollFrame:SetScript("OnMouseWheel", function(self, delta)
+    local maxOffset = math.max(0, lastTotal - MAX_ROWS)
+    scrollOffset = math.max(0, math.min(maxOffset, scrollOffset - delta * 3))
+    GMF.UI.refresh()
+  end)
+  for i = 1, MAX_ROWS do rows[i] = makeRow(i) end
+
+  els.overview = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  els.overview:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -(TITLE_H + 90))
+  els.overview:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -(TITLE_H + 90))
+  els.overview:SetJustifyH("LEFT")
+  els.overview:SetTextColor(unpack(THEME.text))
+
+  els.exportBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+  els.exportBox:SetMultiLine(true)
+  els.exportBox:SetPoint("TOPLEFT", frame, "TOPLEFT", 20, -(TITLE_H + 92))
+  els.exportBox:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -20, 46)
+  els.exportBox:SetAutoFocus(false)
+  els.exportBox:SetFontObject("ChatFontNormal")
+  els.exportBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+  local exportHint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  exportHint:SetPoint("BOTTOMLEFT", els.exportBox, "TOPLEFT", 0, 4)
+  exportHint:SetText(GMF.L.EXPORT_HINT)
+  exportHint:SetTextColor(unpack(THEME.dim))
+
+  els.detail = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  els.detail:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 22)
+  els.detail:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 22)
+  els.detail:SetTextColor(unpack(THEME.text))
+
+  els.footer = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  els.footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 8)
+  els.footer:SetTextColor(unpack(THEME.dim))
+
+  -- resize grip (bottom-right corner)
+  local grip = CreateFrame("Button", nil, frame)
+  grip:SetSize(20, 20)
+  grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -2, 2)
+  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-DownRight")
+  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  grip:RegisterForDrag("LeftButton")
+  local rsW, rsH, rsX, rsY
+  grip:SetScript("OnDragStart", function()
+    rsW, rsH = frame:GetWidth(), frame:GetHeight()
+    if GMF.isSecret(rsW) or type(rsW) ~= "number" then rsW = FRAME_W end
+    if GMF.isSecret(rsH) or type(rsH) ~= "number" then rsH = FRAME_H end
+    rsX, rsY = GetCursorPosition()
+    grip:SetScript("OnUpdate", function()
+      local cx, cy = GetCursorPosition()
+      if GMF.isSecret(cx) or GMF.isSecret(cy) then return end
+      local sc = frame:GetEffectiveScale()
+      if GMF.isSecret(sc) or type(sc) ~= "number" or sc == 0 then sc = 1 end
+      frame:SetWidth(math.max(MIN_W, math.min(MAX_W, rsW + (cx - rsX) / sc)))
+      frame:SetHeight(math.max(MIN_H, math.min(MAX_H, rsH - (cy - rsY) / sc)))
+      layoutTabs()
+      GMF.UI.refresh()
+    end)
+  end)
+  grip:SetScript("OnDragStop", function() grip:SetScript("OnUpdate", nil) end)
+
+  -- shared filter popup, parented to UIParent so it floats above the window
+  popup = CreateFrame("Frame", "GankMemoryForeverFilterPopup", UIParent, "BackdropTemplate")
+  popup:SetFrameStrata("DIALOG")
+  popup:SetFrameLevel(30)
+  popup:SetBackdrop(themedBackdrop())
+  popup:SetBackdropColor(unpack(THEME.bg))
+  popup:SetBackdropBorderColor(unpack(THEME.border))
+  popup.rows = {}
+  popup:Hide()
+
+  GMF.UI.refresh()
+end

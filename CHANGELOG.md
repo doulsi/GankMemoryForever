@@ -1,0 +1,40 @@
+# Changelog
+
+## [Unreleased]
+
+### Added
+- `/gmf errors` command: prints the last 20 errors caught by the addon (circuit-breaker handler failures and module init failures, secrets masked) so the cause of any Lua error spam can be read straight from chat
+- Custom PvP "blood & war" theme for the window (dark blood-red backdrop and border, metal title bar with icon, red hover highlights, parchment text), draggable title bar and bottom-right resize grip
+- Multi-select dropdown filters (Faction / Class / Where) with checkbox popups instead of cycle buttons; empty selection = All
+- Addon icon (`## IconTexture`) shown in the AddOn list, window title and on the minimap button
+- Launcher UI: draggable minimap button (placed outside the ring, square-minimap aware, secret-guarded, angle saved), addon-compartment entry (`## AddonCompartmentFunc` + OnEnter/OnLeave tooltip callbacks) near the minimap / in the escape menu, and a GankMemoryForever entry in Options -> AddOns (Settings API panel with an open-window button); all toggle the `/gmf` window
+- Module init in ADDON_LOADED is now fault-isolated (pcall per module) so one failing module cannot block the launcher, and reports the error in chat
+- The /gmf window now builds lazily on first open (a launcher click can never be a silent no-op; init errors are printed to chat), uses BackdropTemplate at DIALOG strata and is raised on show, so it is never hidden behind the Options/Settings window (which is closed when opening from its AddOns entry)
+
+### Added
+- PvP combat awareness from combat chat messages (`Capture/ChatCombat.lua`): enemy players who damage you are tracked (`CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT`, `CHAT_MSG_SPELL_HOSTILEPLAYER_DAMAGE`, periodic variants; sender arg with secret guard + message-parse fallback), and deaths are now attributed — the death record carries `killer` (most recent attacker within 30s) and `hitters` (all attackers in the window). Your own damage to enemies is parsed from `CHAT_MSG_COMBAT_SELF_HIT`/`CHAT_MSG_SPELL_SELF_DAMAGE`; `CHAT_MSG_COMBAT_HONOR_GAIN` records a kill even when the victim had no nameplate, attributed to the enemy you damaged last. Kill names falling back to the last damaged enemy when `UnitName` is secret at death time. Each chat-event registration is pcall'd since some `CHAT_MSG_*` events throw on Forever
+
+### Added
+- `/gmf status` diagnostic command: lists loaded/missing modules, every event registration result (ok / FAILED with reason) and the error-log size
+- Event registration is now fully logged: every `RegisterEvent`/`RegisterUnitEvent` is pcall'd and each refusal is recorded in `GMF.Events.regErrors` + `/gmf errors` (previously a refused `CHAT_MSG_*` was skipped silently, which could silently kill honor-gain kill capture). `UNIT_HEALTH` registration now falls back from bulk unit registration to per-unit to plain `RegisterEvent`
+
+### Fixed
+- Root cause of the missing kills/deaths and the `UNIT_HEALTH handler disabled after repeated errors`: the Forever client's Lua sandbox has **no `os` global** (`attempt to index global 'os' (a nil value)` at `EnemyCache.lua:49` / `UnitEvents.lua:39`). All `os.time()`/`os.date()` calls now go through `GMF.now()`/`GMF.date()` (global `time()`/`date()` → `os.*` if present → `GetTime()` fallback), and the store dedupe ignores timestamps from a different time base
+- `PLAYER_DEAD handler error: ... UnitEvents.lua:58: attempt to index a nil value` — `GMF.Pipeline` was nil at runtime (file failed to load). All record calls now go through `GMF.recordEvent` (defined in the first loaded file), which logs a missing module once instead of crashing, and ADDON_LOADED now verifies every `GMF.*` module exists and logs the missing ones — check `/gmf errors` after login to see exactly which file failed to load
+- Lua error spam ("Your AddOns are experiencing a large number of errors"): every event handler is now pcall'd behind a per-event circuit breaker — the first error is printed once to chat and after 5 failures the event is unregistered, so one broken handler can no longer flood the client; the open-window auto-refresh is pcall'd too and `UnitClass`/`UnitRace` are no longer called when missing
+- Kills of players that were not your current target now show up: `UNIT_HEALTH` is watched on all nameplate tokens (`nameplate1..40`) in addition to target/mouseover/focus, with per-unit dead/alive transition guards (dropped on `NAME_PLATE_UNIT_REMOVED`); own deaths are also caught via `PLAYER_DEAD`. The open window now refreshes itself when a new kill/death is recorded
+- WoW: Forever client compatibility: no longer registers `COMBAT_LOG_EVENT_UNFILTERED` (Blizzard-UI-only on Forever — it got the addon blocked with "an action only available to the Blizzard UI"). Kills/deaths are captured from `UNIT_HEALTH` unit events instead
+- Secret-value guards (`issecretvalue`) around unit names/health/existence on the Forever client, `C_Map` coordinates, and list scrolling without the removed `FauxScrollFrame` API
+
+### Changed
+- Deaths are recorded without killer attribution and without a damage recap (the combat log is unavailable to addons on the Forever client)
+
+### Added
+- PvP kill/death capture from the combat log (world, battlegrounds, arenas), classified by combat-log flags
+- Enemy class/race/level/faction snapshots via target/mouseover cache
+- Zone, subzone, coordinates and context recorded per event; death recap with last damage dealers
+- Aggregates: totals, K/D, streaks, per-player, per-zone and per-class stats
+- `/gmf` window: Overview, Kills, Deaths, Players, Zones, Classes, Export tabs with sortable columns, name search and faction/class/context filters
+- Slash commands: `/gmf show|hide|stats|list|export|reset|test kill|death <name> [class]`
+- Saved variables with version migration, dedupe window, caps and pruning
+- Dev tooling: wasmoon-based Lua test suite (`npm test`), toc/manifest validator (`npm run validate`), luacheck config, CI and release workflows, local-only Windows deploy script (gitignored `local/`)

@@ -1,0 +1,16 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
+  <Script file="Locales\enUS.lua"/>
+  <Script file="Data\Schema.lua"/>
+  <Script file="Data\Store.lua"/>
+  <Script file="Capture\EnemyCache.lua"/>
+  <Script file="Capture\ChatCombat.lua"/>
+  <Script file="Capture\UnitEvents.lua"/>
+  <Script file="Capture\Pipeline.lua"/>
+  <Script file="Core\Events.lua"/>
+  <Script file="UI\State.lua"/>
+  <Script file="UI\Frame.lua"/>
+  <Script file="Core\Slash.lua"/>
+  <Script file="Core\Launcher.lua"/>
+  <Script file="Core\Options.lua"/>
+  <Script file="Core\Init.lua"/>
+</Ui>

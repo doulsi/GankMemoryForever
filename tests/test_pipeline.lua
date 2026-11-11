@@ -1,0 +1,285 @@
+dofile("tests/wow_stub.lua")
+WOW.reset()
+WOW.loadAddon()
+
+-- Regression: on the WoW: Forever client registering COMBAT_LOG_EVENT_UNFILTERED
+-- is a Blizzard-UI-only action and gets the addon blocked. No frame may register it.
+for _, fr in ipairs(WOW.frames) do
+  eq(fr.events["COMBAT_LOG_EVENT_UNFILTERED"], nil, "no frame registers COMBAT_LOG_EVENT_UNFILTERED")
+end
+
+-- frame wiring: UNIT_HEALTH on target reaches GMF.UnitEvents.onUnitHealth
+local function fireUnitEvent(unit)
+  for _, fr in ipairs(WOW.frames) do fr:Fire("UNIT_HEALTH", unit) end
+end
+
+local function fireTarget()
+  for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_TARGET_CHANGED") end
+end
+
+local function setTarget(t)
+  WOW.units.target = t
+  fireTarget()
+end
+
+-- direct classifier call with an explicit timestamp (the event has none)
+local function unitHealth(unit, dead, t)
+  if unit == "player" then WOW.playerDead = dead else WOW.units[unit].dead = dead end
+  GMF.UnitEvents.onUnitHealth(unit, t)
+end
+
+setTarget({ name = "Badguy", class = "Mage", race = "Human", faction = "Horde", level = 60, isPlayer = true, dead = true })
+fireUnitEvent("target")
+local evs = GMF.Store.events()
+eq(#evs, 1, "kill recorded via UNIT_HEALTH wiring")
+eq(evs[1].type, "kill", "kill type")
+eq(evs[1].name, "Badguy", "victim name")
+eq(evs[1].class, "Mage", "class enriched from enemy cache")
+eq(evs[1].faction, "Horde", "faction from cache")
+eq(evs[1].level, 60, "level from cache")
+eq(evs[1].zone, "Stranglethorn Vale", "zone recorded")
+eq(evs[1].subzone, "Booty Bay", "subzone recorded")
+eq(evs[1].x, 0.35, "x coordinate via C_Map")
+eq(evs[1].context, "world", "world context")
+
+fireUnitEvent("target")
+eq(#GMF.Store.events(), 1, "repeated UNIT_HEALTH while target stays dead ignored")
+
+local T = evs[1].t + 100
+
+-- target revives and dies again -> second kill
+unitHealth("target", false, T)
+unitHealth("target", true, T + 1)
+eq(#GMF.Store.events(), 2, "second kill after revive recorded")
+
+-- death: player dies (killer cannot be attributed without the combat log)
+unitHealth("player", true, T + 2)
+eq(#GMF.Store.events(), 3, "death recorded")
+eq(GMF.Store.events()[3].type, "death", "death type")
+eq(GMF.Store.events()[3].name, "", "killer unknown without combat log")
+unitHealth("player", true, T + 2.5)
+eq(#GMF.Store.events(), 3, "repeated UNIT_HEALTH while player stays dead ignored")
+unitHealth("player", false, T + 3)
+
+-- NPC target death ignored (PvP only)
+setTarget({ name = "Raptor", faction = "Horde", isPlayer = false, dead = true })
+unitHealth("target", true, T + 4)
+eq(#GMF.Store.events(), 3, "NPC death ignored (PvP only)")
+
+-- friendly player death ignored
+setTarget({ name = "Buddy", faction = "Alliance", isPlayer = true, dead = true })
+unitHealth("target", false, T + 5)
+unitHealth("target", true, T + 6)
+eq(#GMF.Store.events(), 3, "friendly player death ignored")
+
+-- battleground context
+WOW.inInstance, WOW.instanceType = true, "pvp"
+setTarget({ name = "Badguy", class = "Mage", race = "Human", faction = "Horde", level = 60, isPlayer = true, dead = true })
+unitHealth("target", false, T + 7)
+unitHealth("target", true, T + 8)
+eq(GMF.Store.events()[4].context, "bg", "battleground context")
+
+-- arena context
+WOW.inInstance, WOW.instanceType = true, "arena"
+unitHealth("player", true, T + 9)
+eq(GMF.Store.events()[5].type, "death", "arena death recorded")
+eq(GMF.Store.events()[5].context, "arena", "arena context")
+unitHealth("player", false, T + 10)
+WOW.inInstance, WOW.instanceType = false, nil
+
+-- enemy with a secret name: kill still counted, secret never stored
+setTarget({ name = { __secret = true }, faction = "Horde", isPlayer = true, dead = true })
+unitHealth("target", false, T + 11)
+unitHealth("target", true, T + 12)
+local e = GMF.Store.events()[6]
+eq(e.type, "kill", "secret-named enemy kill still recorded")
+eq(e.name, "", "secret name is not stored")
+
+-- uncached enemy: recorded, class unknown
+setTarget({ name = "Stranger", faction = "Horde", isPlayer = true, dead = true })
+unitHealth("target", false, T + 13)
+unitHealth("target", true, T + 14)
+e = GMF.Store.events()[7]
+eq(e.name, "Stranger", "uncached enemy still recorded")
+eq(e.class, nil, "class stays unknown when enemy was never targeted")
+
+-- store-level dedupe: same type+name within the window is dropped
+GMF.Pipeline.record({ type = "kill", name = "Stranger", t = T + 14.5 })
+eq(#GMF.Store.events(), 7, "duplicate within dedupe window ignored")
+
+-- kill caught through a nameplate even when the victim is not the target
+-- (the reported bug: killing an untargeted player did not show up).
+-- Start from a clean event list so the counts below are exact (the frame
+-- event path stamps os.time(), while the earlier cases used synthetic T+..).
+GankMemoryCharDB.events = {}
+
+WOW.units["nameplate1"] = { name = "Zugzug", faction = "Horde", isPlayer = true, dead = true }
+for _, fr in ipairs(WOW.frames) do fr:Fire("NAME_PLATE_UNIT_ADDED", "nameplate1") end
+for _, fr in ipairs(WOW.frames) do fr:Fire("UNIT_HEALTH", "nameplate1") end
+eq(#GMF.Store.events(), 1, "nameplate kill recorded without targeting")
+eq(GMF.Store.events()[1].type, "kill", "nameplate event is a kill")
+eq(GMF.Store.events()[1].name, "Zugzug", "nameplate kill keeps the victim name")
+
+-- nameplate token cleanup: after REMOVED the transition guard is dropped,
+-- so a re-added unit that dies again is a fresh kill
+for _, fr in ipairs(WOW.frames) do fr:Fire("NAME_PLATE_UNIT_REMOVED", "nameplate1") end
+GMF.UnitEvents.onUnitHealth("nameplate1", T + 15)
+eq(#GMF.Store.events(), 2, "kill after nameplate re-add is fresh")
+eq(GMF.Store.events()[2].name, "Zugzug", "re-added nameplate kill keeps name")
+
+-- PLAYER_DEAD records the player's own death once (deduped vs UNIT_HEALTH)
+WOW.playerDead = true
+for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_DEAD") end
+eq(#GMF.Store.events(), 3, "PLAYER_DEAD records death")
+eq(GMF.Store.events()[3].type, "death", "PLAYER_DEAD event is a death")
+for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_DEAD") end
+eq(#GMF.Store.events(), 3, "repeated PLAYER_DEAD is deduped")
+GMF.UnitEvents.onUnitHealth("player", false, T + 16) -- revive resets the guard
+
+-- recording while the window is open refreshes it without error
+GMF.UI.set({ visible = true })
+setTarget({ name = "Zugzug", class = "Shaman", faction = "Horde", isPlayer = true, dead = true })
+unitHealth("target", false, T + 17)
+unitHealth("target", true, T + 18)
+eq(GMF.Store.events()[4].name, "Zugzug", "kill recorded with window open")
+eq(#GMF.UI.collect("kills"), 3, "open window auto-refreshed on new kill")
+GMF.UI.set({ visible = false })
+
+-- circuit breaker: a throwing event handler must never propagate to the
+-- client (that is what triggers the "large number of errors" popup), and
+-- after repeated failures the event is unregistered on the events frame
+local realHealth = GMF.UnitEvents.onUnitHealth
+GMF.UnitEvents.onUnitHealth = function() error("boom") end
+local propagated = false
+for i = 1, 5 do
+  for _, fr in ipairs(WOW.frames) do
+    local ok = pcall(function() fr:Fire("UNIT_HEALTH", "target") end)
+    if not ok then propagated = true end
+  end
+end
+eq(propagated, false, "throwing handler never propagates an error")
+eq(GMF.Events.frame.events["UNIT_HEALTH"], nil, "broken event unregistered after error limit")
+GMF.UnitEvents.onUnitHealth = realHealth
+
+-- a broken UI refresh must not break event recording
+GMF.UI.set({ visible = true })
+local realRefresh = GMF.UI.refresh
+GMF.UI.refresh = function() error("ui boom") end
+local nBefore = #GMF.Store.events()
+GMF.Pipeline.record({ type = "kill", name = "UiBoom", t = T + 30 })
+eq(#GMF.Store.events(), nBefore + 1, "recording works even if UI refresh throws")
+GMF.UI.refresh = realRefresh
+GMF.UI.set({ visible = false })
+
+-- the circuit breaker also records the failure in /gmf errors
+local logged = false
+for _, l in ipairs(GMF.errors) do
+  if tostring(l):find("UNIT_HEALTH", 1, true) then logged = true end
+end
+ok(logged, "circuit breaker writes to the /gmf errors log")
+
+-- combat chat messages: the gank from the screenshot (Tror Racha + Kulte Reka)
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.attackers = {}
+GMF.ChatCombat.damaged = {}
+for _, fr in ipairs(WOW.frames) do
+  fr:Fire("CHAT_MSG_SPELL_HOSTILEPLAYER_DAMAGE", "Tror Racha's Aimed Shot hits you for 112.", "Tror Racha")
+  fr:Fire("CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT", "Kulte Reka hits you for 68.", "Kulte Reka")
+end
+GMF.ChatCombat.attackers["Kulte Reka"] = os.time() + 1 -- deterministic recency
+eq(GMF.ChatCombat.lastAttacker(), "Kulte Reka", "last attacker tracked from combat chat")
+local hitters = GMF.ChatCombat.attackersWithin()
+eq(#hitters, 2, "both attackers listed")
+
+-- my death is now attributed to the attackers
+WOW.playerDead = false
+GMF.UnitEvents.onUnitHealth("player", false, T + 39) -- reset the transition guard
+WOW.playerDead = true
+for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_DEAD") end
+local d = GMF.Store.events()[1]
+eq(d.type, "death", "death recorded via PLAYER_DEAD")
+eq(d.killer, "Kulte Reka", "death attributed to the most recent attacker")
+eq(#d.hitters, 2, "death carries all recent attackers")
+GMF.UnitEvents.onUnitHealth("player", false, T + 40) -- revive resets the guard
+
+-- outgoing damage: victim parsed from my combat message
+for _, fr in ipairs(WOW.frames) do
+  fr:Fire("CHAT_MSG_SPELL_SELF_DAMAGE", "Your Fireball hits Zugzug for 115.", nil)
+  fr:Fire("CHAT_MSG_COMBAT_SELF_HIT", "You hit Zugzug for 42.", nil)
+end
+eq(GMF.ChatCombat.lastDamaged(10), "Zugzug", "damaged enemy parsed from my combat chat")
+
+-- honor gain = a PvP kill happened even if no nameplate death was seen
+for _, fr in ipairs(WOW.frames) do fr:Fire("CHAT_MSG_COMBAT_HONOR_GAIN", "You have been awarded 25 honor points.") end
+local evs = GMF.Store.events()
+eq(evs[#evs].type, "kill", "honor gain records a kill fallback")
+eq(evs[#evs].name, "Zugzug", "honor-gain kill attributed to the last damaged enemy")
+for _, fr in ipairs(WOW.frames) do fr:Fire("CHAT_MSG_COMBAT_HONOR_GAIN", "You have been awarded 25 honor points.") end
+eq(#GMF.Store.events(), #evs, "honor gain right after a recorded kill is deduped")
+
+-- secret sender names are never stored
+for _, fr in ipairs(WOW.frames) do
+  fr:Fire("CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT", { __secret = true }, { __secret = true })
+end
+local ac = 0
+for _ in pairs(GMF.ChatCombat.attackers) do ac = ac + 1 end
+eq(ac, 2, "secret attacker names are dropped")
+
+-- a missing Pipeline module degrades to a logged error, not a crash
+-- (root cause of the reported "UnitEvents.lua:58: attempt to index a nil value"
+-- on PLAYER_DEAD: GMF.Pipeline was nil at runtime)
+local realPipeline = GMF.Pipeline
+GMF.Pipeline = nil
+local n0 = #GMF.Store.events()
+local okRec = pcall(GMF.recordEvent, { type = "kill", name = "NoPipe", t = T + 50 })
+eq(okRec, true, "recordEvent with missing Pipeline does not throw")
+eq(#GMF.Store.events(), n0, "event is dropped when Pipeline is missing")
+local sawMissing = false
+for _, l in ipairs(GMF.errors) do
+  if tostring(l):find("GMF.Pipeline missing", 1, true) then sawMissing = true end
+end
+ok(sawMissing, "missing Pipeline is logged for /gmf errors")
+GMF.Pipeline = realPipeline
+
+-- all modules load in a healthy environment: no "module missing" logged
+local sawModuleMissing = false
+for _, l in ipairs(GMF.errors) do
+  if tostring(l):find("module missing", 1, true) then sawModuleMissing = true end
+end
+ok(not sawModuleMissing, "no missing modules after load")
+
+-- registration fallback: if the bulk RegisterUnitEvent is refused (throws on
+-- some clients), UNIT_HEALTH falls back to per-unit then to plain RegisterEvent,
+-- and the failure is logged for /gmf errors and /gmf status
+local realCF = CreateFrame
+CreateFrame = function(kind, ...)
+  local f = realCF(kind, ...)
+  f.RegisterUnitEvent = function() error("unit events refused") end
+  return f
+end
+GMF.Events.init()
+CreateFrame = realCF
+eq(GMF.Events.frame.events["UNIT_HEALTH"], true, "UNIT_HEALTH falls back to plain RegisterEvent")
+local sawRegErr = false
+for _, l in ipairs(GMF.errors) do
+  if tostring(l):find("register UNIT_HEALTH", 1, true) then sawRegErr = true end
+end
+ok(sawRegErr, "refused registration is logged to /gmf errors")
+ok(#GMF.Events.regErrors > 0, "refused registration recorded in regErrors")
+
+-- regression: the Forever client's sandbox has NO `os` global
+-- ("attempt to index global 'os' (a nil value)") — nothing may touch os.*
+local realOs = os
+os = nil
+local okH = pcall(GMF.UnitEvents.onUnitHealth, "target", nil)
+eq(okH, true, "onUnitHealth works with os = nil (GetTime fallback)")
+local okL = pcall(function()
+  for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_LOGIN") end
+end)
+eq(okL, true, "PLAYER_LOGIN/prune works with os = nil")
+local okC = pcall(GMF.ChatCombat.onChat, "CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT", "X hits you for 1.", "X")
+eq(okC, true, "chat combat tracking works with os = nil")
+local okR = pcall(GMF.recordEvent, { type = "kill", name = "NoOs", t = GMF.now() })
+eq(okR, true, "recordEvent works with os = nil")
+eq(type(GMF.date("%Y", GMF.now())), "string", "GMF.date works with os = nil")
+os = realOs

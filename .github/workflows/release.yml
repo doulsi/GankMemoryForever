@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          cp -r GankMemoryForever "dist/GankMemoryForever"
+          (cd dist && zip -qr "../GankMemoryForever-$VER.zip" GankMemoryForever)
+          sha256sum "GankMemoryForever-$VER.zip" > SHA256SUMS
+          echo "packaged GankMemoryForever-$VER.zip"
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            GankMemoryForever-*.zip
+            SHA256SUMS
