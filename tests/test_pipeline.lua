@@ -170,3 +170,10 @@ GMF.Pipeline.record({ type = "kill", name = "UiBoom", t = T + 30 })
 eq(#GMF.Store.events(), nBefore + 1, "recording works even if UI refresh throws")
 GMF.UI.refresh = realRefresh
 GMF.UI.set({ visible = false })
+
+-- the circuit breaker also records the failure in /gmf errors
+local logged = false
+for _, l in ipairs(GMF.errors) do
+  if tostring(l):find("UNIT_HEALTH", 1, true) then logged = true end
+end
+ok(logged, "circuit breaker writes to the /gmf errors log")

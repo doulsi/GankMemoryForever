@@ -13,7 +13,10 @@ initFrame:SetScript("OnEvent", function(self, event, addon)
   -- one failing module must not block the others (e.g. the launcher)
   local function safe(name, fn)
     local ok, err = pcall(fn)
-    if not ok then GMF.print(name .. " init failed: " .. tostring(err)) end
+    if not ok then
+      GMF.logError(name .. " init", err)
+      GMF.print(name .. " init failed: " .. (GMF.isSecret(err) and "<secret>" or tostring(err)))
+    end
   end
   safe("Store", GMF.Store.init)
   safe("Events", GMF.Events.init)

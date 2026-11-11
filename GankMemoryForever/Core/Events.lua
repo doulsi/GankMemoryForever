@@ -35,14 +35,17 @@ local function dispatch(self, event, ...)
   if not h then return end
   local ok, err = pcall(h, ...)
   if ok then return end
+  if GMF.isSecret(err) then err = "<secret>" end
   errCount[event] = (errCount[event] or 0) + 1
   if errCount[event] == 1 then
+    GMF.logError(event .. " handler", err)
     GMF.print(event .. " handler error: " .. tostring(err))
   end
   if errCount[event] >= ERR_LIMIT then
     errCount[event] = nil
     handlers[event] = nil
     pcall(function() self:UnregisterEvent(event) end)
+    GMF.logError(event .. " handler", "disabled after repeated errors")
     GMF.print(event .. " handler disabled after repeated errors")
   end
 end

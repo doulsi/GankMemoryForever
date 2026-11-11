@@ -40,6 +40,13 @@ function GMF.Slash.handle(msg)
     GMF.UI.printList(10)
   elseif cmd == "export" then
     GMF.UI.set({ visible = true, tab = "export" })
+  elseif cmd == "errors" then
+    if #GMF.errors == 0 then
+      GMF.print(GMF.L.NO_ERRORS)
+    else
+      GMF.print(string.format(GMF.L.ERRORS, #GMF.errors))
+      for _, line in ipairs(GMF.errors) do GMF.print(line) end
+    end
   elseif cmd == "reset" then
     GMF.Store.reset()
     GMF.print(GMF.L.RESET)

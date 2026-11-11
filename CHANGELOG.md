@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `/gmf errors` command: prints the last 20 errors caught by the addon (circuit-breaker handler failures and module init failures, secrets masked) so the cause of any Lua error spam can be read straight from chat
 - Custom PvP "blood & war" theme for the window (dark blood-red backdrop and border, metal title bar with icon, red hover highlights, parchment text), draggable title bar and bottom-right resize grip
 - Multi-select dropdown filters (Faction / Class / Where) with checkbox popups instead of cycle buttons; empty selection = All
 - Addon icon (`## IconTexture`) shown in the AddOn list, window title and on the minimap button

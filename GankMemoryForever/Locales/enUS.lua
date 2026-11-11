@@ -16,9 +16,20 @@ function GMF.safeName(n)
   return n
 end
 
+-- ring buffer of the last errors caught by the addon, dumped with /gmf errors
+GMF.errors = {}
+local ERROR_LOG_MAX = 20
+function GMF.logError(ctx, err)
+  if GMF.isSecret(err) then err = "<secret>" end
+  GMF.errors[#GMF.errors + 1] = tostring(ctx) .. ": " .. tostring(err)
+  while #GMF.errors > ERROR_LOG_MAX do table.remove(GMF.errors, 1) end
+end
+
 GMF.L = {
   LOADED = "GankMemoryForever v%s loaded. Type /gmf to open the window.",
-  USAGE = "Usage: /gmf [show|hide|stats|list|export|reset|test kill|death <name> [class]]",
+  USAGE = "Usage: /gmf [show|hide|stats|list|export|errors|reset|test kill|death <name> [class]]",
+  ERRORS = "Last %d GankMemoryForever errors (oldest first):",
+  NO_ERRORS = "No GankMemoryForever errors recorded.",
   TEST_USAGE = "Usage: /gmf test kill <name> [class]  |  /gmf test death <name> [class]",
   TEST_ADDED = "Recorded test %s on '%s'.",
   RESET = "All recorded PvP data has been reset.",
