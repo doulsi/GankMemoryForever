@@ -7,6 +7,9 @@
 ## X-License: MIT
 ## IconTexture: Interface\Icons\INV_Sword_04
 ## AddonCompartmentFunc: GankMemoryForever_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: GankMemoryForever_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: GankMemoryForever_OnCompartmentLeave
+## Category: Miscellaneous
 ## SavedVariables: GankMemoryDB
 ## SavedVariablesPerCharacter: GankMemoryCharDB
 

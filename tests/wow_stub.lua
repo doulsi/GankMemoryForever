@@ -125,6 +125,7 @@ local function newText(parent)
   function t:SetPoint() end
   function t:SetWidth() end
   function t:SetHeight() end
+  function t:SetSize() end
   function t:SetTexture() end
   function t:SetTexCoord() end
   function t:SetAllPoints() end
@@ -145,7 +146,7 @@ local frameMT = {
       local p = k:sub(1, 3)
       if p == "Set" or k:sub(1, 6) == "Enable" or k:sub(1, 8) == "Register"
         or k:sub(1, 4) == "Lock" or k:sub(1, 6) == "Unlock"
-        or k:sub(1, 5) == "Start" or k:sub(1, 4) == "Stop" then
+        or k:sub(1, 5) == "Start" or k:sub(1, 4) == "Stop" or k:sub(1, 5) == "Clear" then
         return function() end
       end
     end
@@ -165,6 +166,8 @@ local function newFrame(kind, name, parent, template)
   }
   function f:RegisterEvent(e) self.events[e] = true end
   function f:RegisterUnitEvent(e, ...) self.events[e] = true end
+  function f:GetParent() return self.parent end
+  function f:ClearAllPoints() end
   function f:UnregisterEvent(e) self.events[e] = nil end
   function f:SetScript(n, fn) self.scripts[n] = fn end
   function f:Fire(e, ...)
@@ -192,6 +195,9 @@ GameTooltip = {
 Minimap = CreateFrame("Frame", "Minimap", UIParent)
 function Minimap:GetWidth() return 140 end
 function Minimap:GetCenter() return 0, 0 end
+function Minimap:GetEffectiveScale() return 1 end
+function GetMinimapShape() return "CIRCLE" end
+function GetCursorPosition() return WOW.cursorX or 0, WOW.cursorY or 0 end
 
 DEFAULT_CHAT_FRAME = {
   AddMessage = function(self, msg) table.insert(WOW.chat, tostring(msg)) end,

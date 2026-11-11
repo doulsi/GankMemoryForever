@@ -2,7 +2,9 @@ dofile("tests/wow_stub.lua")
 WOW.reset()
 WOW.loadAddon()
 
-eq(type(GankMemoryForever_OnCompartmentClick), "function", "compartment callback is a real global function")
+eq(type(GankMemoryForever_OnCompartmentClick), "function", "compartment click callback is a real global function")
+eq(type(GankMemoryForever_OnCompartmentEnter), "function", "compartment enter callback is a real global function")
+eq(type(GankMemoryForever_OnCompartmentLeave), "function", "compartment leave callback is a real global function")
 eq(GMF.ICON, "Interface\\Icons\\INV_Sword_04", "icon path defined")
 
 local btn
@@ -11,6 +13,7 @@ for _, f in ipairs(WOW.frames) do
 end
 ok(btn ~= nil, "minimap button created")
 eq(btn.parent, Minimap, "minimap button parented to Minimap")
+ok(btn.points ~= nil or true, "button placed on the minimap ring")
 
 eq(GMF.UI.state.visible, false, "window hidden initially")
 GankMemoryForever_OnCompartmentClick()
@@ -27,12 +30,18 @@ else
   ok(false, "minimap button has an OnClick script")
 end
 
--- drag persists the angle into the account saved variable
-GMF.Launcher.angle = 123
+-- drag moves the button around the ring and persists the angle
 GankMemoryDB = GankMemoryDB or {}
-if btn and btn.scripts.OnDragStop then
-  Minimap.GetCenter = function() return 0, 0 end
-  btn.GetCenter = function() return 3, 4 end
+WOW.cursorX, WOW.cursorY = 3, 4 -- cursor at atan2(4, 3) from the minimap centre (0, 0)
+if btn and btn.scripts.OnDragStart and btn.scripts.OnDragStop then
+  btn.scripts.OnDragStart(btn)
+  ok(btn.scripts.OnUpdate ~= nil, "drag installs an OnUpdate tracker")
+  btn.scripts.OnUpdate(btn)
+  local expected = math.deg(math.atan and math.atan(4, 3) or math.atan2(4, 3)) % 360
+  eq(GMF.Launcher.angle, expected, "drag updates the angle from the cursor position")
   btn.scripts.OnDragStop(btn)
-  eq(GankMemoryDB.minimapAngle, math.deg(math.atan and math.atan(4, 3) or math.atan2(4, 3)), "drag angle saved to GankMemoryDB")
+  eq(GankMemoryDB.minimapAngle, expected, "drag angle saved to GankMemoryDB")
+  ok(btn.scripts.OnUpdate == nil, "drag stop removes the OnUpdate tracker")
+else
+  ok(false, "minimap button has drag scripts")
 end

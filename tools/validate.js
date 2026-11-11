@@ -51,7 +51,9 @@ for (const f of tocFiles.filter((f) => f.endsWith(".xml"))) {
 
 // The client looks the compartment callback up by name from the toc, so it
 // must be a real global defined in one of the manifest's Lua files.
-if (meta.AddonCompartmentFunc) {
+for (const field of ["AddonCompartmentFunc", "AddonCompartmentFuncOnEnter", "AddonCompartmentFuncOnLeave"]) {
+  if (!meta[field]) continue;
+  const cb = meta[field];
   const xmlFiles = tocFiles.filter((f) => f.endsWith(".xml"));
   const allLua = xmlFiles
     .map((f) => {
@@ -63,8 +65,8 @@ if (meta.AddonCompartmentFunc) {
         .join("\n");
     })
     .join("\n");
-  if (!allLua.includes("function " + meta.AddonCompartmentFunc)) {
-    err(`## AddonCompartmentFunc ${meta.AddonCompartmentFunc} is not defined as a global function in any Lua file`);
+  if (!allLua.includes("function " + cb)) {
+    err(`## ${field} ${cb} is not defined as a global function in any Lua file`);
   }
 }
 
