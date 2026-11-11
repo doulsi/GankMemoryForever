@@ -1,0 +1,82 @@
+# Architecture
+
+Reference: [fitzforge/polestar](https://github.com/fitzforge/polestar) — same client target (WoW: Forever, `## Interface: 16001`, install into `_forever_/Interface/AddOns/`), same packaging style (one folder, `.toc` + XML manifest listing Lua files in load order, `## SavedVariables` / `## SavedVariablesPerCharacter`).
+
+## Module map
+
+```
+GankMemoryForever/
+├── GankMemoryForever.toc        metadata (Interface 16001, saved vars) + manifest entry
+├── GankMemoryForever.xml        loads modules below in dependency order
+├── Locales/enUS.lua             GMF global, version, all UI strings (GMF.L)
+├── Data/
+│   ├── Schema.lua               record format, DB version, caps, migrate()
+│   └── Store.lua                saved variables, dedupe, aggregates, prune, reset
+├── Capture/
+│   ├── EnemyCache.lua           enemy player class/race/level/faction snapshots (target/mouseover)
+│   ├── CombatLog.lua            combat-log flag parsing, UNIT_DIED classification, recent-damage ring
+│   └── Pipeline.lua             record(): place → enrich → event → store
+├── Core/
+│   ├── Events.lua               event frame + dispatcher
+│   ├── Slash.lua                /gmf commands incl. test injector
+│   └── Init.lua                 ADDON_LOADED bootstrap, GMF.print
+└── UI/
+    ├── State.lua                single UI state object + GMF.UI.set() mutator (validated)
+    └── Frame.lua                window, tabs, pooled rows, sort/filter, export, chat summaries
+```
+
+## Data model (per character, `GankMemoryCharDB`)
+
+```lua
+{
+  version = 2,
+  events  = { { t, type = "kill"|"death", name, class, race, faction, level,
+                zone, subzone, x, y, context = "world"|"bg"|"arena"|"instance",
+                killer, hitters = { { name, amount } } } },   -- ring buffer, MAX_EVENTS
+  players = { ["Name"] = { class, race, faction, level, kills, deaths, firstSeen, lastSeen, zones = {...} } },
+  zones   = { ["Zone"]   = { kills, deaths } },
+  classes = { ["Class"]  = { kills, deaths } },
+  totals  = { kills, deaths, streak, bestStreak },
+}
+```
+
+Account-level `GankMemoryDB` holds the realm name (reserved for cross-character views later).
+
+Semantics: on a **kill** event the victim's `players` entry gets `kills + 1` (times you killed them); on a **death** the killer's entry gets `deaths + 1` (times they killed you).
+
+## Implicit state machines — analysis report
+
+The repo started empty, so this analysis was run on the design and then verified against the implemented code. Three real multi-state coordinations exist; all three are **explicit by design** (decision 3, lightweight custom model — no library).
+
+### 1. Capture pipeline — `Capture/CombatLog.lua` → `Capture/Pipeline.lua` → `Data/Store.lua`
+
+- **States/transitions:** `RAW combat-log event` → `CLASSIFY` (`UNIT_DIED` + player/hostile/mine flags → `kill` / `death` / `ignore`; damage events → recent-damage ring only) → `PLACE` (zone/subzone/coords/context) → `ENRICH` (enemy-cache lookup, may yield unknowns) → `EVENT` (`Schema.newEvent`) → `STORE` (dedupe check → insert with cap → aggregates). Recovery path: any missing/nil field degrades to `nil`/`"Unknown"` instead of erroring; duplicate events are absorbed by the dedupe window.
+- **Problems if ad-hoc:** flags parsed inline, enrichment scattered, dedupe forgotten → double-counted kills, errors on nil names at login.
+- **Decision:** explicit staged pipeline; each stage is a pure-ish function over a context table; classification lives in exactly one function (`CombatLog.onUnitDied`). Documented here so agents modify stages, not flags.
+- **Risk:** low. **Tests:** `tests/test_pipeline.lua` (kill/death/duplicate/NPC/friendly/BG/arena/uncached/recap), `tests/test_store.lua` (dedupe, caps, prune).
+
+### 2. UI state — `UI/State.lua` + `UI/Frame.lua`
+
+- **States:** one object `GMF.UI.state = { visible, tab, sortCol, sortAsc, search, faction, class, context }`. Transitions happen only through `GMF.UI.set(patch)`, which validates every key against a `VALID` table (unknown keys and invalid enum values are rejected; empty class resets to `all`), then calls `GMF.UI.apply()` (the only place that touches frame visibility + re-render).
+- **Problems if ad-hoc:** scattered `frame:Show()/Hide()` calls, tab buttons mutating fields directly → desync between highlight and content, invalid filter values crashing sort comparisons (number vs string).
+- **Decision:** single state object + single validated mutator (a tiny reducer). `sortValue` guarantees a consistent type per (tab, column) so the comparator never mixes types.
+- **Risk:** low. **Tests:** `tests/test_ui_state.lua` (invalid tab/faction rejected, sort asc/desc, search filter, per-tab collection, context filter).
+
+### 3. Store lifecycle — `Data/Store.lua` + `Data/Schema.lua`
+
+- **States:** `absent/corrupt saved vars` → `migrate()` (type-checks and rebuilds every table, stamps `version`) → `ready` → `capped` (prune on insert and on `PLAYER_LOGIN`). Transitions are idempotent; `reset()` returns to a fresh DB.
+- **Problems if ad-hoc:** assuming saved vars are well-formed (nil tables crash on `pairs`), unbounded growth, re-adding the same event after `/reload`.
+- **Decision:** explicit lifecycle with `Schema.migrate` as the single entry point and caps enforced in exactly two places (`addEvent`, `prune`).
+- **Risk:** low. **Tests:** `tests/test_store.lua` (cap, LRU prune of players, migration of a corrupt DB via `Store.init` on fresh globals, reset).
+
+### Prioritized action list
+
+1. Keep the three machines explicit as the code grows — any new state goes through `GMF.UI.set` / a pipeline stage / `Schema.migrate`, never through scattered flags. (impact: high, risk: none — convention)
+2. Phase 3: add a minimap button; it must also go through `GMF.UI.set({ visible = ... })` so the frame state stays single-sourced.
+3. Phase 4: if CurseForge automation is added, keep the release workflow as the single packaging path (CI package check already guards the zip structure).
+
+## Performance notes
+
+- `COMBAT_LOG_EVENT_UNFILTERED` handler does O(1) flag checks for non-`UNIT_DIED`/non-damage events and only touches state for relevant ones.
+- Event log capped at 5000 entries; players map capped at 2000 (LRU); enemy cache capped at 500 with 1 h TTL.
+- UI renders at most 20 pooled rows per list tab (no per-refresh `CreateFrame`).

@@ -1,0 +1,26 @@
+TEST_FAILURES = 0
+local passes = 0
+
+function ok(cond, msg)
+  if cond then
+    passes = passes + 1
+  else
+    TEST_FAILURES = TEST_FAILURES + 1
+    print("FAIL: " .. tostring(msg))
+  end
+end
+
+function eq(a, b, msg)
+  ok(a == b, string.format("%s (expected %s, got %s)", tostring(msg or "equal"), tostring(b), tostring(a)))
+end
+
+local tests = {
+  "tests/test_store.lua",
+  "tests/test_pipeline.lua",
+  "tests/test_slash.lua",
+  "tests/test_ui_state.lua",
+}
+
+for _, t in ipairs(tests) do dofile(t) end
+
+print(string.format("done: %d passed, %d failed", passes, TEST_FAILURES))

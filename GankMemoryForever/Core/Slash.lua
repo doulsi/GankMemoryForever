@@ -1,0 +1,55 @@
+GMF.Slash = {}
+
+function GMF.Slash.test(rest)
+  local kind, name, class = string.match(rest or "", "^%s*(%S+)%s+(%S+)%s*(.-)%s*$")
+  kind = kind and string.lower(kind) or ""
+  if (kind ~= "kill" and kind ~= "death") or not name then
+    GMF.print(GMF.L.TEST_USAGE)
+    return
+  end
+  if class and class ~= "" then
+    local myF = UnitFactionGroup and UnitFactionGroup("player") or "Alliance"
+    GMF.EnemyCache.entries[name] = {
+      class = class,
+      faction = myF == "Horde" and "Alliance" or "Horde",
+      level = UnitLevel and UnitLevel("player") or 60,
+      t = os.time(),
+    }
+  end
+  GMF.Pipeline.record({
+    type = kind,
+    name = name,
+    killer = kind == "death" and name or UnitName("player"),
+  })
+  GMF.print(string.format(GMF.L.TEST_ADDED, kind, name))
+end
+
+function GMF.Slash.handle(msg)
+  local cmd, rest = string.match(msg or "", "^%s*(%S*)%s*(.-)%s*$")
+  cmd = string.lower(cmd)
+  if cmd == "" or cmd == "show" then
+    GMF.UI.toggle(true)
+  elseif cmd == "hide" then
+    GMF.UI.toggle(false)
+  elseif cmd == "stats" then
+    GMF.UI.printSummary()
+  elseif cmd == "list" then
+    GMF.UI.printList(10)
+  elseif cmd == "export" then
+    GMF.UI.set({ visible = true, tab = "export" })
+  elseif cmd == "reset" then
+    GMF.Store.reset()
+    GMF.print(GMF.L.RESET)
+    GMF.UI.refresh()
+  elseif cmd == "test" then
+    GMF.Slash.test(rest)
+  else
+    GMF.print(GMF.L.USAGE)
+  end
+end
+
+function GMF.Slash.init()
+  SLASH_GMF1 = "/gmf"
+  SLASH_GMF2 = "/gankmemory"
+  SlashCmdList["GMF"] = function(msg) GMF.Slash.handle(msg) end
+end

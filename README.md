@@ -1,0 +1,63 @@
+# GankMemoryForever
+
+A [World of Warcraft: Forever](https://www.wowforever.com/) addon (Lua, `Interface: 16001`) that keeps a tab on every **PvP kill and death** of your character — broken down by **player name, class, race, faction, level, zone/subzone, coordinates, and world / battleground / arena**.
+
+## Features
+
+- Automatic capture of PvP kills and deaths from the combat log (world PvP, battlegrounds, arenas)
+- Enemy class/race/level/faction snapshotted whenever you target or mouse over an enemy player
+- Death recap: who killed you and the last damage dealers with amounts
+- Aggregates: totals, K/D, streaks, per-player record, per-zone and per-class stats
+- Window UI (`/gmf`): Overview, Kills, Deaths, Players, Zones, Classes, Export tabs — sortable columns, name search, faction/class/context filters, click a row for details
+- Export tab: copy the full event log as text
+- Data persisted in saved variables (capped and pruned automatically, versioned with migrations)
+
+## Install
+
+Copy (or unzip) the `GankMemoryForever/` folder into:
+
+```
+World of Warcraft\_forever_\Interface\AddOns\
+```
+
+then **fully restart** the game (a `/reload` does not load new addons) and log in.
+
+Releases are published as `GankMemoryForever-<version>.zip` + `SHA256SUMS` on the
+[GitHub releases](https://github.com/doulsi/GankMemoryForever/releases) page — unzip the zip into the AddOns folder above (delete the old folder first when updating).
+
+## Commands
+
+| Command | Action |
+|---|---|
+| `/gmf` or `/gmf show` | open the window |
+| `/gmf hide` | close the window |
+| `/gmf stats` | print totals to chat |
+| `/gmf list` | print the last 10 events to chat |
+| `/gmf export` | open the Export tab |
+| `/gmf reset` | wipe all recorded data |
+| `/gmf test kill <name> [class]` | inject a synthetic kill (pipeline smoke test) |
+| `/gmf test death <name> [class]` | inject a synthetic death |
+
+## Development
+
+Requires Node.js (tests run the Lua code through [wasmoon](https://github.com/etype/wasmoon), no WoW install needed):
+
+```sh
+npm ci
+npm run validate   # toc + XML manifest consistency check
+npm test           # Lua test suite (WoW API stubbed in tests/wow_stub.lua)
+```
+
+CI additionally runs `luacheck GankMemoryForever tests` (WoW API globals whitelisted in `.luacheckrc`) and a packaging check. See [PLAN.md](PLAN.md) for the roadmap and [ARCHITECTURE.md](ARCHITECTURE.md) for the module map, data model and state machines.
+
+## Local deploy tool (never pushed)
+
+Deployment tooling is intentionally **local-only**: the `local/` folder is gitignored, so machine-specific paths (e.g. your `_forever_` AddOns folder) never leave your computer. On Windows, create `local/deploy.bat`, which copies `GankMemoryForever/` into the AddOns folder with `robocopy` and can be overridden with the `WOW_ADDONS_DIR` environment variable.
+
+## Releases
+
+Push a tag `vX.Y.Z` → GitHub Actions builds the zip + `SHA256SUMS` and publishes a release. CurseForge distribution is planned (see PLAN.md, Phase 4).
+
+## License
+
+[MIT](LICENSE)

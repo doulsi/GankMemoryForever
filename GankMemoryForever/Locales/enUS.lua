@@ -1,0 +1,30 @@
+GMF = GMF or {}
+GMF.VERSION = "0.1.0"
+GMF.ADDON_NAME = "GankMemoryForever"
+
+GMF.L = {
+  LOADED = "GankMemoryForever v%s loaded. Type /gmf to open the window.",
+  USAGE = "Usage: /gmf [show|hide|stats|list|export|reset|test kill|death <name> [class]]",
+  TEST_USAGE = "Usage: /gmf test kill <name> [class]  |  /gmf test death <name> [class]",
+  TEST_ADDED = "Recorded test %s on '%s'.",
+  RESET = "All recorded PvP data has been reset.",
+  STATS = "PvP - kills: %d | deaths: %d | K/D: %s | best streak: %d",
+  EVENT = "%s  %s  %s  L%s  %s  %s  [%s]",
+  TAB_OVERVIEW = "Overview",
+  TAB_KILLS = "Kills",
+  TAB_DEATHS = "Deaths",
+  TAB_PLAYERS = "Players",
+  TAB_ZONES = "Zones",
+  TAB_CLASSES = "Classes",
+  TAB_EXPORT = "Export",
+  FILTER_FACTION = "Faction: %s",
+  FILTER_CLASS = "Class: %s",
+  FILTER_CONTEXT = "Where: %s",
+  SEARCH_HINT = "Search name...",
+  EXPORT_HINT = "Select all and copy the text below:",
+  SHOWING = "Showing %d of %d",
+  EMPTY = "No records yet. Go get some PvP action!",
+  UNKNOWN = "Unknown",
+  DETAIL_HITTERS = " | last hits: %s",
+  DETAIL_PLAYER = "%s - %s %s L%s - K:%d D:%d K/D:%s",
+}

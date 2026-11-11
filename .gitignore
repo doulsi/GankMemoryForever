@@ -1,0 +1,8 @@
+# Local-only tooling (deploy scripts, machine-specific paths). Never pushed.
+/local/
+
+# Build/test artifacts
+/dist/
+/node_modules/
+*.zip
+SHA256SUMS

@@ -1,0 +1,14 @@
+{
+  "name": "gankmemoryforever",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PvP kill/death tracker addon for World of Warcraft: Forever",
+  "license": "MIT",
+  "scripts": {
+    "test": "node tools/run-tests.js",
+    "validate": "node tools/validate.js"
+  },
+  "devDependencies": {
+    "wasmoon": "^1.16.0"
+  }
+}
