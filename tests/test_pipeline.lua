@@ -106,3 +106,41 @@ eq(e.class, nil, "class stays unknown when enemy was never targeted")
 -- store-level dedupe: same type+name within the window is dropped
 GMF.Pipeline.record({ type = "kill", name = "Stranger", t = T + 14.5 })
 eq(#GMF.Store.events(), 7, "duplicate within dedupe window ignored")
+
+-- kill caught through a nameplate even when the victim is not the target
+-- (the reported bug: killing an untargeted player did not show up).
+-- Start from a clean event list so the counts below are exact (the frame
+-- event path stamps os.time(), while the earlier cases used synthetic T+..).
+GankMemoryCharDB.events = {}
+
+WOW.units["nameplate1"] = { name = "Zugzug", faction = "Horde", isPlayer = true, dead = true }
+for _, fr in ipairs(WOW.frames) do fr:Fire("NAME_PLATE_UNIT_ADDED", "nameplate1") end
+for _, fr in ipairs(WOW.frames) do fr:Fire("UNIT_HEALTH", "nameplate1") end
+eq(#GMF.Store.events(), 1, "nameplate kill recorded without targeting")
+eq(GMF.Store.events()[1].type, "kill", "nameplate event is a kill")
+eq(GMF.Store.events()[1].name, "Zugzug", "nameplate kill keeps the victim name")
+
+-- nameplate token cleanup: after REMOVED the transition guard is dropped,
+-- so a re-added unit that dies again is a fresh kill
+for _, fr in ipairs(WOW.frames) do fr:Fire("NAME_PLATE_UNIT_REMOVED", "nameplate1") end
+GMF.UnitEvents.onUnitHealth("nameplate1", T + 15)
+eq(#GMF.Store.events(), 2, "kill after nameplate re-add is fresh")
+eq(GMF.Store.events()[2].name, "Zugzug", "re-added nameplate kill keeps name")
+
+-- PLAYER_DEAD records the player's own death once (deduped vs UNIT_HEALTH)
+WOW.playerDead = true
+for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_DEAD") end
+eq(#GMF.Store.events(), 3, "PLAYER_DEAD records death")
+eq(GMF.Store.events()[3].type, "death", "PLAYER_DEAD event is a death")
+for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_DEAD") end
+eq(#GMF.Store.events(), 3, "repeated PLAYER_DEAD is deduped")
+GMF.UnitEvents.onUnitHealth("player", false, T + 16) -- revive resets the guard
+
+-- recording while the window is open refreshes it without error
+GMF.UI.set({ visible = true })
+setTarget({ name = "Zugzug", class = "Shaman", faction = "Horde", isPlayer = true, dead = true })
+unitHealth("target", false, T + 17)
+unitHealth("target", true, T + 18)
+eq(GMF.Store.events()[4].name, "Zugzug", "kill recorded with window open")
+eq(#GMF.UI.collect("kills"), 3, "open window auto-refreshed on new kill")
+GMF.UI.set({ visible = false })

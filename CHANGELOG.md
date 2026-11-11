@@ -11,6 +11,7 @@
 - The /gmf window now builds lazily on first open (a launcher click can never be a silent no-op; init errors are printed to chat), uses BackdropTemplate at DIALOG strata and is raised on show, so it is never hidden behind the Options/Settings window (which is closed when opening from its AddOns entry)
 
 ### Fixed
+- Kills of players that were not your current target now show up: `UNIT_HEALTH` is watched on all nameplate tokens (`nameplate1..40`) in addition to target/mouseover/focus, with per-unit dead/alive transition guards (dropped on `NAME_PLATE_UNIT_REMOVED`); own deaths are also caught via `PLAYER_DEAD`. The open window now refreshes itself when a new kill/death is recorded
 - WoW: Forever client compatibility: no longer registers `COMBAT_LOG_EVENT_UNFILTERED` (Blizzard-UI-only on Forever — it got the addon blocked with "an action only available to the Blizzard UI"). Kills/deaths are captured from `UNIT_HEALTH` unit events instead
 - Secret-value guards (`issecretvalue`) around unit names/health/existence on the Forever client, `C_Map` coordinates, and list scrolling without the removed `FauxScrollFrame` API
 

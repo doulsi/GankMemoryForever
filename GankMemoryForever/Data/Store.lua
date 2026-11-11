@@ -80,6 +80,10 @@ function GMF.Store.addEvent(ev)
   end
   if ev.zone then bump(db.zones, ev.zone, ev.type) end
   if ev.class then bump(db.classes, ev.class, ev.type) end
+  -- keep an open window in sync with new events
+  if GMF.UI and GMF.UI.state and GMF.UI.state.visible and GMF.UI.refresh then
+    GMF.UI.refresh()
+  end
   return true
 end
 

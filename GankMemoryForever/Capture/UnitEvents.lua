@@ -3,11 +3,19 @@
 -- COMBAT_LOG_EVENT_UNFILTERED is a Blizzard-UI-only action and gets the addon
 -- blocked ("...has been blocked from an action only available to the Blizzard
 -- UI"). Kills and deaths are therefore detected from UNIT_HEALTH unit events.
+--
+-- Kills: UNIT_HEALTH is watched on target/mouseover/focus AND on all nameplate
+-- tokens (nameplate1..40), so a kill is caught even if the victim was not the
+-- current target when they died -- as long as they had a nameplate (any
+-- visible enemy). Only the dead/alive transition records, and only hostile
+-- players count (PvP only).
+-- Deaths: UNIT_HEALTH on "player" plus PLAYER_DEAD, transition-guarded.
 GMF.UnitEvents = {}
 
--- Per-unit "already recorded while dead" flags, so repeated UNIT_HEALTH
--- events for the same corpse do not double-count (only the dead/alive
--- transition records an event).
+-- Per-unit "already recorded while dead" flags, so repeated UNIT_HEALTH events
+-- for the same corpse do not double-count (only the dead/alive transition
+-- records an event). Entries for nameplate tokens are dropped on
+-- NAME_PLATE_UNIT_REMOVED.
 local unitDead = {}
 
 local function isDead(unit)
@@ -27,18 +35,29 @@ local function isHostilePlayer(unit)
 end
 
 function GMF.UnitEvents.onUnitHealth(unit, t)
-  t = t or os.time()
   if unit == nil or GMF.isSecret(unit) then return end
+  t = t or os.time()
   local dead = isDead(unit)
   local wasDead = unitDead[unit] == true
   unitDead[unit] = dead
   if not dead or wasDead then return end
   if unit == "player" then
-    -- No combat log on Forever, so the killer cannot be attributed.
+    -- no combat log on Forever, so the killer cannot be attributed
     GMF.Pipeline.record({ type = "death", t = t })
-  elseif unit == "target" or unit == "mouseover" then
+  else
     if isHostilePlayer(unit) then
       GMF.Pipeline.record({ type = "kill", name = GMF.safeName(UnitName and UnitName(unit)), t = t })
     end
   end
+end
+
+-- PLAYER_DEAD complements UNIT_HEALTH for the player's own death
+function GMF.UnitEvents.onPlayerDead(t)
+  if unitDead.player == true then return end
+  unitDead.player = true
+  GMF.Pipeline.record({ type = "death", t = t or os.time() })
+end
+
+function GMF.UnitEvents.clearUnit(unit)
+  unitDead[unit] = nil
 end
