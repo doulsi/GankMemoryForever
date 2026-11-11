@@ -91,7 +91,7 @@ function GMF.ChatCombat.onHonor(t)
   local evs = GMF.Store.events()
   local last = evs[#evs]
   if last and last.type == "kill" and t - last.t <= 3 then return end
-  GMF.Pipeline.record({ type = "kill", name = GMF.ChatCombat.lastDamaged(DAMAGE_WINDOW) or "", t = t })
+  GMF.recordEvent({ type = "kill", name = GMF.ChatCombat.lastDamaged(DAMAGE_WINDOW) or "", t = t })
 end
 
 function GMF.ChatCombat.prune()

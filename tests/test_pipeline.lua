@@ -223,3 +223,26 @@ end
 local ac = 0
 for _ in pairs(GMF.ChatCombat.attackers) do ac = ac + 1 end
 eq(ac, 2, "secret attacker names are dropped")
+
+-- a missing Pipeline module degrades to a logged error, not a crash
+-- (root cause of the reported "UnitEvents.lua:58: attempt to index a nil value"
+-- on PLAYER_DEAD: GMF.Pipeline was nil at runtime)
+local realPipeline = GMF.Pipeline
+GMF.Pipeline = nil
+local n0 = #GMF.Store.events()
+local okRec = pcall(GMF.recordEvent, { type = "kill", name = "NoPipe", t = T + 50 })
+eq(okRec, true, "recordEvent with missing Pipeline does not throw")
+eq(#GMF.Store.events(), n0, "event is dropped when Pipeline is missing")
+local sawMissing = false
+for _, l in ipairs(GMF.errors) do
+  if tostring(l):find("GMF.Pipeline missing", 1, true) then sawMissing = true end
+end
+ok(sawMissing, "missing Pipeline is logged for /gmf errors")
+GMF.Pipeline = realPipeline
+
+-- all modules load in a healthy environment: no "module missing" logged
+local sawModuleMissing = false
+for _, l in ipairs(GMF.errors) do
+  if tostring(l):find("module missing", 1, true) then sawModuleMissing = true end
+end
+ok(not sawModuleMissing, "no missing modules after load")

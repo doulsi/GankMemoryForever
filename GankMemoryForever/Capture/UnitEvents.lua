@@ -46,7 +46,7 @@ function GMF.UnitEvents.onUnitHealth(unit, t)
     -- messages tell us who damaged us last
     local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
     local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
-    GMF.Pipeline.record({ type = "death", t = t, killer = killer, hitters = hitters })
+    GMF.recordEvent({ type = "death", t = t, killer = killer, hitters = hitters })
   else
     if isHostilePlayer(unit) then
       local name = GMF.safeName(UnitName and UnitName(unit))
@@ -54,7 +54,7 @@ function GMF.UnitEvents.onUnitHealth(unit, t)
         -- secret or unavailable name at death time: use the enemy we damaged last
         name = GMF.ChatCombat and GMF.ChatCombat.lastDamaged(3) or nil
       end
-      GMF.Pipeline.record({ type = "kill", name = name, t = t })
+      GMF.recordEvent({ type = "kill", name = name, t = t })
     end
   end
 end
@@ -66,7 +66,7 @@ function GMF.UnitEvents.onPlayerDead(t)
   t = t or os.time()
   local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
   local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
-  GMF.Pipeline.record({ type = "death", t = t, killer = killer, hitters = hitters })
+  GMF.recordEvent({ type = "death", t = t, killer = killer, hitters = hitters })
 end
 
 function GMF.UnitEvents.clearUnit(unit)

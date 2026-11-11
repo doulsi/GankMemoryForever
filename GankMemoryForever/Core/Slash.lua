@@ -19,7 +19,7 @@ function GMF.Slash.test(rest)
       t = os.time(),
     }
   end
-  GMF.Pipeline.record({
+  GMF.recordEvent({
     type = kind,
     name = name,
     killer = kind == "death" and name or GMF.safeName(UnitName and UnitName("player")),
