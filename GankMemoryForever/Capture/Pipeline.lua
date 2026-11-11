@@ -45,12 +45,15 @@ local function stagePlace(ctx)
 end
 
 local function stageEnrich(ctx)
-  local info = ctx.name and GMF.EnemyCache.lookup(ctx.name) or nil
+  -- fill only what the event does not already carry (e.g. read directly off
+  -- the dying unit token at kill time); the cache also enriches kills that
+  -- have only a chat-parsed name (honor-gain fallback)
+  local info = ctx.name and ctx.name ~= "" and GMF.EnemyCache.lookup(ctx.name) or nil
   if info then
-    ctx.class = info.class
-    ctx.race = info.race
-    ctx.faction = info.faction
-    ctx.level = info.level
+    if ctx.class == nil then ctx.class = info.class end
+    if ctx.race == nil then ctx.race = info.race end
+    if ctx.faction == nil then ctx.faction = info.faction end
+    if ctx.level == nil then ctx.level = info.level end
   end
   return ctx
 end

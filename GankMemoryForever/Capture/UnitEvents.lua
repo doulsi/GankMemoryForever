@@ -49,12 +49,24 @@ function GMF.UnitEvents.onUnitHealth(unit, t)
     GMF.recordEvent({ type = "death", t = t, killer = killer, hitters = hitters })
   else
     if isHostilePlayer(unit) then
+      -- at the death transition the dying unit token (nameplate/target/...)
+      -- still answers the unit API: snapshot it so the kill carries the
+      -- pseudo, class, race, faction and level even if the enemy was never
+      -- targeted/mouseovered before (no earlier cache entry)
+      local snap = GMF.EnemyCache and GMF.EnemyCache.snapshot(unit) or nil
       local name = GMF.safeName(UnitName and UnitName(unit))
       if not name or name == "" then
         -- secret or unavailable name at death time: use the enemy we damaged last
         name = GMF.ChatCombat and GMF.ChatCombat.lastDamaged(3) or nil
       end
-      GMF.recordEvent({ type = "kill", name = name, t = t })
+      local ev = { type = "kill", name = name, t = t }
+      if snap then
+        ev.class = snap.class
+        ev.race = snap.race
+        ev.faction = snap.faction
+        ev.level = snap.level
+      end
+      GMF.recordEvent(ev)
     end
   end
 end

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Kill events now carry the victim's pseudo, class, race, faction and level read directly from the dying unit token (`UnitName`/`UnitClass`/`UnitRace`/`UnitFactionGroup`/`UnitLevel` on the nameplate/target/mouseover at the `UNIT_HEALTH` death transition), so kills are fully identified even when the enemy was never targeted or moused over before dying; the death-time snapshot also refreshes the enemy cache. The cache lookup in the pipeline now only fills fields the event does not already have, and also enriches honor-gain fallback kills (chat-parsed name) with class/level when that enemy was seen earlier
 - `/gmf errors` command: prints the last 20 errors caught by the addon (circuit-breaker handler failures and module init failures, secrets masked) so the cause of any Lua error spam can be read straight from chat
 - Custom PvP "blood & war" theme for the window (dark blood-red backdrop and border, metal title bar with icon, red hover highlights, parchment text), draggable title bar and bottom-right resize grip
 - Multi-select dropdown filters (Faction / Class / Where) with checkbox popups instead of cycle buttons; empty selection = All

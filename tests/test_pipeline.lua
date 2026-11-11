@@ -283,3 +283,39 @@ local okR = pcall(GMF.recordEvent, { type = "kill", name = "NoOs", t = GMF.now()
 eq(okR, true, "recordEvent works with os = nil")
 eq(type(GMF.date("%Y", GMF.now())), "string", "GMF.date works with os = nil")
 os = realOs
+
+-- kill-time enrichment: a nameplate enemy that dies without ever having been
+-- snapshotted while alive still gets pseudo/class/race/faction/level, read
+-- from the dying unit token at the death transition
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.damaged = {}
+WOW.units["nameplate2"] = { name = "NoSnap", class = "Priest", race = "Undead", faction = "Horde", level = 42, isPlayer = true, dead = true }
+GMF.UnitEvents.onUnitHealth("nameplate2", T + 100)
+local ke = GMF.Store.events()[1]
+eq(ke.type, "kill", "never-snapshotted nameplate kill recorded")
+eq(ke.name, "NoSnap", "pseudo read at death time")
+eq(ke.class, "Priest", "class read at death time")
+eq(ke.race, "Undead", "race read at death time")
+eq(ke.faction, "Horde", "faction read at death time")
+eq(ke.level, 42, "level read at death time")
+ok(GMF.EnemyCache.lookup("NoSnap") ~= nil, "death-time snapshot also fills the enemy cache")
+
+-- stageEnrich must not clobber fields captured at kill time, and must fill
+-- the missing ones from the cache
+GMF.Pipeline.record({ type = "kill", name = "NoSnap", class = "Warrior", t = T + 110 })
+local ce = GMF.Store.events()[2]
+eq(ce.class, "Warrior", "cache does not overwrite the class captured at kill time")
+eq(ce.level, 42, "cache fills the level the event did not carry")
+
+-- honor-gain fallback kill: the name comes from combat chat, class/level are
+-- enriched from the enemy cache when that enemy was seen before
+GankMemoryCharDB.events = {}
+for _, fr in ipairs(WOW.frames) do
+  fr:Fire("CHAT_MSG_COMBAT_SELF_HIT", "You hit NoSnap for 42.", nil)
+  fr:Fire("CHAT_MSG_COMBAT_HONOR_GAIN", "You have been awarded 25 honor points.", nil)
+end
+local he = GMF.Store.events()[1]
+eq(he.type, "kill", "honor-gain kill recorded")
+eq(he.name, "NoSnap", "honor-gain kill attributed to the last damaged enemy")
+eq(he.class, "Priest", "honor-gain kill enriched with the class from the cache")
+eq(he.level, 42, "honor-gain kill enriched with the level from the cache")

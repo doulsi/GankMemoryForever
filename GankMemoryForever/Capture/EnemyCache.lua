@@ -30,6 +30,7 @@ function GMF.EnemyCache.snapshot(unit)
   e.faction = f
   e.level = level
   e.t = GMF.now()
+  return e
 end
 
 function GMF.EnemyCache.lookup(name)
