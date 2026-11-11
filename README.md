@@ -40,6 +40,15 @@ Releases are published as `GankMemoryForever-<version>.zip` + `SHA256SUMS` on th
 | `/gmf test death <name> [class]` | inject a synthetic death |
 | `/gmf errors` | print the last 20 addon errors caught by the circuit breaker |
 
+## Troubleshooting Lua errors
+
+The Forever client has no "Display Lua errors" checkbox in Interface options. Use these instead:
+
+- In chat: `/console scriptErrors 1` (persists in `WTF\Config.wtf`, then `/reload`) — every Lua error then prints in chat with its `Interface\AddOns\...:line:` prefix
+- `/console taintLog 1` — logs blocked-action errors ("only available to the Blizzard UI") to the taint log
+- Files: check the `Logs` folder in the game directory (`lua_errors.log`, `taint.log`); newest entries are at the bottom
+- `/gmf errors` — prints the last 20 errors the addon itself caught (circuit-breaker / init failures, secrets masked)
+
 ## Development
 
 Requires Node.js (tests run the Lua code through [wasmoon](https://github.com/etype/wasmoon), no WoW install needed):
