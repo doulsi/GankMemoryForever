@@ -58,7 +58,7 @@ The repo started empty, so this analysis was run on the design and then verified
 
 ### 2. UI state — `UI/State.lua` + `UI/Frame.lua`
 
-- **States:** one object `GMF.UI.state = { visible, tab, sortCol, sortAsc, search, faction, class, context }`. Transitions happen only through `GMF.UI.set(patch)`, which validates every key against a `VALID` table (unknown keys and invalid enum values are rejected; empty class resets to `all`), then calls `GMF.UI.apply()` (the only place that touches frame visibility + re-render).
+- **States:** one object `GMF.UI.state = { visible, tab, sortCol, sortAsc, search, factions, classes, contexts }`. Filters are multi-select sets (empty set = "all"); transitions happen only through `GMF.UI.set(patch)`, which validates every key against a `VALID` table (filter keys accept only set tables; unknown keys and invalid enum values are rejected), then calls `GMF.UI.apply()` (the only place that touches frame visibility + re-render). The window is Polestar-style: title bar, tab strip, dropdown filter row, pooled-row list, footer, resize grip; theme lives in the `THEME` table in `UI/Frame.lua`.
 - **Problems if ad-hoc:** scattered `frame:Show()/Hide()` calls, tab buttons mutating fields directly → desync between highlight and content, invalid filter values crashing sort comparisons (number vs string).
 - **Decision:** single state object + single validated mutator (a tiny reducer). `sortValue` guarantees a consistent type per (tab, column) so the comparator never mixes types.
 - **Risk:** low. **Tests:** `tests/test_ui_state.lua` (invalid tab/faction rejected, sort asc/desc, search filter, per-tab collection, context filter).

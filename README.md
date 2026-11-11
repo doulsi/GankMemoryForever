@@ -9,7 +9,7 @@ A [World of Warcraft: Forever](https://www.wowforever.com/) addon (Lua, `Interfa
 - Deaths are recorded too, but the killer cannot be attributed (no combat log on the Forever client)
 - Addon icon in the AddOn list; launch the window from the draggable minimap button, the addon-compartment dropdown (next to the minimap / escape menu), or the GankMemoryForever entry in Options -> AddOns
 - Aggregates: totals, K/D, streaks, per-player record, per-zone and per-class stats
-- Window UI (`/gmf`): Overview, Kills, Deaths, Players, Zones, Classes, Export tabs — sortable columns, name search, faction/class/context filters, click a row for details
+- Window UI (`/gmf`, also from the minimap button / addon compartment / Options -> AddOns): blood-red PvP-themed, draggable title bar, resizable via the bottom-right grip; Overview, Kills, Deaths, Players, Zones, Classes, Export tabs with sortable columns, name search and multi-select dropdown filters (faction / class / where), click a row for details
 - Export tab: copy the full event log as text
 - Data persisted in saved variables (capped and pruned automatically, versioned with migrations)
 

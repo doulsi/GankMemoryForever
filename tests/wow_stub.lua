@@ -131,6 +131,8 @@ local function newText(parent)
   function t:SetTexture() end
   function t:SetTexCoord() end
   function t:SetAllPoints() end
+  function t:SetColorTexture() end
+  function t:SetTextColor() end
   function t:SetJustifyH() end
   function t:SetText(s) self.text = s end
   function t:GetText() return self.text or "" end
@@ -171,6 +173,13 @@ local function newFrame(kind, name, parent, template)
   function f:GetParent() return self.parent end
   function f:ClearAllPoints() end
   function f:Raise() end
+  function f:IsShown() return self.shown end
+  function f:SetWidth(v) self.w = v end
+  function f:SetHeight(v) self.h = v end
+  function f:SetSize(w, h) self.w = w self.h = h end
+  function f:GetWidth() return self.w or 0 end
+  function f:GetHeight() return self.h or 0 end
+  function f:GetEffectiveScale() return 1 end
   function f:UnregisterEvent(e) self.events[e] = nil end
   function f:SetScript(n, fn) self.scripts[n] = fn end
   function f:Fire(e, ...)
