@@ -19,7 +19,8 @@ function GMF.EnemyCache.snapshot(unit)
     e = {}
     GMF.EnemyCache.entries[name] = e
   end
-  local class, race = UnitClass(unit), UnitRace(unit)
+  local class = UnitClass and UnitClass(unit) or nil
+  local race = UnitRace and UnitRace(unit) or nil
   local level = UnitLevel and UnitLevel(unit)
   if GMF.isSecret(class) then class = nil end
   if GMF.isSecret(race) then race = nil end

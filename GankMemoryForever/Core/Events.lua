@@ -22,6 +22,31 @@ local handlers = {
   end,
 }
 
+-- Circuit breaker: a throwing handler must never spam the client with Lua
+-- errors (the "large number of errors" popup). Each handler call is pcall'd;
+-- the first error is printed once, and after ERR_LIMIT failures the event is
+-- unregistered so the addon stays silent (capture for that event is lost,
+-- the rest of the addon keeps working).
+local ERR_LIMIT = 5
+local errCount = {}
+
+local function dispatch(self, event, ...)
+  local h = handlers[event]
+  if not h then return end
+  local ok, err = pcall(h, ...)
+  if ok then return end
+  errCount[event] = (errCount[event] or 0) + 1
+  if errCount[event] == 1 then
+    GMF.print(event .. " handler error: " .. tostring(err))
+  end
+  if errCount[event] >= ERR_LIMIT then
+    errCount[event] = nil
+    handlers[event] = nil
+    pcall(function() self:UnregisterEvent(event) end)
+    GMF.print(event .. " handler disabled after repeated errors")
+  end
+end
+
 function GMF.Events.init()
   local frame = CreateFrame("Frame")
   GMF.Events.frame = frame
@@ -32,7 +57,6 @@ function GMF.Events.init()
     if event ~= "UNIT_HEALTH" then frame:RegisterEvent(event) end
   end
   frame:SetScript("OnEvent", function(self, event, ...)
-    local h = handlers[event]
-    if h then h(...) end
+    dispatch(self, event, ...)
   end)
 end

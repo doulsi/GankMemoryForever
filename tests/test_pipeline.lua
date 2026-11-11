@@ -144,3 +144,29 @@ unitHealth("target", true, T + 18)
 eq(GMF.Store.events()[4].name, "Zugzug", "kill recorded with window open")
 eq(#GMF.UI.collect("kills"), 3, "open window auto-refreshed on new kill")
 GMF.UI.set({ visible = false })
+
+-- circuit breaker: a throwing event handler must never propagate to the
+-- client (that is what triggers the "large number of errors" popup), and
+-- after repeated failures the event is unregistered on the events frame
+local realHealth = GMF.UnitEvents.onUnitHealth
+GMF.UnitEvents.onUnitHealth = function() error("boom") end
+local propagated = false
+for i = 1, 5 do
+  for _, fr in ipairs(WOW.frames) do
+    local ok = pcall(function() fr:Fire("UNIT_HEALTH", "target") end)
+    if not ok then propagated = true end
+  end
+end
+eq(propagated, false, "throwing handler never propagates an error")
+eq(GMF.Events.frame.events["UNIT_HEALTH"], nil, "broken event unregistered after error limit")
+GMF.UnitEvents.onUnitHealth = realHealth
+
+-- a broken UI refresh must not break event recording
+GMF.UI.set({ visible = true })
+local realRefresh = GMF.UI.refresh
+GMF.UI.refresh = function() error("ui boom") end
+local nBefore = #GMF.Store.events()
+GMF.Pipeline.record({ type = "kill", name = "UiBoom", t = T + 30 })
+eq(#GMF.Store.events(), nBefore + 1, "recording works even if UI refresh throws")
+GMF.UI.refresh = realRefresh
+GMF.UI.set({ visible = false })
