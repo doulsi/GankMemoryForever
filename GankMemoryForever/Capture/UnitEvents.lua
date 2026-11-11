@@ -42,11 +42,19 @@ function GMF.UnitEvents.onUnitHealth(unit, t)
   unitDead[unit] = dead
   if not dead or wasDead then return end
   if unit == "player" then
-    -- no combat log on Forever, so the killer cannot be attributed
-    GMF.Pipeline.record({ type = "death", t = t })
+    -- combat-log attribution is impossible on Forever, but the combat chat
+    -- messages tell us who damaged us last
+    local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
+    local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
+    GMF.Pipeline.record({ type = "death", t = t, killer = killer, hitters = hitters })
   else
     if isHostilePlayer(unit) then
-      GMF.Pipeline.record({ type = "kill", name = GMF.safeName(UnitName and UnitName(unit)), t = t })
+      local name = GMF.safeName(UnitName and UnitName(unit))
+      if not name or name == "" then
+        -- secret or unavailable name at death time: use the enemy we damaged last
+        name = GMF.ChatCombat and GMF.ChatCombat.lastDamaged(3) or nil
+      end
+      GMF.Pipeline.record({ type = "kill", name = name, t = t })
     end
   end
 end
@@ -55,7 +63,10 @@ end
 function GMF.UnitEvents.onPlayerDead(t)
   if unitDead.player == true then return end
   unitDead.player = true
-  GMF.Pipeline.record({ type = "death", t = t or os.time() })
+  t = t or os.time()
+  local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
+  local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
+  GMF.Pipeline.record({ type = "death", t = t, killer = killer, hitters = hitters })
 end
 
 function GMF.UnitEvents.clearUnit(unit)

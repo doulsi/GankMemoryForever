@@ -177,3 +177,49 @@ for _, l in ipairs(GMF.errors) do
   if tostring(l):find("UNIT_HEALTH", 1, true) then logged = true end
 end
 ok(logged, "circuit breaker writes to the /gmf errors log")
+
+-- combat chat messages: the gank from the screenshot (Tror Racha + Kulte Reka)
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.attackers = {}
+GMF.ChatCombat.damaged = {}
+for _, fr in ipairs(WOW.frames) do
+  fr:Fire("CHAT_MSG_SPELL_HOSTILEPLAYER_DAMAGE", "Tror Racha's Aimed Shot hits you for 112.", "Tror Racha")
+  fr:Fire("CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT", "Kulte Reka hits you for 68.", "Kulte Reka")
+end
+eq(GMF.ChatCombat.lastAttacker(), "Kulte Reka", "last attacker tracked from combat chat")
+local hitters = GMF.ChatCombat.attackersWithin()
+eq(#hitters, 2, "both attackers listed")
+
+-- my death is now attributed to the attackers
+WOW.playerDead = false
+GMF.UnitEvents.onUnitHealth("player", false, T + 39) -- reset the transition guard
+WOW.playerDead = true
+for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_DEAD") end
+local d = GMF.Store.events()[1]
+eq(d.type, "death", "death recorded via PLAYER_DEAD")
+eq(d.killer, "Kulte Reka", "death attributed to the most recent attacker")
+eq(#d.hitters, 2, "death carries all recent attackers")
+GMF.UnitEvents.onUnitHealth("player", false, T + 40) -- revive resets the guard
+
+-- outgoing damage: victim parsed from my combat message
+for _, fr in ipairs(WOW.frames) do
+  fr:Fire("CHAT_MSG_SPELL_SELF_DAMAGE", "Your Fireball hits Zugzug for 115.", nil)
+  fr:Fire("CHAT_MSG_COMBAT_SELF_HIT", "You hit Zugzug for 42.", nil)
+end
+eq(GMF.ChatCombat.lastDamaged(10), "Zugzug", "damaged enemy parsed from my combat chat")
+
+-- honor gain = a PvP kill happened even if no nameplate death was seen
+for _, fr in ipairs(WOW.frames) do fr:Fire("CHAT_MSG_COMBAT_HONOR_GAIN", "You have been awarded 25 honor points.") end
+local evs = GMF.Store.events()
+eq(evs[#evs].type, "kill", "honor gain records a kill fallback")
+eq(evs[#evs].name, "Zugzug", "honor-gain kill attributed to the last damaged enemy")
+for _, fr in ipairs(WOW.frames) do fr:Fire("CHAT_MSG_COMBAT_HONOR_GAIN", "You have been awarded 25 honor points.") end
+eq(#GMF.Store.events(), #evs, "honor gain right after a recorded kill is deduped")
+
+-- secret sender names are never stored
+for _, fr in ipairs(WOW.frames) do
+  fr:Fire("CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT", { __secret = true }, { __secret = true })
+end
+local ac = 0
+for _ in pairs(GMF.ChatCombat.attackers) do ac = ac + 1 end
+eq(ac, 2, "secret attacker names are dropped")

@@ -37,6 +37,7 @@ WOW.addonFiles = {
   "Data/Schema.lua",
   "Data/Store.lua",
   "Capture/EnemyCache.lua",
+  "Capture/ChatCombat.lua",
   "Capture/UnitEvents.lua",
   "Capture/Pipeline.lua",
   "Core/Events.lua",

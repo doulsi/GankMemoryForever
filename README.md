@@ -6,7 +6,7 @@ A [World of Warcraft: Forever](https://www.wowforever.com/) addon (Lua, `Interfa
 
 - Automatic capture of PvP kills and deaths from `UNIT_HEALTH` unit events (world PvP, battlegrounds, arenas) — the Forever client does not expose the combat log to addons. Kills are watched on target/mouseover/focus **and all nameplates**, so an untargeted victim with a nameplate still shows up
 - Enemy class/race/level/faction snapshotted whenever you target or mouse over an enemy player
-- Deaths are recorded too, but the killer cannot be attributed (no combat log on the Forever client)
+- Deaths are attributed to the enemy players who damaged you last (tracked from combat chat messages: `CHAT_MSG_SPELL_HOSTILEPLAYER_DAMAGE`, `CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT`, ...), with all recent attackers listed on the death; kills are additionally caught via honor-gain messages when the victim had no nameplate
 - Addon icon in the AddOn list; launch the window from the draggable minimap button, the addon-compartment dropdown (next to the minimap / escape menu), or the GankMemoryForever entry in Options -> AddOns
 - Aggregates: totals, K/D, streaks, per-player record, per-zone and per-class stats
 - Window UI (`/gmf`, also from the minimap button / addon compartment / Options -> AddOns): blood-red PvP-themed, draggable title bar, resizable via the bottom-right grip; Overview, Kills, Deaths, Players, Zones, Classes, Export tabs with sortable columns, name search and multi-select dropdown filters (faction / class / where), click a row for details
