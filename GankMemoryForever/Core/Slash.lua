@@ -8,18 +8,21 @@ function GMF.Slash.test(rest)
     return
   end
   if class and class ~= "" then
-    local myF = UnitFactionGroup and UnitFactionGroup("player") or "Alliance"
+    local myF = UnitFactionGroup and UnitFactionGroup("player")
+    if GMF.isSecret(myF) then myF = nil end
+    local myL = UnitLevel and UnitLevel("player")
+    if GMF.isSecret(myL) then myL = 60 end
     GMF.EnemyCache.entries[name] = {
       class = class,
       faction = myF == "Horde" and "Alliance" or "Horde",
-      level = UnitLevel and UnitLevel("player") or 60,
+      level = myL,
       t = os.time(),
     }
   end
   GMF.Pipeline.record({
     type = kind,
     name = name,
-    killer = kind == "death" and name or UnitName("player"),
+    killer = kind == "death" and name or GMF.safeName(UnitName and UnitName("player")),
   })
   GMF.print(string.format(GMF.L.TEST_ADDED, kind, name))
 end

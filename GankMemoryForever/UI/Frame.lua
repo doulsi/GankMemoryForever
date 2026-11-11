@@ -8,6 +8,7 @@ local tabButtons = {}
 local headerButtons = {}
 local rows = {}
 local els = {}
+local scrollOffset, lastTotal, lastTab = 0, 0, nil
 
 local EVENT_COLS = {
   { "t", "Time", 76 },
@@ -221,8 +222,12 @@ local function renderList(tab)
   layoutHeaders(cols)
   local data = GMF.UI.collect(tab)
   local total = #data
-  FauxScrollFrame_Update(scrollFrame, total, MAX_ROWS, ROW_H)
-  local offset = FauxScrollFrame_GetOffset(scrollFrame)
+  lastTotal = total
+  if tab ~= lastTab then scrollOffset = 0 lastTab = tab end
+  local maxOffset = math.max(0, total - MAX_ROWS)
+  if scrollOffset > maxOffset then scrollOffset = maxOffset end
+  local offset = scrollOffset
+  scrollChild:SetHeight(math.max(ROW_H * MAX_ROWS, total * ROW_H))
   local shown = math.max(0, math.min(total - offset, MAX_ROWS))
   for i = 1, MAX_ROWS do
     local row = rows[i]
@@ -454,15 +459,17 @@ function GMF.UI.init()
 
   for i = 1, MAX_COLS do headerButtons[i] = makeHeaderButton(i) end
 
-  scrollFrame = CreateFrame("ScrollFrame", nil, frame, "FauxScrollFrameTemplate")
+  scrollFrame = CreateFrame("ScrollFrame", nil, frame)
   scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -78)
   scrollFrame:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -34, 40)
   scrollChild = CreateFrame("Frame", nil, scrollFrame)
   scrollChild:SetWidth(FRAME_W - 60)
   scrollChild:SetHeight(ROW_H * MAX_ROWS)
   scrollFrame:SetScrollChild(scrollChild)
-  scrollFrame:SetScript("OnVerticalScroll", function(self, offset)
-    FauxScrollFrame_OnVerticalScroll(self, offset, ROW_H, function() GMF.UI.refresh() end)
+  scrollFrame:SetScript("OnMouseWheel", function(self, delta)
+    local maxOffset = math.max(0, lastTotal - MAX_ROWS)
+    scrollOffset = math.max(0, math.min(maxOffset, scrollOffset - delta * 3))
+    GMF.UI.refresh()
   end)
   for i = 1, MAX_ROWS do rows[i] = makeRow(i) end
 

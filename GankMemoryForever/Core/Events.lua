@@ -1,7 +1,7 @@
 GMF.Events = { frame = nil }
 
 local handlers = {
-  COMBAT_LOG_EVENT_UNFILTERED = function(...) GMF.CombatLog.onCombatLog(...) end,
+  UNIT_HEALTH = function(unit) GMF.UnitEvents.onUnitHealth(unit) end,
   PLAYER_TARGET_CHANGED = function() GMF.EnemyCache.snapshot("target") end,
   UPDATE_MOUSEOVER_UNIT = function() GMF.EnemyCache.snapshot("mouseover") end,
   PLAYER_LOGIN = function()
@@ -15,7 +15,12 @@ local handlers = {
 function GMF.Events.init()
   local frame = CreateFrame("Frame")
   GMF.Events.frame = frame
-  for event in pairs(handlers) do frame:RegisterEvent(event) end
+  -- COMBAT_LOG_EVENT_UNFILTERED is Blizzard-UI-only on the Forever client;
+  -- kill/death detection goes through unit events instead.
+  frame:RegisterUnitEvent("UNIT_HEALTH", "player", "target", "mouseover")
+  for event in pairs(handlers) do
+    if event ~= "UNIT_HEALTH" then frame:RegisterEvent(event) end
+  end
   frame:SetScript("OnEvent", function(self, event, ...)
     local h = handlers[event]
     if h then h(...) end

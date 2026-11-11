@@ -2,6 +2,19 @@ GMF = GMF or {}
 GMF.VERSION = "0.1.0"
 GMF.ADDON_NAME = "GankMemoryForever"
 
+-- WoW: Forever (Mainline-family API) can hand addons Secret values: unit names
+-- may be secret strings, health a secret number, UnitExists/UnitCanAttack
+-- secret booleans. Secrets cannot be compared, printed or used as table keys,
+-- so every unit-derived value is guarded with these helpers before use.
+function GMF.isSecret(v)
+  return type(issecretvalue) == "function" and issecretvalue(v) or false
+end
+
+function GMF.safeName(n)
+  if n == nil or GMF.isSecret(n) then return nil end
+  return n
+end
+
 GMF.L = {
   LOADED = "GankMemoryForever v%s loaded. Type /gmf to open the window.",
   USAGE = "Usage: /gmf [show|hide|stats|list|export|reset|test kill|death <name> [class]]",

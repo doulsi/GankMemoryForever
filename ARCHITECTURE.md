@@ -14,7 +14,7 @@ GankMemoryForever/
 │   └── Store.lua                saved variables, dedupe, aggregates, prune, reset
 ├── Capture/
 │   ├── EnemyCache.lua           enemy player class/race/level/faction snapshots (target/mouseover)
-│   ├── CombatLog.lua            combat-log flag parsing, UNIT_DIED classification, recent-damage ring
+│   ├── UnitEvents.lua           kill/death classification from UNIT_HEALTH unit events (no combat log on Forever)
 │   └── Pipeline.lua             record(): place → enrich → event → store
 ├── Core/
 │   ├── Events.lua               event frame + dispatcher
@@ -48,12 +48,12 @@ Semantics: on a **kill** event the victim's `players` entry gets `kills + 1` (ti
 
 The repo started empty, so this analysis was run on the design and then verified against the implemented code. Three real multi-state coordinations exist; all three are **explicit by design** (decision 3, lightweight custom model — no library).
 
-### 1. Capture pipeline — `Capture/CombatLog.lua` → `Capture/Pipeline.lua` → `Data/Store.lua`
+### 1. Capture pipeline — `Capture/UnitEvents.lua` → `Capture/Pipeline.lua` → `Data/Store.lua`
 
-- **States/transitions:** `RAW combat-log event` → `CLASSIFY` (`UNIT_DIED` + player/hostile/mine flags → `kill` / `death` / `ignore`; damage events → recent-damage ring only) → `PLACE` (zone/subzone/coords/context) → `ENRICH` (enemy-cache lookup, may yield unknowns) → `EVENT` (`Schema.newEvent`) → `STORE` (dedupe check → insert with cap → aggregates). Recovery path: any missing/nil field degrades to `nil`/`"Unknown"` instead of erroring; duplicate events are absorbed by the dedupe window.
-- **Problems if ad-hoc:** flags parsed inline, enrichment scattered, dedupe forgotten → double-counted kills, errors on nil names at login.
-- **Decision:** explicit staged pipeline; each stage is a pure-ish function over a context table; classification lives in exactly one function (`CombatLog.onUnitDied`). Documented here so agents modify stages, not flags.
-- **Risk:** low. **Tests:** `tests/test_pipeline.lua` (kill/death/duplicate/NPC/friendly/BG/arena/uncached/recap), `tests/test_store.lua` (dedupe, caps, prune).
+- **States/transitions:** `UNIT_HEALTH unit event` (player/target/mouseover) → dead/alive **transition edge only** (per-unit `unitDead` flags) → `CLASSIFY` (`UnitIsDeadOrGhost` + `UnitIsPlayer`/`UnitCanAttack` → `kill` / `death` / `ignore`) → `PLACE` (zone/subzone/coords via `C_Map`, context) → `ENRICH` (enemy-cache lookup, may yield unknowns) → `EVENT` (`Schema.newEvent`) → `STORE` (dedupe check → insert with cap → aggregates). The combat log is not available to addons on the Forever client — registering `COMBAT_LOG_EVENT_UNFILTERED` is Blizzard-UI-only and gets the addon blocked — so there is no damage recap and deaths carry no killer name. Unit-derived values may be Secret values on this client; each is guarded with `GMF.isSecret` before any compare, print or table-key use. Recovery path: any missing/nil field degrades to `nil`/`"Unknown"` instead of erroring; repeated events for the same corpse are absorbed by the transition edge plus the store dedupe window.
+- **Problems if ad-hoc:** registering the combat log gets the addon blocked; unguarded secrets throw on compare/print; scattered dead-state flags double-count corpses.
+- **Decision:** explicit staged pipeline; each stage is a pure-ish function over a context table; classification lives in exactly one function (`UnitEvents.onUnitHealth`). Documented here so agents modify stages, not flags.
+- **Risk:** low. **Tests:** `tests/test_pipeline.lua` (CLEU never registered, kill/death transitions, NPC/friendly ignored, BG/arena context, secret names, uncached enemy, dedupe), `tests/test_store.lua` (dedupe, caps, prune).
 
 ### 2. UI state — `UI/State.lua` + `UI/Frame.lua`
 
@@ -77,6 +77,6 @@ The repo started empty, so this analysis was run on the design and then verified
 
 ## Performance notes
 
-- `COMBAT_LOG_EVENT_UNFILTERED` handler does O(1) flag checks for non-`UNIT_DIED`/non-damage events and only touches state for relevant ones.
+- The `UNIT_HEALTH` handler does O(1) work per event and only touches state on a dead/alive transition.
 - Event log capped at 5000 entries; players map capped at 2000 (LRU); enemy cache capped at 500 with 1 h TTL.
 - UI renders at most 20 pooled rows per list tab (no per-refresh `CreateFrame`).

@@ -1,4 +1,6 @@
 function GMF.print(msg)
+  -- printing a Secret value throws on the Forever client
+  if GMF.isSecret and GMF.isSecret(msg) then msg = "<secret>" end
   if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
     DEFAULT_CHAT_FRAME:AddMessage("|cff66ccff[GMF]|r " .. tostring(msg))
   end

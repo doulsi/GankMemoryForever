@@ -1,25 +1,33 @@
 GMF.EnemyCache = { entries = {} }
 
 function GMF.EnemyCache.snapshot(unit)
-  if not UnitExists or not UnitExists(unit) then return end
-  if not UnitIsPlayer or not UnitIsPlayer(unit) then return end
+  if not (UnitExists and UnitIsPlayer and UnitFactionGroup and UnitName) then return end
+  local exists = UnitExists(unit)
+  if GMF.isSecret(exists) or not exists then return end
+  local isP = UnitIsPlayer(unit)
+  if GMF.isSecret(isP) or not isP then return end
   local myFaction = UnitFactionGroup("player")
+  if GMF.isSecret(myFaction) then return end
   local f = UnitFactionGroup(unit)
-  if not f or f == myFaction then return end
-  local name = UnitName(unit)
-  if not name or name == "" or name == UnitName("player") then return end
+  if GMF.isSecret(f) or not f or f == myFaction then return end
+  local name = GMF.safeName(UnitName(unit))
+  local me = GMF.safeName(UnitName("player"))
+  if not name or name == "" or (me and name == me) then return end
   local e = GMF.EnemyCache.entries[name]
   if not e then
     if GMF.EnemyCache.count() >= GMF.Schema.MAX_CACHE then GMF.EnemyCache.prune() end
     e = {}
     GMF.EnemyCache.entries[name] = e
   end
-  local class = UnitClass(unit)
-  local race = UnitRace(unit)
+  local class, race = UnitClass(unit), UnitRace(unit)
+  local level = UnitLevel and UnitLevel(unit)
+  if GMF.isSecret(class) then class = nil end
+  if GMF.isSecret(race) then race = nil end
+  if GMF.isSecret(level) then level = nil end
   e.class = class
   e.race = race
   e.faction = f
-  e.level = UnitLevel(unit)
+  e.level = level
   e.t = os.time()
 end
 

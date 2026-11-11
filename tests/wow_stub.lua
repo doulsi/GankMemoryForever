@@ -1,6 +1,7 @@
 WOW = {
   playerName = "Testplayer",
   playerFaction = "Alliance",
+  playerDead = false,
   zone = "Stranglethorn Vale",
   subzone = "Booty Bay",
   x = 0.35,
@@ -19,6 +20,7 @@ function WOW.reset()
   WOW.subzone = "Booty Bay"
   WOW.x, WOW.y = 0.35, 0.72
   WOW.inInstance, WOW.instanceType = false, nil
+  WOW.playerDead = false
   WOW.units = {}
   WOW.frames = {}
   WOW.chat = {}
@@ -26,7 +28,6 @@ function WOW.reset()
   GankMemoryCharDB = nil
   SlashCmdList = {}
   if GMF and GMF.EnemyCache then GMF.EnemyCache.entries = {} end
-  if GMF and GMF.RecentDamage then GMF.RecentDamage.list = {} end
   if GMF and GMF.UI and GMF.UI.resetState then GMF.UI.resetState() end
 end
 
@@ -35,7 +36,7 @@ WOW.addonFiles = {
   "Data/Schema.lua",
   "Data/Store.lua",
   "Capture/EnemyCache.lua",
-  "Capture/CombatLog.lua",
+  "Capture/UnitEvents.lua",
   "Capture/Pipeline.lua",
   "Core/Events.lua",
   "UI/State.lua",
@@ -87,6 +88,29 @@ function UnitIsPlayer(u)
   return e ~= nil and e.isPlayer == true
 end
 
+function UnitIsDeadOrGhost(u)
+  if u == "player" then return WOW.playerDead end
+  local e = WOW.units[u]
+  return e ~= nil and e.dead == true
+end
+
+function UnitCanAttack(a, b)
+  if b == "player" then return false end
+  local e = WOW.units[b]
+  if not e then return false end
+  return e.faction ~= WOW.playerFaction
+end
+
+-- secret values are plain tables flagged __secret in the stub
+function issecretvalue(v)
+  return type(v) == "table" and v.__secret == true
+end
+
+C_Map = {
+  GetBestMapForUnit = function(u) return 1 end,
+  GetPlayerMapPosition = function(mapID, u) return { x = WOW.x, y = WOW.y } end,
+}
+
 function GetZoneText() return WOW.zone end
 function GetSubZoneText() return WOW.subzone end
 function GetPlayerMapPosition(u) return WOW.x, WOW.y end
@@ -135,6 +159,7 @@ local function newFrame(kind, name, parent, template)
     shown = false,
   }
   function f:RegisterEvent(e) self.events[e] = true end
+  function f:RegisterUnitEvent(e, ...) self.events[e] = true end
   function f:UnregisterEvent(e) self.events[e] = nil end
   function f:SetScript(n, fn) self.scripts[n] = fn end
   function f:Fire(e, ...)
@@ -157,6 +182,3 @@ DEFAULT_CHAT_FRAME = {
 
 SlashCmdList = {}
 
-FauxScrollFrame_Update = function() end
-FauxScrollFrame_GetOffset = function() return 0 end
-FauxScrollFrame_OnVerticalScroll = function() end

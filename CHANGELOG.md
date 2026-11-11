@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+- WoW: Forever client compatibility: no longer registers `COMBAT_LOG_EVENT_UNFILTERED` (Blizzard-UI-only on Forever — it got the addon blocked with "an action only available to the Blizzard UI"). Kills/deaths are captured from `UNIT_HEALTH` unit events instead
+- Secret-value guards (`issecretvalue`) around unit names/health/existence on the Forever client, `C_Map` coordinates, and list scrolling without the removed `FauxScrollFrame` API
+
+### Changed
+- Deaths are recorded without killer attribution and without a damage recap (the combat log is unavailable to addons on the Forever client)
+
 ### Added
 - PvP kill/death capture from the combat log (world, battlegrounds, arenas), classified by combat-log flags
 - Enemy class/race/level/faction snapshots via target/mouseover cache

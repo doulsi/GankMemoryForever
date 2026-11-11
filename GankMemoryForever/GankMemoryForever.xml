@@ -3,7 +3,7 @@
   <Script file="Data\Schema.lua"/>
   <Script file="Data\Store.lua"/>
   <Script file="Capture\EnemyCache.lua"/>
-  <Script file="Capture\CombatLog.lua"/>
+  <Script file="Capture\UnitEvents.lua"/>
   <Script file="Capture\Pipeline.lua"/>
   <Script file="Core\Events.lua"/>
   <Script file="UI\State.lua"/>

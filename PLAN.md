@@ -16,7 +16,7 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 
 1. Addon skeleton: `GankMemoryForever.toc` + `GankMemoryForever.xml` loading `Locales → Data → Capture → Core → UI` modules in dependency order.
 2. Data layer: `Schema` (record format, DB version, caps), `Store` (saved variables, dedupe window, aggregates, pruning, reset).
-3. Capture layer: `EnemyCache` (class/race/level/faction snapshots), `CombatLog` (flag parsing, `UNIT_DIED` classification, recent-damage tracking), `Pipeline` (place → enrich → record).
+3. Capture layer: `EnemyCache` (class/race/level/faction snapshots), `UnitEvents` (`UNIT_HEALTH` dead/alive transition classification — the Forever client does not expose the combat log to addons), `Pipeline` (place → enrich → record).
 4. UI: single state object + `GMF.UI.set` mutator (`UI/State.lua`), pooled-row window (`UI/Frame.lua`).
 5. Slash commands (`/gmf ...`) incl. `test kill|death` for in-game smoke tests.
 6. Tests: WoW API stub (`tests/wow_stub.lua`) + suites for store, pipeline (synthetic combat-log payloads), slash, UI state — run via `npm test` (wasmoon) and in CI.
@@ -30,7 +30,7 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 
 ## Testing strategy
 
-- **Unit (no game needed):** `npm test` runs the Lua suites through wasmoon with a stubbed WoW API. Synthetic `COMBAT_LOG_EVENT_UNFILTERED` payloads cover: kill, death, duplicate event, NPC death (ignored), friendly fire (ignored), BG/arena context, uncached enemy (class = unknown), damage recap, store caps/pruning/dedupe, slash commands, UI state validation/sort/filter.
+- **Unit (no game needed):** `npm test` runs the Lua suites through wasmoon with a stubbed WoW API. Synthetic `UNIT_HEALTH` unit events cover: kill, death, dead/alive transition dedupe, NPC death (ignored), friendly player (ignored), BG/arena context, secret-valued names, uncached enemy (class = unknown), store caps/pruning/dedupe, slash commands, UI state validation/sort/filter.
 - **Lint:** `luacheck` with WoW globals whitelisted (`.luacheckrc`), run in CI.
 - **Manifest:** `npm run validate` checks the toc metadata and that every file referenced by toc/XML exists.
 - **Packaging:** CI zips the addon folder and verifies the structure; release workflow publishes zip + `SHA256SUMS` on `v*` tags.
@@ -44,14 +44,14 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 
 ## Edge cases handled
 
-- Combat-log flag parsing without a `bit` library (pure-arithmetic `band`, Lua 5.1-safe)
+- No combat log on the Forever client (`COMBAT_LOG_EVENT_UNFILTERED` is Blizzard-UI-only): kills/deaths come from `UNIT_HEALTH` unit events; Secret unit values are guarded with `issecretvalue` before any compare/print/table-key use
 - Victim class unknown if never targeted → stored as nil, shown as "Unknown"
 - Duplicate `UNIT_DIED`/relog double-count → 2 s dedupe window on (type, name)
 - NPC and same-faction deaths ignored (PvP only)
 - Saved-variables growth → event log capped (5000), player map capped (2000, LRU by lastSeen), enemy cache capped (500) and TTL-pruned
 - Corrupt/legacy saved vars → `Schema.migrate` type-checks every table
 - `UnitName("player")` nil very early at login → guarded
-- Damage-event argument positions differ per event type → only damage events parsed, amount read defensively (`tonumber(...) or 0`)
+- Killer attribution and damage recap are impossible without the combat log → deaths are stored with no killer name
 - Slash input edge cases (empty, unknown, `test` without args) → usage message, no errors
 - UI scroll uses pooled rows (no per-refresh frame creation/leaks); invalid state values rejected by the `VALID` table in `UI/State.lua`
 - Export format uses `|` separator (player names/zones can't contain it)

@@ -4,9 +4,9 @@ A [World of Warcraft: Forever](https://www.wowforever.com/) addon (Lua, `Interfa
 
 ## Features
 
-- Automatic capture of PvP kills and deaths from the combat log (world PvP, battlegrounds, arenas)
+- Automatic capture of PvP kills and deaths from `UNIT_HEALTH` unit events (world PvP, battlegrounds, arenas) — the Forever client does not expose the combat log to addons
 - Enemy class/race/level/faction snapshotted whenever you target or mouse over an enemy player
-- Death recap: who killed you and the last damage dealers with amounts
+- Deaths are recorded too, but the killer cannot be attributed (no combat log on the Forever client)
 - Aggregates: totals, K/D, streaks, per-player record, per-zone and per-class stats
 - Window UI (`/gmf`): Overview, Kills, Deaths, Players, Zones, Classes, Export tabs — sortable columns, name search, faction/class/context filters, click a row for details
 - Export tab: copy the full event log as text
