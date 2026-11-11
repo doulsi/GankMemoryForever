@@ -275,8 +275,17 @@ function GMF.UI.refresh()
 end
 
 function GMF.UI.apply()
+  if not frame then
+    -- build on first use: a click must never be a silent no-op
+    local ok, err = pcall(GMF.UI.init)
+    if not ok then
+      GMF.print("UI init failed: " .. tostring(err))
+      return
+    end
+  end
   if not frame then return end
   if GMF.UI.state.visible then
+    frame:Raise()
     frame:Show()
     GMF.UI.refresh()
   else
@@ -366,7 +375,8 @@ end
 
 function GMF.UI.init()
   if frame then return end
-  frame = CreateFrame("Frame", "GankMemoryForeverFrame", UIParent)
+  frame = CreateFrame("Frame", "GankMemoryForeverFrame", UIParent, "BackdropTemplate")
+  frame:SetFrameStrata("DIALOG")
   frame:SetWidth(FRAME_W)
   frame:SetHeight(FRAME_H)
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)

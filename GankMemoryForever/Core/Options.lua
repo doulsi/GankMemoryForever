@@ -24,7 +24,12 @@ function GMF.Options.init()
   btn:SetSize(220, 22)
   btn:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -16)
   btn:SetText("Open the PvP kill/death window")
-  btn:SetScript("OnClick", function() GMF.UI.toggle(true) end)
+  btn:SetScript("OnClick", function()
+    GMF.UI.toggle(true)
+    -- close the Options/Settings window so ours is not hidden behind it
+    local p = SettingsPanel or InterfaceOptionsFrame
+    if p and p.IsShown and p:IsShown() then p:Hide() end
+  end)
 
   local hint = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
   hint:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -10)

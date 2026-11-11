@@ -170,6 +170,7 @@ local function newFrame(kind, name, parent, template)
   function f:RegisterUnitEvent(e, ...) self.events[e] = true end
   function f:GetParent() return self.parent end
   function f:ClearAllPoints() end
+  function f:Raise() end
   function f:UnregisterEvent(e) self.events[e] = nil end
   function f:SetScript(n, fn) self.scripts[n] = fn end
   function f:Fire(e, ...)

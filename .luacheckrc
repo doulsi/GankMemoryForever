@@ -26,6 +26,8 @@ read_globals = {
   "GetMinimapShape",
   "GetCursorPosition",
   "Settings",
+  "SettingsPanel",
+  "InterfaceOptionsFrame",
   "MinimapCluster",
   "UnitName",
   "UnitClass",
