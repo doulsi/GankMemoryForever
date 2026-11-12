@@ -60,6 +60,14 @@ end
 
 function GMF.Pipeline.record(ctx)
   stagePlace(ctx)
+  -- PvP only: PvE instances (dungeons/raids/scenarios) are ignored entirely,
+  -- and in the world a death counts only when a hostile player damaged us
+  -- recently -- otherwise it is a mob/environment death, not PvP
+  if ctx.context == "instance" then return false end
+  if ctx.type == "death" and ctx.context == "world"
+     and not ctx.killer and not (ctx.hitters and #ctx.hitters > 0) then
+    return false
+  end
   stageEnrich(ctx)
   local ev = GMF.Schema.newEvent(ctx)
   return GMF.Store.addEvent(ev)

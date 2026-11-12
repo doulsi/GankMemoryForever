@@ -43,10 +43,12 @@ function GMF.UnitEvents.onUnitHealth(unit, t)
   if not dead or wasDead then return end
   if unit == "player" then
     -- combat-log attribution is impossible on Forever, but the combat chat
-    -- messages tell us who damaged us last
+    -- messages tell us who damaged us last; the killer pseudo goes into name
+    -- so the death row, search, players and export all show who killed us
     local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
     local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
-    GMF.recordEvent({ type = "death", t = t, killer = killer, hitters = hitters })
+    local name = killer or (hitters and hitters[1]) or nil
+    GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
   else
     if isHostilePlayer(unit) then
       -- at the death transition the dying unit token (nameplate/target/...)
@@ -78,7 +80,8 @@ function GMF.UnitEvents.onPlayerDead(t)
   t = t or GMF.now()
   local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
   local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
-  GMF.recordEvent({ type = "death", t = t, killer = killer, hitters = hitters })
+  local name = killer or (hitters and hitters[1]) or nil
+  GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
 end
 
 function GMF.UnitEvents.clearUnit(unit)

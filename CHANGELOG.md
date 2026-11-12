@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Added
+- Death events now carry the killer's pseudo in `name` (most recent hostile player from the combat-chat attacker map, falling back to any recent attacker), so the Deaths tab, search, Players tab and export show who killed you; the killer's class/level/race/faction are filled from the enemy cache
+
+### Changed
+- PvP only: events in a PvE instance context (`instance` — dungeons/raids) are no longer recorded, and a death in the world is only kept when a hostile player damaged you recently (mob/environment deaths are ignored). Legacy PvE-instance events already in the saved data are dropped on login and the aggregates (totals/players/zones/classes) rebuilt; the "Instance" option was removed from the Where filter
+
+### Added
 - Kill events now carry the victim's pseudo, class, race, faction and level read directly from the dying unit token (`UnitName`/`UnitClass`/`UnitRace`/`UnitFactionGroup`/`UnitLevel` on the nameplate/target/mouseover at the `UNIT_HEALTH` death transition), so kills are fully identified even when the enemy was never targeted or moused over before dying; the death-time snapshot also refreshes the enemy cache. The cache lookup in the pipeline now only fills fields the event does not already have, and also enriches honor-gain fallback kills (chat-parsed name) with class/level when that enemy was seen earlier
 - `/gmf errors` command: prints the last 20 errors caught by the addon (circuit-breaker handler failures and module init failures, secrets masked) so the cause of any Lua error spam can be read straight from chat
 - Custom PvP "blood & war" theme for the window (dark blood-red backdrop and border, metal title bar with icon, red hover highlights, parchment text), draggable title bar and bottom-right resize grip

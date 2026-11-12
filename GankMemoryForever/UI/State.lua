@@ -10,8 +10,8 @@ GMF.UI.FILTERS = {
   classes = { label = "Class", options = nil },
   contexts = {
     label = "Where",
-    options = { "world", "bg", "arena", "instance" },
-    labels = { world = "World", bg = "BG", arena = "Arena", instance = "Instance" },
+    options = { "world", "bg", "arena" }, -- PvP only: PvE instances are never recorded
+    labels = { world = "World", bg = "BG", arena = "Arena" },
   },
 }
 

@@ -46,11 +46,7 @@ local function bump(t, key, field)
   end
 end
 
-function GMF.Store.addEvent(ev)
-  local db = GMF.Store.db()
-  if recentDuplicate(db, ev) then return false end
-  table.insert(db.events, ev)
-  while #db.events > GMF.Schema.MAX_EVENTS do table.remove(db.events, 1) end
+local function aggregate(db, ev)
   local tot = db.totals
   if ev.type == "kill" then
     tot.kills = tot.kills + 1
@@ -80,6 +76,14 @@ function GMF.Store.addEvent(ev)
   end
   if ev.zone then bump(db.zones, ev.zone, ev.type) end
   if ev.class then bump(db.classes, ev.class, ev.type) end
+end
+
+function GMF.Store.addEvent(ev)
+  local db = GMF.Store.db()
+  if recentDuplicate(db, ev) then return false end
+  table.insert(db.events, ev)
+  while #db.events > GMF.Schema.MAX_EVENTS do table.remove(db.events, 1) end
+  aggregate(db, ev)
   -- keep an open window in sync with new events (a broken UI must not
   -- break recording)
   if GMF.UI and GMF.UI.state and GMF.UI.state.visible and GMF.UI.refresh then
@@ -90,7 +94,21 @@ end
 
 function GMF.Store.prune()
   local db = GMF.Store.db()
-  while #db.events > GMF.Schema.MAX_EVENTS do table.remove(db.events, 1) end
+  -- PvP only: drop legacy PvE-instance events (recorded before the PvP-only
+  -- filter existed) and rebuild the aggregates from what remains
+  local kept, dropped = {}, false
+  for _, ev in ipairs(db.events) do
+    if ev.context == "instance" then dropped = true else kept[#kept + 1] = ev end
+  end
+  while #kept > GMF.Schema.MAX_EVENTS do table.remove(kept, 1) end
+  db.events = kept
+  if dropped then
+    db.totals = { kills = 0, deaths = 0, streak = 0, bestStreak = 0 }
+    db.players = {}
+    db.zones = {}
+    db.classes = {}
+    for _, ev in ipairs(db.events) do aggregate(db, ev) end
+  end
   local n = 0
   for _ in pairs(db.players) do n = n + 1 end
   if n > GMF.Schema.MAX_PLAYERS then

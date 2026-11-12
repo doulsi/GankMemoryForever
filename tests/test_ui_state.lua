@@ -5,7 +5,7 @@ WOW.loadAddon()
 GMF.Pipeline.record({ type = "kill", name = "Alpha", t = 100 })
 GMF.Pipeline.record({ type = "kill", name = "Beta", t = 101 })
 GMF.Pipeline.record({ type = "kill", name = "Beta", t = 300 })
-GMF.Pipeline.record({ type = "death", name = "Alpha", t = 400 })
+GMF.Pipeline.record({ type = "death", name = "Alpha", killer = "Alpha", t = 400 }) -- world PvP death (player attacker)
 
 GMF.UI.set({ tab = "players" })
 eq(GMF.UI.state.tab, "players", "tab set")

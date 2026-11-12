@@ -52,46 +52,54 @@ unitHealth("target", false, T)
 unitHealth("target", true, T + 1)
 eq(#GMF.Store.events(), 2, "second kill after revive recorded")
 
--- death: player dies (killer cannot be attributed without the combat log)
+-- world death without a hostile-player attacker = PvE (mob/environment): ignored
 unitHealth("player", true, T + 2)
-eq(#GMF.Store.events(), 3, "death recorded")
-eq(GMF.Store.events()[3].type, "death", "death type")
-eq(GMF.Store.events()[3].name, "", "killer unknown without combat log")
+eq(#GMF.Store.events(), 2, "world death without player attacker ignored (PvP only)")
 unitHealth("player", true, T + 2.5)
-eq(#GMF.Store.events(), 3, "repeated UNIT_HEALTH while player stays dead ignored")
+eq(#GMF.Store.events(), 2, "repeated UNIT_HEALTH while player stays dead ignored")
 unitHealth("player", false, T + 3)
 
 -- NPC target death ignored (PvP only)
 setTarget({ name = "Raptor", faction = "Horde", isPlayer = false, dead = true })
 unitHealth("target", true, T + 4)
-eq(#GMF.Store.events(), 3, "NPC death ignored (PvP only)")
+eq(#GMF.Store.events(), 2, "NPC death ignored (PvP only)")
 
 -- friendly player death ignored
 setTarget({ name = "Buddy", faction = "Alliance", isPlayer = true, dead = true })
 unitHealth("target", false, T + 5)
 unitHealth("target", true, T + 6)
-eq(#GMF.Store.events(), 3, "friendly player death ignored")
+eq(#GMF.Store.events(), 2, "friendly player death ignored")
 
 -- battleground context
 WOW.inInstance, WOW.instanceType = true, "pvp"
 setTarget({ name = "Badguy", class = "Mage", race = "Human", faction = "Horde", level = 60, isPlayer = true, dead = true })
 unitHealth("target", false, T + 7)
 unitHealth("target", true, T + 8)
-eq(GMF.Store.events()[4].context, "bg", "battleground context")
+eq(GMF.Store.events()[3].context, "bg", "battleground context")
 
 -- arena context
 WOW.inInstance, WOW.instanceType = true, "arena"
 unitHealth("player", true, T + 9)
-eq(GMF.Store.events()[5].type, "death", "arena death recorded")
-eq(GMF.Store.events()[5].context, "arena", "arena context")
+eq(GMF.Store.events()[4].type, "death", "arena death recorded")
+eq(GMF.Store.events()[4].context, "arena", "arena context")
 unitHealth("player", false, T + 10)
+WOW.inInstance, WOW.instanceType = false, nil
+
+-- PvE instance context: even a hostile-player kill and a death are dropped
+WOW.inInstance, WOW.instanceType = true, "party"
+setTarget({ name = "Duelist", faction = "Horde", isPlayer = true, dead = true })
+unitHealth("target", false, T + 10.5)
+unitHealth("target", true, T + 10.6)
+unitHealth("player", true, T + 10.7)
+eq(#GMF.Store.events(), 4, "PvE instance events ignored (PvP only)")
+unitHealth("player", false, T + 10.8)
 WOW.inInstance, WOW.instanceType = false, nil
 
 -- enemy with a secret name: kill still counted, secret never stored
 setTarget({ name = { __secret = true }, faction = "Horde", isPlayer = true, dead = true })
 unitHealth("target", false, T + 11)
 unitHealth("target", true, T + 12)
-local e = GMF.Store.events()[6]
+local e = GMF.Store.events()[5]
 eq(e.type, "kill", "secret-named enemy kill still recorded")
 eq(e.name, "", "secret name is not stored")
 
@@ -99,13 +107,13 @@ eq(e.name, "", "secret name is not stored")
 setTarget({ name = "Stranger", faction = "Horde", isPlayer = true, dead = true })
 unitHealth("target", false, T + 13)
 unitHealth("target", true, T + 14)
-e = GMF.Store.events()[7]
+e = GMF.Store.events()[6]
 eq(e.name, "Stranger", "uncached enemy still recorded")
 eq(e.class, nil, "class stays unknown when enemy was never targeted")
 
 -- store-level dedupe: same type+name within the window is dropped
 GMF.Pipeline.record({ type = "kill", name = "Stranger", t = T + 14.5 })
-eq(#GMF.Store.events(), 7, "duplicate within dedupe window ignored")
+eq(#GMF.Store.events(), 6, "duplicate within dedupe window ignored")
 
 -- kill caught through a nameplate even when the victim is not the target
 -- (the reported bug: killing an untargeted player did not show up).
@@ -127,11 +135,14 @@ GMF.UnitEvents.onUnitHealth("nameplate1", T + 15)
 eq(#GMF.Store.events(), 2, "kill after nameplate re-add is fresh")
 eq(GMF.Store.events()[2].name, "Zugzug", "re-added nameplate kill keeps name")
 
--- PLAYER_DEAD records the player's own death once (deduped vs UNIT_HEALTH)
+-- PLAYER_DEAD records the player's own death once (deduped vs UNIT_HEALTH);
+-- in the world the death is PvP only because a hostile player attacked first
 WOW.playerDead = true
+GMF.ChatCombat.attackers["Kulte Reka"] = GMF.now()
 for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_DEAD") end
 eq(#GMF.Store.events(), 3, "PLAYER_DEAD records death")
 eq(GMF.Store.events()[3].type, "death", "PLAYER_DEAD event is a death")
+eq(GMF.Store.events()[3].name, "Kulte Reka", "death row carries the killer pseudo as name")
 for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_DEAD") end
 eq(#GMF.Store.events(), 3, "repeated PLAYER_DEAD is deduped")
 GMF.UnitEvents.onUnitHealth("player", false, T + 16) -- revive resets the guard
@@ -199,6 +210,7 @@ for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_DEAD") end
 local d = GMF.Store.events()[1]
 eq(d.type, "death", "death recorded via PLAYER_DEAD")
 eq(d.killer, "Kulte Reka", "death attributed to the most recent attacker")
+eq(d.name, "Kulte Reka", "death name is the most recent attacker (shown in the list)")
 eq(#d.hitters, 2, "death carries all recent attackers")
 GMF.UnitEvents.onUnitHealth("player", false, T + 40) -- revive resets the guard
 
@@ -319,3 +331,37 @@ eq(he.type, "kill", "honor-gain kill recorded")
 eq(he.name, "NoSnap", "honor-gain kill attributed to the last damaged enemy")
 eq(he.class, "Priest", "honor-gain kill enriched with the class from the cache")
 eq(he.level, 42, "honor-gain kill enriched with the level from the cache")
+
+-- PvP only at record time: PvE-instance events are dropped, and world deaths
+-- without a player attacker are dropped too
+WOW.inInstance, WOW.instanceType = true, "party"
+GMF.Pipeline.record({ type = "kill", name = "InstanceKill", t = T + 120 })
+GMF.Pipeline.record({ type = "death", name = "InstanceDeath", killer = "InstanceDeath", t = T + 121 })
+WOW.inInstance, WOW.instanceType = false, nil
+eq(#GMF.Store.events(), 1, "PvE instance events are ignored (PvP only)")
+GMF.Pipeline.record({ type = "death", t = T + 122 })
+eq(#GMF.Store.events(), 1, "world death without a player attacker is ignored (PvE)")
+GMF.Pipeline.record({ type = "death", killer = "Ganker", t = T + 123 })
+local wd = GMF.Store.events()[2]
+eq(wd.type, "death", "world PvP death with a player attacker is kept")
+eq(wd.killer, "Ganker", "kept death carries the killer")
+
+-- legacy prune: PvE-instance events already in the DB are dropped and the
+-- aggregates are rebuilt without them
+GankMemoryCharDB.events = {
+  { t = T + 200, type = "kill", name = "WorldKill", zone = "Wetlands", context = "world" },
+  { t = T + 201, type = "death", name = "WorldDeath", killer = "WorldDeath", zone = "Wetlands", context = "world" },
+  { t = T + 202, type = "death", name = "", zone = "Excavation Site: Wetlands", context = "instance" },
+  { t = T + 203, type = "kill", name = "DungeonVictim", zone = "Excavation Site: Wetlands", context = "instance" },
+}
+GankMemoryCharDB.totals = { kills = 2, deaths = 2, streak = 0, bestStreak = 1 }
+GankMemoryCharDB.players = { WorldKill = { name = "WorldKill", kills = 1, deaths = 0, firstSeen = T + 200, lastSeen = T + 200, zones = {} } }
+GankMemoryCharDB.zones = { Wetlands = { kills = 1, deaths = 1 }, ["Excavation Site: Wetlands"] = { kills = 1, deaths = 1 } }
+GankMemoryCharDB.classes = {}
+GMF.Store.prune()
+eq(#GMF.Store.events(), 2, "prune drops legacy PvE-instance events")
+eq(GMF.Store.totals().kills, 1, "aggregates rebuilt without PvE: kills")
+eq(GMF.Store.totals().deaths, 1, "aggregates rebuilt without PvE: deaths")
+eq(GMF.Store.totals().bestStreak, 1, "aggregates rebuilt without PvE: best streak")
+eq(GMF.Store.db().zones["Excavation Site: Wetlands"], nil, "PvE zone aggregate removed")
+ok(GMF.Store.players().WorldKill ~= nil, "world player aggregate kept after rebuild")
