@@ -4,9 +4,10 @@ A [World of Warcraft: Forever](https://www.wowforever.com/) addon (Lua, `Interfa
 
 ## Features
 
-- Automatic capture of PvP kills and deaths from `UNIT_HEALTH` unit events (world PvP, battlegrounds, arenas) — the Forever client does not expose the combat log to addons. Kills are watched on target/mouseover/focus **and all nameplates**, so an untargeted victim with a nameplate still shows up
-- Enemy class/race/level/faction snapshotted whenever you target or mouse over an enemy player
-- Deaths are attributed to the enemy players who damaged you last (tracked from combat chat messages: `CHAT_MSG_SPELL_HOSTILEPLAYER_DAMAGE`, `CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT`, ...), with all recent attackers listed on the death; kills are additionally caught via honor-gain messages when the victim had no nameplate
+- Automatic capture of **PvP only** kills and deaths from `UNIT_HEALTH` unit events (world PvP, battlegrounds, arenas) — the Forever client does not expose the combat log to addons. Kills are watched on target/mouseover/focus **and all nameplates**, so an untargeted victim with a nameplate still shows up. PvE instances (dungeons/raids) are ignored entirely, and a world death is only counted when a hostile player damaged you recently (mob/environment deaths are not PvP)
+- Kills are fully identified at the death moment: pseudo, class, race, faction and level are read from the dying unit token even if the enemy was never targeted before
+- Enemy class/race/level/faction snapshotted from nameplates, target and mouseover into a cache; in the world, names with no cache entry (e.g. honor-gain kill victims) are resolved through the `/who` interface (`SendWho`/`GetWhoInfo`, rate-limited)
+- Deaths carry the killer's pseudo as the event name (most recent attacker tracked from combat chat messages: `CHAT_MSG_SPELL_HOSTILEPLAYER_DAMAGE`, `CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT`, ...), with all recent attackers listed on the death; kills are additionally caught via honor-gain messages when the victim had no nameplate
 - Addon icon in the AddOn list; launch the window from the draggable minimap button, the addon-compartment dropdown (next to the minimap / escape menu), or the GankMemoryForever entry in Options -> AddOns
 - Aggregates: totals, K/D, streaks, per-player record, per-zone and per-class stats
 - Window UI (`/gmf`, also from the minimap button / addon compartment / Options -> AddOns): blood-red PvP-themed, draggable title bar, resizable via the bottom-right grip; Overview, Kills, Deaths, Players, Zones, Classes, Export tabs with sortable columns, name search and multi-select dropdown filters (faction / class / where), click a row for details
@@ -36,7 +37,7 @@ Releases are published as `GankMemoryForever-<version>.zip` + `SHA256SUMS` on th
 | `/gmf list` | print the last 10 events to chat |
 | `/gmf export` | open the Export tab |
 | `/gmf reset` | wipe all recorded data |
-| `/gmf test kill <name> [class]` | inject a synthetic kill (pipeline smoke test) |
+| `/gmf test kill <name> [class]` | inject a synthetic kill (recorder smoke test) |
 | `/gmf test death <name> [class]` | inject a synthetic death |
 | `/gmf errors` | print the last 20 addon errors caught by the circuit breaker |
 | `/gmf status` | diagnostic: modules loaded, event registrations ok/FAILED, error count |
@@ -60,7 +61,7 @@ npm run validate   # toc + XML manifest consistency check
 npm test           # Lua test suite (WoW API stubbed in tests/wow_stub.lua)
 ```
 
-CI additionally runs `luacheck GankMemoryForever tests` (WoW API globals whitelisted in `.luacheckrc`) and a packaging check. See [PLAN.md](PLAN.md) for the roadmap and [ARCHITECTURE.md](ARCHITECTURE.md) for the module map, data model and state machines.
+`luacheck GankMemoryForever tests` also works locally if installed (WoW API globals whitelisted in `.luacheckrc`). The GitHub Actions CI workflow was removed (it was failing); the checks above run locally. See [PLAN.md](PLAN.md) for the roadmap and [ARCHITECTURE.md](ARCHITECTURE.md) for the module map, data model and state machines.
 
 ## Local deploy tool (never pushed)
 

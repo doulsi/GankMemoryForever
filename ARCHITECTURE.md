@@ -8,15 +8,15 @@ Reference: [fitzforge/polestar](https://github.com/fitzforge/polestar) — same 
 GankMemoryForever/
 ├── GankMemoryForever.toc        metadata (Interface 16001, saved vars) + manifest entry
 ├── GankMemoryForever.xml        loads modules below in dependency order
-├── Locales/enUS.lua             GMF global, version, all UI strings (GMF.L)
+├── Locales/enUS.lua             loaded first: GMF core helpers (secret guards, safe clock, recordEvent) + enUS strings (GMF.L)
 ├── Data/
 │   ├── Schema.lua               record format, DB version, caps, migrate()
-│   └── Store.lua                saved variables, dedupe, aggregates, prune, reset
+│   └── Store.lua                saved variables, dedupe, aggregates, prune (incl. legacy PvE-instance cleanup), reset
 ├── Capture/
-│   ├── EnemyCache.lua           enemy player class/race/level/faction snapshots (target/mouseover)
+│   ├── EnemyCache.lua           enemy identification: class/race/level/faction snapshots from unit tokens (nameplates/target/mouseover) + /who fallback
 │   ├── UnitEvents.lua           kill/death classification from UNIT_HEALTH unit events on target/mouseover/focus/nameplate1..40 + PLAYER_DEAD (no combat log on Forever)
 │   ├── ChatCombat.lua           PvP combat awareness from CHAT_MSG_* combat chat messages (attackers/damaged, honor-gain kill fallback)
-│   └── Recorder.lua             record(): place → PvP filter → enrich → store
+│   └── Recorder.lua             record(): place → PvP-only filter → enrich → store
 ├── Core/
 │   ├── Events.lua               event frame + dispatcher
 │   ├── Slash.lua                /gmf commands incl. test injector
@@ -33,8 +33,8 @@ GankMemoryForever/
 {
   version = 2,
   events  = { { t, type = "kill"|"death", name, class, race, faction, level,
-                zone, subzone, x, y, context = "world"|"bg"|"arena"|"instance",
-                killer, hitters = { { name, amount } } } },   -- ring buffer, MAX_EVENTS
+                zone, subzone, x, y, context = "world"|"bg"|"arena",  -- "instance" only in legacy data, pruned on login
+                killer, hitters = { "Name", ... } } },            -- ring buffer, MAX_EVENTS
   players = { ["Name"] = { class, race, faction, level, kills, deaths, firstSeen, lastSeen, zones = {...} } },
   zones   = { ["Zone"]   = { kills, deaths } },
   classes = { ["Class"]  = { kills, deaths } },
@@ -75,7 +75,7 @@ The repo started empty, so this analysis was run on the design and then verified
 
 1. Keep the three machines explicit as the code grows — any new state goes through `GMF.UI.set` / a recorder step / `Schema.migrate`, never through scattered flags. (impact: high, risk: none — convention)
 2. Phase 3: the minimap button and compartment callback are done (`Core/Launcher.lua`); both toggle via `GMF.UI.set({ visible = ... })` so the frame state stays single-sourced. Remaining: frFR locale, perf pass, smoke checklist.
-3. Phase 4: if CurseForge automation is added, keep the release workflow as the single packaging path (CI package check already guards the zip structure).
+3. Phase 4: if CurseForge automation is added, keep the release workflow as the single packaging path (the `v*`-tag workflow builds the zip; CI was removed, `npm run validate` guards toc/XML locally).
 
 ## Performance notes
 

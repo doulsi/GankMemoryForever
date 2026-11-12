@@ -6,8 +6,8 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 
 | Phase | Deliverable | Status |
 |---|---|---|
-| 0 — Scaffolding | repo layout, `.toc` (`Interface: 16001`), XML manifest, CI (validate + wasmoon Lua tests + luacheck + package check), release workflow on `v*` tags, README/PLAN/ARCHITECTURE, LICENSE (MIT), local-only deploy tool | done |
-| 1 — MVP capture | combat-log kill/death detection, enemy cache (target/mouseover), zone/coords/context, saved variables with caps + migration + dedupe, `/gmf test` injector | done |
+| 0 — Scaffolding | repo layout, `.toc` (`Interface: 16001`), XML manifest, release workflow on `v*` tags (CI workflow later removed — checks run locally via `npm test` / `npm run validate`), README/PLAN/ARCHITECTURE, LICENSE (MIT), local-only deploy tool | done |
+| 1 — MVP capture | `UNIT_HEALTH` kill/death detection (no combat log on Forever), enemy cache (nameplates/target/mouseover + /who), zone/coords/context, PvP-only filter, saved variables with caps + migration + dedupe, `/gmf test` injector | done |
 | 2 — Aggregations & UI | `/gmf` window with Overview/Kills/Deaths/Players/Zones/Classes/Export tabs, sort/search/filters, death recap, chat summaries | done |
 | 3 — Polish | frFR locale, perf pass (`GetAddOnMemoryUsage`), in-game smoke checklist on the `_forever_` client; minimap button + addon-compartment launcher + icon done | todo |
 | 4 — Distribution | CurseForge project + API upload (`CURSEFORGE_API_TOKEN` secret) or CurseForge app; keep GitHub releases as fallback | todo |
@@ -19,8 +19,8 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 3. Capture layer: `EnemyCache` (class/race/level/faction snapshots), `UnitEvents` (`UNIT_HEALTH` dead/alive transition classification — the Forever client does not expose the combat log to addons), `Recorder` (place → PvP-only filter → enrich → store).
 4. UI: single state object + `GMF.UI.set` mutator (`UI/State.lua`), pooled-row window (`UI/Frame.lua`).
 5. Slash commands (`/gmf ...`) incl. `test kill|death` for in-game smoke tests.
-6. Tests: WoW API stub (`tests/wow_stub.lua`) + suites for store and the recorder, slash, UI state — run via `npm test` (wasmoon) and in CI.
-7. Tooling: `tools/validate.js` (toc/manifest), CI workflow, release workflow, `local/deploy.bat` (gitignored).
+6. Tests: WoW API stub (`tests/wow_stub.lua`) + suites for store and the recorder, slash, UI state, launcher — run via `npm test` (wasmoon).
+7. Tooling: `tools/validate.js` (toc/manifest), release workflow on `v*` tags, `local/deploy.bat` (gitignored).
 
 ## Resources
 
@@ -30,10 +30,10 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 
 ## Testing strategy
 
-- **Unit (no game needed):** `npm test` runs the Lua suites through wasmoon with a stubbed WoW API. Synthetic `UNIT_HEALTH` unit events cover: kill, death, dead/alive transition dedupe, NPC death (ignored), friendly player (ignored), BG/arena context, secret-valued names, uncached enemy (class = unknown), store caps/pruning/dedupe, slash commands, UI state validation/sort/filter.
-- **Lint:** `luacheck` with WoW globals whitelisted (`.luacheckrc`), run in CI.
+- **Unit (no game needed):** `npm test` runs the Lua suites through wasmoon with a stubbed WoW API. Synthetic `UNIT_HEALTH` unit events cover: kill, death, dead/alive transition dedupe, NPC death (ignored), friendly player (ignored), PvE-instance events (ignored), world death without a player attacker (ignored), BG/arena context, secret-valued names, uncached enemy resolved via stubbed `/who`, kill-time identity, store caps/pruning/dedupe + PvP-only legacy prune, slash commands, UI state validation/sort/filter, launcher.
+- **Lint:** `luacheck` with WoW globals whitelisted (`.luacheckrc`), optional locally (no CI).
 - **Manifest:** `npm run validate` checks the toc metadata and that every file referenced by toc/XML exists.
-- **Packaging:** CI zips the addon folder and verifies the structure; release workflow publishes zip + `SHA256SUMS` on `v*` tags.
+- **Packaging:** the release workflow zips the addon folder and publishes zip + `SHA256SUMS` on `v*` tags.
 - **In-game smoke test (on the `_forever_` client):** install → full restart (not `/reload`) → no Lua errors → `/gmf` opens → `/gmf test kill Someplayer Mage` appears in Kills with zone/class → real world PvP kill/death recorded with correct zone → relog → data persisted → `GetAddOnMemoryUsage()` before/after a long session (caps keep it bounded).
 
 ## Deployment
@@ -45,13 +45,14 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 ## Edge cases handled
 
 - No combat log on the Forever client (`COMBAT_LOG_EVENT_UNFILTERED` is Blizzard-UI-only): kills/deaths come from `UNIT_HEALTH` unit events; Secret unit values are guarded with `issecretvalue` before any compare/print/table-key use
-- Victim class unknown if never targeted → stored as nil, shown as "Unknown"
-- Duplicate `UNIT_DIED`/relog double-count → 2 s dedupe window on (type, name)
+- PvP only: PvE-instance contexts are dropped at record time and pruned from saved data on login (aggregates rebuilt); world deaths need a recent hostile-player attacker
+- Victim class unknown if never seen → read at the death moment from the dying unit token, else resolved via `/who` in the world, else stored as nil and shown as "-" / "Unknown"
+- Duplicate relog/double-count → 2 s dedupe window on (type, name)
 - NPC and same-faction deaths ignored (PvP only)
 - Saved-variables growth → event log capped (5000), player map capped (2000, LRU by lastSeen), enemy cache capped (500) and TTL-pruned
 - Corrupt/legacy saved vars → `Schema.migrate` type-checks every table
 - `UnitName("player")` nil very early at login → guarded
-- Killer attribution and damage recap are impossible without the combat log → deaths are stored with no killer name
+- No damage recap is possible without the combat log, but the killer pseudo is recovered from combat-chat attackers and stored in the death event's `name` (plus `killer`/`hitters`)
 - Slash input edge cases (empty, unknown, `test` without args) → usage message, no errors
 - UI scroll uses pooled rows (no per-refresh frame creation/leaks); invalid state values rejected by the `VALID` table in `UI/State.lua`
 - Export format uses `|` separator (player names/zones can't contain it)
