@@ -1,9 +1,21 @@
--- Pipeline.lua — record pipeline for one event: PLACE (zone/subzone/coords/
--- context) → PvP-only filter → ENRICH (enemy cache, /who fallback in the
--- world) → EVENT (schema) → STORE (dedupe + aggregates).
-GMF.Pipeline = {}
+-- Recorder.lua — stores one detected kill/death as a complete event.
+-- Every capture path (UnitEvents kill/death, ChatCombat honor-gain fallback)
+-- calls GMF.recordEvent(), which funnels into GMF.Recorder.record(ctx) here.
+-- The rough event { type, name, ... } is completed in four steps:
+--   1. stagePlace  — add WHERE: zone, subzone, x/y coords, context
+--                    (world / bg / arena / instance) and a secret-safe name
+--   2. PvP-only    — drop PvE-instance events, and world deaths with no
+--                    hostile-player attacker (mob/environment deaths)
+--   3. stageEnrich — add WHO: class/race/faction/level from the enemy cache
+--                    (nameplate/target/mouseover snapshots, or read off the
+--                    dying unit at kill time); in the world, an uncached name
+--                    triggers a rate-limited /who query so the NEXT event
+--                    for that player is identified
+--   4. store       — Schema.newEvent() + Store.addEvent() (dedupe, caps,
+--                    aggregates, live UI refresh)
+GMF.Recorder = {}
 
-function GMF.Pipeline.context()
+function GMF.Recorder.context()
   if IsInInstance then
     local inInstance, instanceType = IsInInstance()
     if not GMF.isSecret(inInstance) and inInstance then
@@ -41,7 +53,7 @@ local function stagePlace(ctx)
   end
   ctx.x = x
   ctx.y = y
-  ctx.context = GMF.Pipeline.context()
+  ctx.context = GMF.Recorder.context()
   -- a secret name cannot be compared, printed or used as a table key
   ctx.name = GMF.safeName(ctx.name)
   return ctx
@@ -67,7 +79,7 @@ local function stageEnrich(ctx)
   return ctx
 end
 
-function GMF.Pipeline.record(ctx)
+function GMF.Recorder.record(ctx)
   stagePlace(ctx)
   -- PvP only: PvE instances (dungeons/raids/scenarios) are ignored entirely,
   -- and in the world a death counts only when a hostile player damaged us

@@ -16,17 +16,17 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 
 1. Addon skeleton: `GankMemoryForever.toc` + `GankMemoryForever.xml` loading `Locales → Data → Capture → Core → UI` modules in dependency order.
 2. Data layer: `Schema` (record format, DB version, caps), `Store` (saved variables, dedupe window, aggregates, pruning, reset).
-3. Capture layer: `EnemyCache` (class/race/level/faction snapshots), `UnitEvents` (`UNIT_HEALTH` dead/alive transition classification — the Forever client does not expose the combat log to addons), `Pipeline` (place → enrich → record).
+3. Capture layer: `EnemyCache` (class/race/level/faction snapshots), `UnitEvents` (`UNIT_HEALTH` dead/alive transition classification — the Forever client does not expose the combat log to addons), `Recorder` (place → PvP-only filter → enrich → store).
 4. UI: single state object + `GMF.UI.set` mutator (`UI/State.lua`), pooled-row window (`UI/Frame.lua`).
 5. Slash commands (`/gmf ...`) incl. `test kill|death` for in-game smoke tests.
-6. Tests: WoW API stub (`tests/wow_stub.lua`) + suites for store, pipeline (synthetic combat-log payloads), slash, UI state — run via `npm test` (wasmoon) and in CI.
+6. Tests: WoW API stub (`tests/wow_stub.lua`) + suites for store and the recorder, slash, UI state — run via `npm test` (wasmoon) and in CI.
 7. Tooling: `tools/validate.js` (toc/manifest), CI workflow, release workflow, `local/deploy.bat` (gitignored).
 
 ## Resources
 
 - WoW: Forever install with `_forever_/Interface/AddOns/` (deploy target — kept local only, in gitignored `local/`)
 - Node.js for tests; a CurseForge account + API token later for Phase 4 (project creation is manual, done by the owner)
-- Optional: a second account/friend for real world-PvP test data (`/gmf test` covers the pipeline without it)
+- Optional: a second account/friend for real world-PvP test data (`/gmf test` covers the recorder without it)
 
 ## Testing strategy
 

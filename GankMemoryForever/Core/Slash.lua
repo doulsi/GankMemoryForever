@@ -44,7 +44,7 @@ function GMF.Slash.handle(msg)
     GMF.UI.set({ visible = true, tab = "export" })
   elseif cmd == "status" then
     local missing = {}
-    local mods = { "Store", "Pipeline", "EnemyCache", "ChatCombat", "UnitEvents", "Events", "UI", "Slash", "Launcher", "Options" }
+    local mods = { "Store", "Recorder", "EnemyCache", "ChatCombat", "UnitEvents", "Events", "UI", "Slash", "Launcher", "Options" }
     for _, m in ipairs(mods) do
       if GMF[m] == nil then missing[#missing + 1] = m end
     end

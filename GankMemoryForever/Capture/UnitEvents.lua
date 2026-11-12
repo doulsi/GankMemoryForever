@@ -40,7 +40,7 @@ end
 -- combat-log attribution is impossible on Forever, but the combat chat
 -- messages tell us who damaged us last; the killer pseudo goes into name so
 -- the death row, search, players and export all show who killed us. Class/
--- level/race of the killer are filled from the enemy cache in the pipeline.
+-- level/race of the killer are filled from the enemy cache in the recorder.
 local function recordDeath(t)
   local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
   local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil

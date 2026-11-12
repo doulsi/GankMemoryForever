@@ -16,7 +16,7 @@ GankMemoryForever/
 │   ├── EnemyCache.lua           enemy player class/race/level/faction snapshots (target/mouseover)
 │   ├── UnitEvents.lua           kill/death classification from UNIT_HEALTH unit events on target/mouseover/focus/nameplate1..40 + PLAYER_DEAD (no combat log on Forever)
 │   ├── ChatCombat.lua           PvP combat awareness from CHAT_MSG_* combat chat messages (attackers/damaged, honor-gain kill fallback)
-│   └── Pipeline.lua             record(): place → enrich → event → store
+│   └── Recorder.lua             record(): place → PvP filter → enrich → store
 ├── Core/
 │   ├── Events.lua               event frame + dispatcher
 │   ├── Slash.lua                /gmf commands incl. test injector
@@ -50,12 +50,12 @@ Semantics: on a **kill** event the victim's `players` entry gets `kills + 1` (ti
 
 The repo started empty, so this analysis was run on the design and then verified against the implemented code. Three real multi-state coordinations exist; all three are **explicit by design** (decision 3, lightweight custom model — no library).
 
-### 1. Capture pipeline — `Capture/UnitEvents.lua` → `Capture/Pipeline.lua` → `Data/Store.lua`
+### 1. Capture flow — `Capture/UnitEvents.lua` → `Capture/Recorder.lua` → `Data/Store.lua`
 
 - **States/transitions:** `UNIT_HEALTH unit event` (player/target/mouseover/**nameplate1..40**, so kills are caught even when the victim is not targeted) plus `PLAYER_DEAD`/`CHAT_MSG_COMBAT_SELF_DEATH` for own deaths → dead/alive **transition edge only**. Combat chat messages (`CHAT_MSG_*`, each registration pcall'd) feed `ChatCombat`: incoming damage records the attacker name (arg 2, secret-guarded, message-parse fallback), outgoing damage parses the victim, and `CHAT_MSG_COMBAT_HONOR_GAIN` records a kill when no death was seen (attributed to the last damaged enemy); deaths get `killer`/`hitters` from the attacker map (per-unit `unitDead` flags) → `CLASSIFY` (`UnitIsDeadOrGhost` + `UnitIsPlayer`/`UnitCanAttack` → `kill` / `death` / `ignore`) → `PLACE` (zone/subzone/coords via `C_Map`, context) → `ENRICH` (enemy-cache lookup; in the world, uncached names are also resolved via `/who` — `SendWho`/`WHO_LIST_UPDATE`/`GetWhoInfo` — may yield unknowns) → `EVENT` (`Schema.newEvent`) → `STORE` (dedupe check → insert with cap → aggregates). The combat log is not available to addons on the Forever client — registering `COMBAT_LOG_EVENT_UNFILTERED` is Blizzard-UI-only and gets the addon blocked — so there is no damage recap; the killer pseudo instead comes from the combat-chat attacker map and is stored in the death event's `name` (plus `killer`/`hitters`). Only PvP is recorded: events with `context == "instance"` (PvE dungeons/raids) are dropped at record time and pruned from saved data on login with the aggregates rebuilt, and in the world a death is only kept when a hostile player attacked recently. Unit-derived values may be Secret values on this client; each is guarded with `GMF.isSecret` before any compare, print or table-key use. The `os` global is also absent on this client, so all timestamps/formatting go through `GMF.now()`/`GMF.date()` (time()/date() → os.* → GetTime()). Recovery path: any missing/nil field degrades to `nil`/`"Unknown"` instead of erroring; repeated events for the same corpse are absorbed by the transition edge plus the store dedupe window; nameplate token flags are dropped on `NAME_PLATE_UNIT_REMOVED`. Recording an event while the window is open triggers `GMF.UI.refresh()` so the list updates live.
 - **Problems if ad-hoc:** registering the combat log gets the addon blocked; unguarded secrets throw on compare/print; scattered dead-state flags double-count corpses.
-- **Decision:** explicit staged pipeline; each stage is a pure-ish function over a context table; classification lives in exactly one function (`UnitEvents.onUnitHealth`). Documented here so agents modify stages, not flags.
-- **Risk:** low. **Tests:** `tests/test_pipeline.lua` (CLEU never registered, kill/death transitions, NPC/friendly ignored, BG/arena context, secret names, uncached enemy, dedupe), `tests/test_store.lua` (dedupe, caps, prune).
+- **Decision:** an explicit staged recorder; each stage is a pure-ish function over a context table; classification lives in exactly one function (`UnitEvents.onUnitHealth`). Documented here so agents modify stages, not flags.
+- **Risk:** low. **Tests:** `tests/test_recorder.lua` (CLEU never registered, kill/death transitions, NPC/friendly ignored, BG/arena context, secret names, uncached enemy, dedupe), `tests/test_store.lua` (dedupe, caps, prune).
 
 ### 2. UI state — `UI/State.lua` + `UI/Frame.lua`
 
@@ -73,7 +73,7 @@ The repo started empty, so this analysis was run on the design and then verified
 
 ### Prioritized action list
 
-1. Keep the three machines explicit as the code grows — any new state goes through `GMF.UI.set` / a pipeline stage / `Schema.migrate`, never through scattered flags. (impact: high, risk: none — convention)
+1. Keep the three machines explicit as the code grows — any new state goes through `GMF.UI.set` / a recorder step / `Schema.migrate`, never through scattered flags. (impact: high, risk: none — convention)
 2. Phase 3: the minimap button and compartment callback are done (`Core/Launcher.lua`); both toggle via `GMF.UI.set({ visible = ... })` so the frame state stays single-sourced. Remaining: frFR locale, perf pass, smoke checklist.
 3. Phase 4: if CurseForge automation is added, keep the release workflow as the single packaging path (CI package check already guards the zip structure).
 

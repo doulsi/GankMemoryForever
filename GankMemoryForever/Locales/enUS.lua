@@ -20,16 +20,16 @@ function GMF.safeName(n)
 end
 
 -- Single entry point for recording an event. Defined in the first loaded
--- file so it exists even if a later module failed to load: a missing Pipeline
+-- file so it exists even if a later module failed to load: a missing Recorder
 -- is logged once (see /gmf errors) instead of crashing the caller.
-local pipelineMissingLogged = false
+local recorderMissingLogged = false
 function GMF.recordEvent(ctx)
-  if GMF.Pipeline and GMF.Pipeline.record then
-    return GMF.Pipeline.record(ctx)
+  if GMF.Recorder and GMF.Recorder.record then
+    return GMF.Recorder.record(ctx)
   end
-  if not pipelineMissingLogged then
-    pipelineMissingLogged = true
-    GMF.logError("recordEvent", "GMF.Pipeline missing - event dropped: " .. tostring(ctx and ctx.type))
+  if not recorderMissingLogged then
+    recorderMissingLogged = true
+    GMF.logError("recordEvent", "GMF.Recorder missing - event dropped: " .. tostring(ctx and ctx.type))
   end
 end
 

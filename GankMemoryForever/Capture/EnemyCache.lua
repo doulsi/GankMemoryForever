@@ -1,6 +1,6 @@
 -- EnemyCache.lua — identifies enemy players: snapshots class/race/level/
 -- faction from unit tokens (nameplates/target/mouseover) and resolves
--- uncached names via the /who interface; the pipeline uses it to enrich
+-- uncached names via the /who interface; the recorder uses it to enrich
 -- events by name.
 GMF.EnemyCache = { entries = {} }
 

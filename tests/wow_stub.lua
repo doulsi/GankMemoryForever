@@ -44,7 +44,7 @@ WOW.addonFiles = {
   "Capture/EnemyCache.lua",
   "Capture/ChatCombat.lua",
   "Capture/UnitEvents.lua",
-  "Capture/Pipeline.lua",
+  "Capture/Recorder.lua",
   "Core/Events.lua",
   "UI/State.lua",
   "UI/Frame.lua",

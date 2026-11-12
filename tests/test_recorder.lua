@@ -1,4 +1,4 @@
--- test_pipeline.lua — end-to-end capture tests: UNIT_HEALTH/nameplate kills,
+-- test_recorder.lua — end-to-end capture tests: UNIT_HEALTH/nameplate kills,
 -- deaths with killer attribution, PvP-only filter, enrichment (enemy cache,
 -- /who), honor-gain fallback, circuit breaker, Forever quirks (no os
 -- global, secret values).
@@ -116,7 +116,7 @@ eq(e.name, "Stranger", "uncached enemy still recorded")
 eq(e.class, nil, "class stays unknown when enemy was never targeted")
 
 -- store-level dedupe: same type+name within the window is dropped
-GMF.Pipeline.record({ type = "kill", name = "Stranger", t = T + 14.5 })
+GMF.Recorder.record({ type = "kill", name = "Stranger", t = T + 14.5 })
 eq(#GMF.Store.events(), 6, "duplicate within dedupe window ignored")
 
 -- kill caught through a nameplate even when the victim is not the target
@@ -181,7 +181,7 @@ GMF.UI.set({ visible = true })
 local realRefresh = GMF.UI.refresh
 GMF.UI.refresh = function() error("ui boom") end
 local nBefore = #GMF.Store.events()
-GMF.Pipeline.record({ type = "kill", name = "UiBoom", t = T + 30 })
+GMF.Recorder.record({ type = "kill", name = "UiBoom", t = T + 30 })
 eq(#GMF.Store.events(), nBefore + 1, "recording works even if UI refresh throws")
 GMF.UI.refresh = realRefresh
 GMF.UI.set({ visible = false })
@@ -249,21 +249,21 @@ local ac = 0
 for _ in pairs(GMF.ChatCombat.attackers) do ac = ac + 1 end
 eq(ac, 4, "secret attacker names are dropped (Tror Racha, Kulte Reka, Periodiconly, Meleeman remain)")
 
--- a missing Pipeline module degrades to a logged error, not a crash
+-- a missing Recorder module degrades to a logged error, not a crash
 -- (root cause of the reported "UnitEvents.lua:58: attempt to index a nil value"
--- on PLAYER_DEAD: GMF.Pipeline was nil at runtime)
-local realPipeline = GMF.Pipeline
-GMF.Pipeline = nil
+-- on PLAYER_DEAD: GMF.Recorder was nil at runtime)
+local realRecorder = GMF.Recorder
+GMF.Recorder = nil
 local n0 = #GMF.Store.events()
 local okRec = pcall(GMF.recordEvent, { type = "kill", name = "NoPipe", t = T + 50 })
-eq(okRec, true, "recordEvent with missing Pipeline does not throw")
-eq(#GMF.Store.events(), n0, "event is dropped when Pipeline is missing")
+eq(okRec, true, "recordEvent with missing Recorder does not throw")
+eq(#GMF.Store.events(), n0, "event is dropped when Recorder is missing")
 local sawMissing = false
 for _, l in ipairs(GMF.errors) do
-  if tostring(l):find("GMF.Pipeline missing", 1, true) then sawMissing = true end
+  if tostring(l):find("GMF.Recorder missing", 1, true) then sawMissing = true end
 end
-ok(sawMissing, "missing Pipeline is logged for /gmf errors")
-GMF.Pipeline = realPipeline
+ok(sawMissing, "missing Recorder is logged for /gmf errors")
+GMF.Recorder = realRecorder
 
 -- all modules load in a healthy environment: no "module missing" logged
 local sawModuleMissing = false
@@ -326,7 +326,7 @@ ok(GMF.EnemyCache.lookup("NoSnap") ~= nil, "death-time snapshot also fills the e
 
 -- stageEnrich must not clobber fields captured at kill time, and must fill
 -- the missing ones from the cache
-GMF.Pipeline.record({ type = "kill", name = "NoSnap", class = "Warrior", t = T + 110 })
+GMF.Recorder.record({ type = "kill", name = "NoSnap", class = "Warrior", t = T + 110 })
 local ce = GMF.Store.events()[2]
 eq(ce.class, "Warrior", "cache does not overwrite the class captured at kill time")
 eq(ce.level, 42, "cache fills the level the event did not carry")
@@ -347,13 +347,13 @@ eq(he.level, 42, "honor-gain kill enriched with the level from the cache")
 -- PvP only at record time: PvE-instance events are dropped, and world deaths
 -- without a player attacker are dropped too
 WOW.inInstance, WOW.instanceType = true, "party"
-GMF.Pipeline.record({ type = "kill", name = "InstanceKill", t = T + 120 })
-GMF.Pipeline.record({ type = "death", name = "InstanceDeath", killer = "InstanceDeath", t = T + 121 })
+GMF.Recorder.record({ type = "kill", name = "InstanceKill", t = T + 120 })
+GMF.Recorder.record({ type = "death", name = "InstanceDeath", killer = "InstanceDeath", t = T + 121 })
 WOW.inInstance, WOW.instanceType = false, nil
 eq(#GMF.Store.events(), 1, "PvE instance events are ignored (PvP only)")
-GMF.Pipeline.record({ type = "death", t = T + 122 })
+GMF.Recorder.record({ type = "death", t = T + 122 })
 eq(#GMF.Store.events(), 1, "world death without a player attacker is ignored (PvE)")
-GMF.Pipeline.record({ type = "death", killer = "Ganker", t = T + 123 })
+GMF.Recorder.record({ type = "death", killer = "Ganker", t = T + 123 })
 local wd = GMF.Store.events()[2]
 eq(wd.type, "death", "world PvP death with a player attacker is kept")
 eq(wd.killer, "Ganker", "kept death carries the killer")
@@ -382,7 +382,7 @@ ok(GMF.Store.players().WorldKill ~= nil, "world player aggregate kept after rebu
 GMF.EnemyCache.WHO_COOLDOWN = 0 -- tests run faster than the real cooldown
 GankMemoryCharDB.events = {}
 WOW.whoQuery = nil
-GMF.Pipeline.record({ type = "kill", name = "WhoTarget", t = T + 300 })
+GMF.Recorder.record({ type = "kill", name = "WhoTarget", t = T + 300 })
 eq(WOW.whoQuery, "WhoTarget", "/who queried for an uncached enemy in the world")
 WOW.whoResults = { { "WhoTarget", "SomeGuild", 42, "Orc", "Shaman", "Stranglethorn Vale" } }
 for _, fr in ipairs(WOW.frames) do fr:Fire("WHO_LIST_UPDATE") end
@@ -394,14 +394,14 @@ eq(we.level, 42, "/who gives the level")
 
 -- cached enemies are not re-queried
 WOW.whoQuery = nil
-GMF.Pipeline.record({ type = "kill", name = "NoSnap", t = T + 310 })
+GMF.Recorder.record({ type = "kill", name = "NoSnap", t = T + 310 })
 eq(WOW.whoQuery, nil, "no /who query for an already cached enemy")
 
 -- a name learned via /who gets its class on later events from the cache
-GMF.Pipeline.record({ type = "kill", name = "WhoTarget2", t = T + 320 })
+GMF.Recorder.record({ type = "kill", name = "WhoTarget2", t = T + 320 })
 WOW.whoResults = { { "WhoTarget2", "", 30, "Human", "Mage", "STV" } }
 for _, fr in ipairs(WOW.frames) do fr:Fire("WHO_LIST_UPDATE") end
-GMF.Pipeline.record({ type = "kill", name = "WhoTarget2", t = T + 400 })
+GMF.Recorder.record({ type = "kill", name = "WhoTarget2", t = T + 400 })
 local we2
 for _, e in ipairs(GMF.Store.events()) do
   if e.name == "WhoTarget2" and e.t == T + 400 then we2 = e end

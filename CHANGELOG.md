@@ -9,6 +9,7 @@
 - `/who` fallback (`EnemyCache.requestWho` + `WHO_LIST_UPDATE`/`GetWhoInfo`): in the world, any recorded name without a cache entry (kill victim via honor-gain, killer of a death) is looked up through the /who interface, which returns class/race/level for players in the zone without needing a nameplate; queries are rate-limited (5s) and aged out (60s), cached names are not re-queried, and results land in the enemy cache so later events for the same name are enriched automatically
 
 ### Changed
+- Renamed `Capture/Pipeline.lua` → `Capture/Recorder.lua` (`GMF.Pipeline` → `GMF.Recorder`, test suite `test_pipeline.lua` → `test_recorder.lua`): the name now says what it does — it records a detected kill/death as a complete event (place → PvP-only filter → enrich → store). The file header documents the four steps in plain language
 - PvP only: events in a PvE instance context (`instance` — dungeons/raids) are no longer recorded, and a death in the world is only kept when a hostile player damaged you recently (mob/environment deaths are ignored). Legacy PvE-instance events already in the saved data are dropped on login and the aggregates (totals/players/zones/classes) rebuilt; the "Instance" option was removed from the Where filter
 
 ### Added
