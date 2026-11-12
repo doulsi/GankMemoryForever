@@ -36,18 +36,13 @@ end
 
 -- combat-log attribution is impossible on Forever, but the combat chat
 -- messages tell us who damaged us last; the killer pseudo goes into name so
--- the death row, search, players and export all show who killed us, and the
--- class comes from the enemy cache or from the spells the attacker used
+-- the death row, search, players and export all show who killed us. Class/
+-- level/race of the killer are filled from the enemy cache in the pipeline.
 local function recordDeath(t)
   local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
   local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
   local name = killer or (hitters and hitters[1]) or nil
-  local ev = { type = "death", name = name, t = t, killer = killer, hitters = hitters }
-  if name then
-    local cached = GMF.EnemyCache and GMF.EnemyCache.lookup(name) or nil
-    ev.class = (cached and cached.class) or (GMF.ChatCombat and GMF.ChatCombat.classOf(name)) or nil
-  end
-  GMF.recordEvent(ev)
+  GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
 end
 
 function GMF.UnitEvents.onUnitHealth(unit, t)

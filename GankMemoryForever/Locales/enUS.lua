@@ -82,6 +82,5 @@ GMF.L = {
   SHOWING = "Showing %d of %d",
   EMPTY = "No records yet. Go get some PvP action!",
   UNKNOWN = "Unknown",
-  DETAIL_HITTERS = " | last hits: %s",
   DETAIL_PLAYER = "%s - %s %s L%s - K:%d D:%d K/D:%s",
 }

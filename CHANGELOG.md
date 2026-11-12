@@ -4,7 +4,8 @@
 
 ### Added
 - Death events now carry the killer's pseudo in `name` (most recent hostile player from the combat-chat attacker map, falling back to any recent attacker), so the Deaths tab, search, Players tab and export show who killed you; the killer's class/level/race/faction are filled from the enemy cache
-- Attacker class identification from combat chat: the spell name in incoming damage messages (`"X's Shadow Bolt crits you for ..."`, periodic `"You suffer N ... from X's Y."`) is mapped to a class via a vanilla offensive-spell table (`ChatCombat.classOfSpell`), so deaths get the killer's class even when the attacker never had a nameplate (nameplate cache still wins when available); plain melee swings carry no class
+### Removed
+- The speculative spell→class guessing table (`SPELL_CLASS`/`classOfSpell`/`attackerClass`, ~45 heuristic entries) — unverifiable in-game and redundant with the `/who` fallback; also the unused `DETAIL_HITTERS` locale. Class/race/level now come only from the unit API (nameplate/target/mouseover cache + death-time snapshot) or the `/who` interface
 - `/who` fallback (`EnemyCache.requestWho` + `WHO_LIST_UPDATE`/`GetWhoInfo`): in the world, any recorded name without a cache entry (kill victim via honor-gain, killer of a death) is looked up through the /who interface, which returns class/race/level for players in the zone without needing a nameplate; queries are rate-limited (5s) and aged out (60s), cached names are not re-queried, and results land in the enemy cache so later events for the same name are enriched automatically
 
 ### Changed
