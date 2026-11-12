@@ -59,6 +59,13 @@ function GMF.Slash.handle(msg)
     for _, e in ipairs(keys) do GMF.print("event " .. e .. ": ok") end
     for _, e in ipairs(GMF.Events.regErrors or {}) do GMF.print("event FAILED " .. e) end
     GMF.print(#GMF.errors .. " error(s) logged - /gmf errors for details")
+    -- perf pass: addon memory footprint, guarded (missing API / secret value)
+    if type(GetAddOnMemoryUsage) == "function" then
+      local okMem, kb = pcall(GetAddOnMemoryUsage, GMF.ADDON_NAME)
+      if okMem and type(kb) == "number" and not GMF.isSecret(kb) then
+        GMF.print(string.format(GMF.L.MEMORY, kb))
+      end
+    end
   elseif cmd == "errors" then
     if #GMF.errors == 0 then
       GMF.print(GMF.L.NO_ERRORS)

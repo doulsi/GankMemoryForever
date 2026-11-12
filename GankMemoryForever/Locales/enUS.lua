@@ -83,6 +83,7 @@ GMF.L = {
   SEARCH_HINT = "Search name...",
   EXPORT_HINT = "Select all and copy the text below:",
   SHOWING = "Showing %d of %d",
+  MEMORY = "addon memory: %.1f KB",
   EMPTY = "No records yet. Go get some PvP action!",
   UNKNOWN = "Unknown",
   DETAIL_PLAYER = "%s - %s %s L%s - K:%d D:%d K/D:%s",

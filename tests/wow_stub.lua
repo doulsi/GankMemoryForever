@@ -135,6 +135,7 @@ function GetSubZoneText() return WOW.subzone end
 function GetPlayerMapPosition(u) return WOW.x, WOW.y end
 function IsInInstance() return WOW.inInstance, WOW.instanceType end
 function GetRealmName() return "ForeverRealm" end
+function GetAddOnMemoryUsage(addon) return 512.25 end
 
 UIParent = {}
 

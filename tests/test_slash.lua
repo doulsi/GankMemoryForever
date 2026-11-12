@@ -69,3 +69,8 @@ for _, m in ipairs(WOW.chat) do
 end
 ok(sawModules, "/gmf status reports modules loaded")
 ok(sawEventLine, "/gmf status lists registered events")
+local sawMem = false
+for _, m in ipairs(WOW.chat) do
+  if tostring(m):find("addon memory: 512.2 KB", 1, true) then sawMem = true end
+end
+ok(sawMem, "/gmf status prints addon memory usage (GetAddOnMemoryUsage)")

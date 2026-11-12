@@ -4,13 +4,13 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 
 ## Phases
 
-| Phase | Deliverable | Status |
-|---|---|---|
-| 0 — Scaffolding | repo layout, `.toc` (`Interface: 16001`), XML manifest, release workflow on `v*` tags (CI workflow later removed — checks run locally via `npm test` / `npm run validate`), README/PLAN/ARCHITECTURE, LICENSE (MIT), local-only deploy tool | done |
-| 1 — MVP capture | `UNIT_HEALTH` kill/death detection (no combat log on Forever), enemy cache (nameplates/target/mouseover + /who), zone/coords/context, PvP-only filter, saved variables with caps + migration + dedupe, `/gmf test` injector | done |
-| 2 — Aggregations & UI | `/gmf` window with Overview/Kills/Deaths/Players/Zones/Classes/Export tabs, sort/search/filters, death recap, chat summaries | done |
-| 3 — Polish | frFR locale, perf pass (`GetAddOnMemoryUsage`), in-game smoke checklist on the `_forever_` client; minimap button + addon-compartment launcher + icon done | todo |
-| 4 — Distribution | CurseForge project + API upload (`CURSEFORGE_API_TOKEN` secret) or CurseForge app; keep GitHub releases as fallback | todo |
+| Phase                  | Deliverable                                                                                                                                                                                                                                            | Status |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| 0 — Scaffolding       | repo layout, `.toc` (`Interface: 16001`), XML manifest, release workflow on `v*` tags (CI workflow later removed — checks run locally via `npm test` / `npm run validate`), README/PLAN/ARCHITECTURE, LICENSE (MIT), local-only deploy tool | done   |
+| 1 — MVP capture       | `UNIT_HEALTH` kill/death detection (no combat log on Forever), enemy cache (nameplates/target/mouseover + /who), zone/coords/context, PvP-only filter, saved variables with caps + migration + dedupe, `/gmf test` injector                        | done   |
+| 2 — Aggregations & UI | `/gmf` window with Overview/Kills/Deaths/Players/Zones/Classes/Export tabs, sort/search/filters, death recap, chat summaries                                                                                                                         | done   |
+| 3 — Polish | minimap button + addon-compartment launcher + icon done; perf pass: `/gmf status` prints the addon memory (`GetAddOnMemoryUsage`); in-game smoke checklist below. frFR locale skipped (enUS only) | done |
+| 4 — Distribution      | CurseForge project + API upload (`CURSEFORGE_API_TOKEN` secret) or CurseForge app; keep GitHub releases as fallback                                                                                                                                  | todo   |
 
 ## Step-by-step (what was built, in order)
 
@@ -34,7 +34,7 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 - **Lint:** `luacheck` with WoW globals whitelisted (`.luacheckrc`), optional locally (no CI).
 - **Manifest:** `npm run validate` checks the toc metadata and that every file referenced by toc/XML exists.
 - **Packaging:** the release workflow zips the addon folder and publishes zip + `SHA256SUMS` on `v*` tags.
-- **In-game smoke test (on the `_forever_` client):** install → full restart (not `/reload`) → no Lua errors → `/gmf` opens → `/gmf test kill Someplayer Mage` appears in Kills with zone/class → real world PvP kill/death recorded with correct zone → relog → data persisted → `GetAddOnMemoryUsage()` before/after a long session (caps keep it bounded).
+- **In-game smoke test (on the `_forever_` client):** install → full restart (not `/reload`) → no Lua errors → `/gmf status` shows all modules loaded, no FAILED registrations (check `/gmf errors` for refused events) → `/gmf test kill Someplayer Mage` appears in Kills with zone/class → a real world-PvP kill shows pseudo/class/race/faction/level read at the death moment → a real death shows the killer's pseudo in the Name column → a death inside a PvE dungeon does NOT appear → relog → data persisted and legacy PvE-instance rows pruned → `/gmf status` memory line before/after a long session (caps keep it bounded).
 
 ## Deployment
 

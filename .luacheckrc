@@ -45,4 +45,5 @@ read_globals = {
   "GetPlayerMapPosition",
   "IsInInstance",
   "GetRealmName",
+  "GetAddOnMemoryUsage",
 }
