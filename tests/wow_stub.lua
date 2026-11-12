@@ -21,6 +21,8 @@ function WOW.reset()
   WOW.x, WOW.y = 0.35, 0.72
   WOW.inInstance, WOW.instanceType = false, nil
   WOW.playerDead = false
+  WOW.whoQuery = nil
+  WOW.whoResults = {}
   WOW.units = {}
   WOW.frames = {}
   WOW.chat = {}
@@ -104,6 +106,13 @@ function UnitCanAttack(a, b)
   if not e then return false end
   return e.faction ~= WOW.playerFaction
 end
+
+-- /who interface stub: SendWho records the query, results are set by tests
+WOW.whoQuery = nil
+WOW.whoResults = {}
+function SendWho(q) WOW.whoQuery = q end
+function GetNumWhoResults() return #WOW.whoResults end
+function GetWhoInfo(i) return (table.unpack or unpack)(WOW.whoResults[i]) end
 
 -- secret values are plain tables flagged __secret in the stub
 local realOsTime = os.time

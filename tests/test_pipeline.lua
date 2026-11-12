@@ -381,3 +381,33 @@ eq(GMF.Store.totals().deaths, 1, "aggregates rebuilt without PvE: deaths")
 eq(GMF.Store.totals().bestStreak, 1, "aggregates rebuilt without PvE: best streak")
 eq(GMF.Store.db().zones["Excavation Site: Wetlands"], nil, "PvE zone aggregate removed")
 ok(GMF.Store.players().WorldKill ~= nil, "world player aggregate kept after rebuild")
+
+-- /who interface fallback: name -> class/race/level with no nameplate needed
+GMF.EnemyCache.WHO_COOLDOWN = 0 -- tests run faster than the real cooldown
+GankMemoryCharDB.events = {}
+WOW.whoQuery = nil
+GMF.Pipeline.record({ type = "kill", name = "WhoTarget", t = T + 300 })
+eq(WOW.whoQuery, "WhoTarget", "/who queried for an uncached enemy in the world")
+WOW.whoResults = { { "WhoTarget", "SomeGuild", 42, "Orc", "Shaman", "Stranglethorn Vale" } }
+for _, fr in ipairs(WOW.frames) do fr:Fire("WHO_LIST_UPDATE") end
+local we = GMF.EnemyCache.lookup("WhoTarget")
+ok(we ~= nil, "/who result stored in the enemy cache")
+eq(we.class, "Shaman", "/who gives the class")
+eq(we.race, "Orc", "/who gives the race")
+eq(we.level, 42, "/who gives the level")
+
+-- cached enemies are not re-queried
+WOW.whoQuery = nil
+GMF.Pipeline.record({ type = "kill", name = "NoSnap", t = T + 310 })
+eq(WOW.whoQuery, nil, "no /who query for an already cached enemy")
+
+-- a name learned via /who gets its class on later events from the cache
+GMF.Pipeline.record({ type = "kill", name = "WhoTarget2", t = T + 320 })
+WOW.whoResults = { { "WhoTarget2", "", 30, "Human", "Mage", "STV" } }
+for _, fr in ipairs(WOW.frames) do fr:Fire("WHO_LIST_UPDATE") end
+GMF.Pipeline.record({ type = "kill", name = "WhoTarget2", t = T + 400 })
+local we2
+for _, e in ipairs(GMF.Store.events()) do
+  if e.name == "WhoTarget2" and e.t == T + 400 then we2 = e end
+end
+eq(we2.class, "Mage", "later events for the same name get the /who class from the cache")

@@ -27,6 +27,7 @@ local handlers = {
   NAME_PLATE_UNIT_REMOVED = function(unit) GMF.UnitEvents.clearUnit(unit) end,
   PLAYER_TARGET_CHANGED = function() GMF.EnemyCache.snapshot("target") end,
   UPDATE_MOUSEOVER_UNIT = function() GMF.EnemyCache.snapshot("mouseover") end,
+  WHO_LIST_UPDATE = function() GMF.EnemyCache.onWhoList() end,
   PLAYER_LOGIN = function()
     if GankMemoryCharDB then
       GMF.EnemyCache.prune()
