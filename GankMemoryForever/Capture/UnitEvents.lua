@@ -34,6 +34,22 @@ local function isHostilePlayer(unit)
   return true
 end
 
+-- combat-log attribution is impossible on Forever, but the combat chat
+-- messages tell us who damaged us last; the killer pseudo goes into name so
+-- the death row, search, players and export all show who killed us, and the
+-- class comes from the enemy cache or from the spells the attacker used
+local function recordDeath(t)
+  local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
+  local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
+  local name = killer or (hitters and hitters[1]) or nil
+  local ev = { type = "death", name = name, t = t, killer = killer, hitters = hitters }
+  if name then
+    local cached = GMF.EnemyCache and GMF.EnemyCache.lookup(name) or nil
+    ev.class = (cached and cached.class) or (GMF.ChatCombat and GMF.ChatCombat.classOf(name)) or nil
+  end
+  GMF.recordEvent(ev)
+end
+
 function GMF.UnitEvents.onUnitHealth(unit, t)
   if unit == nil or GMF.isSecret(unit) then return end
   t = t or GMF.now()
@@ -42,13 +58,7 @@ function GMF.UnitEvents.onUnitHealth(unit, t)
   unitDead[unit] = dead
   if not dead or wasDead then return end
   if unit == "player" then
-    -- combat-log attribution is impossible on Forever, but the combat chat
-    -- messages tell us who damaged us last; the killer pseudo goes into name
-    -- so the death row, search, players and export all show who killed us
-    local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
-    local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
-    local name = killer or (hitters and hitters[1]) or nil
-    GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
+    recordDeath(t)
   else
     if isHostilePlayer(unit) then
       -- at the death transition the dying unit token (nameplate/target/...)
@@ -77,11 +87,7 @@ end
 function GMF.UnitEvents.onPlayerDead(t)
   if unitDead.player == true then return end
   unitDead.player = true
-  t = t or GMF.now()
-  local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
-  local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
-  local name = killer or (hitters and hitters[1]) or nil
-  GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
+  recordDeath(t or GMF.now())
 end
 
 function GMF.UnitEvents.clearUnit(unit)

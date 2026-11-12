@@ -4,6 +4,7 @@
 
 ### Added
 - Death events now carry the killer's pseudo in `name` (most recent hostile player from the combat-chat attacker map, falling back to any recent attacker), so the Deaths tab, search, Players tab and export show who killed you; the killer's class/level/race/faction are filled from the enemy cache
+- Attacker class identification from combat chat: the spell name in incoming damage messages (`"X's Shadow Bolt crits you for ..."`, periodic `"You suffer N ... from X's Y."`) is mapped to a class via a vanilla offensive-spell table (`ChatCombat.classOfSpell`), so deaths get the killer's class even when the attacker never had a nameplate (nameplate cache still wins when available); plain melee swings carry no class
 
 ### Changed
 - PvP only: events in a PvE instance context (`instance` — dungeons/raids) are no longer recorded, and a death in the world is only kept when a hostile player damaged you recently (mob/environment deaths are ignored). Legacy PvE-instance events already in the saved data are dropped on login and the aggregates (totals/players/zones/classes) rebuilt; the "Instance" option was removed from the Where filter

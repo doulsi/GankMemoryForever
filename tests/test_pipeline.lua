@@ -195,7 +195,7 @@ GMF.ChatCombat.attackers = {}
 GMF.ChatCombat.damaged = {}
 for _, fr in ipairs(WOW.frames) do
   fr:Fire("CHAT_MSG_SPELL_HOSTILEPLAYER_DAMAGE", "Tror Racha's Aimed Shot hits you for 112.", "Tror Racha")
-  fr:Fire("CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT", "Kulte Reka hits you for 68.", "Kulte Reka")
+  fr:Fire("CHAT_MSG_SPELL_HOSTILEPLAYER_DAMAGE", "Kulte Reka's Shadow Bolt crits you for 68.", "Kulte Reka")
 end
 GMF.ChatCombat.attackers["Kulte Reka"] = os.time() + 1 -- deterministic recency
 eq(GMF.ChatCombat.lastAttacker(), "Kulte Reka", "last attacker tracked from combat chat")
@@ -211,8 +211,24 @@ local d = GMF.Store.events()[1]
 eq(d.type, "death", "death recorded via PLAYER_DEAD")
 eq(d.killer, "Kulte Reka", "death attributed to the most recent attacker")
 eq(d.name, "Kulte Reka", "death name is the most recent attacker (shown in the list)")
+eq(d.class, "Warlock", "death class guessed from the killer's spell (Shadow Bolt)")
 eq(#d.hitters, 2, "death carries all recent attackers")
 GMF.UnitEvents.onUnitHealth("player", false, T + 40) -- revive resets the guard
+
+-- class identification from the spells an attacker used on us
+eq(GMF.ChatCombat.classOf("Tror Racha"), "Hunter", "class guessed from Aimed Shot")
+eq(GMF.ChatCombat.classOf("Kulte Reka"), "Warlock", "class guessed from Shadow Bolt")
+for _, fr in ipairs(WOW.frames) do
+  fr:Fire("CHAT_MSG_SPELL_PERIODIC_HOSTILEPLAYER_DAMAGE", "You suffer 12 Shadow damage from Tror Racha's Corruption.", nil)
+  fr:Fire("CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT", "Meleeman hits you for 5.", "Meleeman")
+end
+eq(GMF.ChatCombat.classOf("Tror Racha"), "Warlock", "periodic damage spell also maps (Corruption, last seen wins)")
+eq(GMF.ChatCombat.classOf("Meleeman"), nil, "plain melee hit gives no class")
+ok(GMF.ChatCombat.attackers["Meleeman"] ~= nil, "attacker still tracked from a spell-less message")
+eq(GMF.ChatCombat.classOf("Nobody"), nil, "unknown attacker has no class")
+eq(GMF.ChatCombat.classOfSpell("Fireball"), "Mage", "spell map lookup is case-insensitive-safe")
+eq(GMF.ChatCombat.classOfSpell("Whirlwind"), "Warrior", "spell map: Whirlwind")
+eq(GMF.ChatCombat.classOfSpell("Some Unknown Spell"), nil, "unmapped spell gives no class")
 
 -- outgoing damage: victim parsed from my combat message
 for _, fr in ipairs(WOW.frames) do
@@ -235,7 +251,7 @@ for _, fr in ipairs(WOW.frames) do
 end
 local ac = 0
 for _ in pairs(GMF.ChatCombat.attackers) do ac = ac + 1 end
-eq(ac, 2, "secret attacker names are dropped")
+eq(ac, 3, "secret attacker names are dropped (Tror Racha, Kulte Reka, Meleeman remain)")
 
 -- a missing Pipeline module degrades to a logged error, not a crash
 -- (root cause of the reported "UnitEvents.lua:58: attempt to index a nil value"
