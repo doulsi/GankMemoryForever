@@ -1,3 +1,5 @@
+-- Schema.lua — data shapes and limits: event/character-DB schema, version,
+-- caps (events/players/cache), migration.
 GMF.Schema = {}
 
 GMF.Schema.VERSION = 2

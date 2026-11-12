@@ -1,3 +1,5 @@
+-- Options.lua — registers GankMemoryForever in Options -> AddOns (Settings
+-- API) with a button that opens the /gmf window.
 -- Options panel entry: registers GankMemoryForever in the client's
 -- Options -> AddOns list (the Settings API on the Forever client) with a
 -- button that opens the /gmf window. Registration happens in ADDON_LOADED

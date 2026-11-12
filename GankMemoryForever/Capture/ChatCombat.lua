@@ -1,3 +1,6 @@
+-- ChatCombat.lua — PvP combat awareness from combat chat messages (the
+-- combat log itself is Blizzard-UI-only on the Forever client): tracks who
+-- damaged us / whom we damaged, attributes deaths, honor-gain kill fallback.
 -- PvP combat awareness from chat messages.
 -- The combat log EVENT is Blizzard-UI-only on the Forever client, but the
 -- combat CHAT MESSAGES still reach addons through CHAT_MSG_* events. They tell

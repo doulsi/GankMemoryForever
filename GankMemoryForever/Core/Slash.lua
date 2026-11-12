@@ -1,3 +1,5 @@
+-- Slash.lua — /gmf and /gankmemory slash commands: show/hide/stats/list/
+-- export/status/errors/reset/test.
 GMF.Slash = {}
 
 function GMF.Slash.test(rest)

@@ -1,3 +1,5 @@
+-- run.lua — wasmoon test runner: ok/eq assertion helpers, loads every
+-- test_*.lua file, prints the pass/fail summary.
 TEST_FAILURES = 0
 local passes = 0
 

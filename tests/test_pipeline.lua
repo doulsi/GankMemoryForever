@@ -1,3 +1,7 @@
+-- test_pipeline.lua — end-to-end capture tests: UNIT_HEALTH/nameplate kills,
+-- deaths with killer attribution, PvP-only filter, enrichment (enemy cache,
+-- /who), honor-gain fallback, circuit breaker, Forever quirks (no os
+-- global, secret values).
 dofile("tests/wow_stub.lua")
 WOW.reset()
 WOW.loadAddon()

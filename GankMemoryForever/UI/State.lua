@@ -1,3 +1,6 @@
+-- State.lua — /gmf window state: current tab, sort column/direction, search
+-- text and the multi-select filters, validated against whitelists with
+-- defaults.
 GMF.UI = GMF.UI or {}
 
 GMF.UI.TABS = { "overview", "kills", "deaths", "players", "zones", "classes", "export" }

@@ -1,3 +1,5 @@
+-- test_store.lua — Store/Schema tests: event cap, aggregates, dedupe,
+-- prune, reset.
 dofile("tests/wow_stub.lua")
 WOW.reset()
 WOW.loadAddon()

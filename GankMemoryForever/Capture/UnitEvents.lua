@@ -1,3 +1,6 @@
+-- UnitEvents.lua — kill/death detection from UNIT_HEALTH unit events on
+-- player/target/mouseover/focus/nameplate1..40 plus PLAYER_DEAD (the combat
+-- log is unavailable to addons on Forever); transition-guarded per unit.
 -- Kill/death capture for the WoW: Forever client.
 -- The combat log is not exposed to addons on Forever: registering
 -- COMBAT_LOG_EVENT_UNFILTERED is a Blizzard-UI-only action and gets the addon

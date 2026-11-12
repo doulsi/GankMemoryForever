@@ -1,3 +1,6 @@
+-- enUS.lua — loaded first: GMF core helpers (secret guards, safe clock
+-- GMF.now/GMF.date, the GMF.recordEvent entry point, error ring buffer)
+-- and the enUS locale strings.
 GMF = GMF or {}
 GMF.VERSION = "0.1.0"
 GMF.ADDON_NAME = "GankMemoryForever"

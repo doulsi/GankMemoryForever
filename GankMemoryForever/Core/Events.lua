@@ -1,3 +1,6 @@
+-- Events.lua — event wiring: one frame registering the unit/chat/who events,
+-- every handler pcall'd behind a per-event circuit breaker, every
+-- registration result logged for /gmf status and /gmf errors.
 GMF.Events = { frame = nil, registration = {}, regErrors = {} }
 
 local unpack = unpack or table.unpack

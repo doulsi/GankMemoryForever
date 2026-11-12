@@ -1,3 +1,5 @@
+-- Init.lua — entry point: the GMF.print chat helper and ADDON_LOADED startup
+-- with fault-isolated (pcall'd) module init.
 function GMF.print(msg)
   -- printing a Secret value throws on the Forever client
   if GMF.isSecret and GMF.isSecret(msg) then msg = "<secret>" end

@@ -1,3 +1,6 @@
+-- wow_stub.lua — stub of the WoW client API for the wasmoon test
+-- environment: units (name/class/level/faction/dead), frames with event
+-- firing, chat frame, /who results, C_Map, secret values.
 WOW = {
   playerName = "Testplayer",
   playerFaction = "Alliance",

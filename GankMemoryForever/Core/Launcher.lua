@@ -1,3 +1,5 @@
+-- Launcher.lua — addon icon, draggable minimap button and addon-compartment
+-- entry; all toggle the /gmf window.
 -- Launcher: addon icon, minimap button and addon-compartment entry.
 -- On the Forever client (Mainline-family UI) the compartment lives in the
 -- dropdown above the minimap (escape-menu area); the client looks the

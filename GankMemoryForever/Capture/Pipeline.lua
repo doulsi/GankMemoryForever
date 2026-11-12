@@ -1,3 +1,6 @@
+-- Pipeline.lua — record pipeline for one event: PLACE (zone/subzone/coords/
+-- context) → PvP-only filter → ENRICH (enemy cache, /who fallback in the
+-- world) → EVENT (schema) → STORE (dedupe + aggregates).
 GMF.Pipeline = {}
 
 function GMF.Pipeline.context()

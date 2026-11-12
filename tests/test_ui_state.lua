@@ -1,3 +1,5 @@
+-- test_ui_state.lua — UI state tests: tabs, sort, search, multi-select
+-- filters, collect() per tab.
 dofile("tests/wow_stub.lua")
 WOW.reset()
 WOW.loadAddon()

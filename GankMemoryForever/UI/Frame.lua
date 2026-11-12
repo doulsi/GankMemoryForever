@@ -1,3 +1,6 @@
+-- Frame.lua — the /gmf window itself: Overview/Kills/Deaths/Players/Zones/
+-- Classes/Export tabs, sortable/filterable lists, detail line, chat list and
+-- export text; builds lazily on first open and auto-refreshes on new events.
 GMF.UI = GMF.UI or {}
 
 -- PvP "blood & war" theme: near-black blood-red window, red edge, dark metal

@@ -1,3 +1,6 @@
+-- Store.lua — saved variables: event log with dedupe/cap, aggregates
+-- (totals/players/zones/classes), and the PvP-only prune that drops legacy
+-- PvE-instance events and rebuilds the aggregates.
 GMF.Store = {}
 
 function GMF.Store.init()

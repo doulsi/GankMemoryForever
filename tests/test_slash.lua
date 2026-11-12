@@ -1,3 +1,5 @@
+-- test_slash.lua — /gmf slash command tests (show/hide/stats/list/status/
+-- errors/reset/test).
 dofile("tests/wow_stub.lua")
 WOW.reset()
 WOW.loadAddon()

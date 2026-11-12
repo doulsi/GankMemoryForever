@@ -1,3 +1,5 @@
+-- test_launcher.lua — launcher tests: minimap button, addon-compartment
+-- entry, Options panel registration.
 dofile("tests/wow_stub.lua")
 WOW.reset()
 WOW.loadAddon()
