@@ -3,30 +3,66 @@
 GMF.Slash = {}
 
 function GMF.Slash.test(rest)
-  local kind, name, class = string.match(rest or "", "^%s*(%S+)%s+(%S+)%s*(.-)%s*$")
+  local kind, tail = string.match(rest or "", "^%s*(%S+)%s*(.-)%s*$")
   kind = kind and string.lower(kind) or ""
-  if (kind ~= "kill" and kind ~= "death") or not name then
+  if (kind ~= "kill" and kind ~= "death") or not tail or tail == "" then
     GMF.print(GMF.L.TEST_USAGE)
     return
   end
-  if class and class ~= "" then
-    local myF = UnitFactionGroup and UnitFactionGroup("player")
-    if GMF.isSecret(myF) then myF = nil end
-    local myL = UnitLevel and UnitLevel("player")
-    if GMF.isSecret(myL) then myL = 60 end
-    GMF.EnemyCache.entries[name] = {
-      class = class,
-      faction = myF == "Horde" and "Alliance" or "Horde",
-      level = myL,
-      t = GMF.now(),
-    }
+  -- comma-separated names; within one name the last word is a class only when
+  -- it is a known class name, so "Norman Yatoro" stays a two-word pseudo
+  local classes = GMF.EnemyCache and GMF.EnemyCache.CLASS_NAMES or {}
+  local parsed = {}
+  for seg in string.gmatch(tail, "[^,]+") do
+    local words = {}
+    for w in seg:gmatch("%S+") do words[#words + 1] = w end
+    if #words > 0 then
+      local class
+      if #words > 1 and classes[words[#words]] then
+        class = words[#words]
+        words[#words] = nil
+      end
+      parsed[#parsed + 1] = { name = table.concat(words, " "), class = class }
+    end
   end
-  GMF.recordEvent({
-    type = kind,
-    name = name,
-    killer = kind == "death" and name or GMF.safeName(UnitName and UnitName("player")),
-  })
-  GMF.print(string.format(GMF.L.TEST_ADDED, kind, name))
+  if #parsed == 0 then
+    GMF.print(GMF.L.TEST_USAGE)
+    return
+  end
+  local myF = UnitFactionGroup and UnitFactionGroup("player")
+  if GMF.isSecret(myF) then myF = nil end
+  local myL = UnitLevel and UnitLevel("player")
+  if GMF.isSecret(myL) then myL = 60 end
+  local names = {}
+  for _, p in ipairs(parsed) do
+    names[#names + 1] = p.name
+    if p.class then
+      GMF.EnemyCache.entries[p.name] = {
+        class = p.class,
+        faction = myF == "Horde" and "Alliance" or "Horde",
+        level = myL,
+        t = GMF.now(),
+      }
+    end
+  end
+  if kind == "death" then
+    -- one death with every listed player as a killer (the first is the pseudo)
+    GMF.recordEvent({
+      type = "death",
+      name = names[1],
+      killer = names[1],
+      hitters = #names > 1 and names or nil,
+    })
+  else
+    for _, name in ipairs(names) do
+      GMF.recordEvent({
+        type = "kill",
+        name = name,
+        killer = GMF.safeName(UnitName and UnitName("player")),
+      })
+    end
+  end
+  GMF.print(string.format(GMF.L.TEST_ADDED, kind, table.concat(names, ", ")))
 end
 
 function GMF.Slash.handle(msg)
@@ -58,6 +94,28 @@ function GMF.Slash.handle(msg)
     table.sort(keys)
     for _, e in ipairs(keys) do GMF.print("event " .. e .. ": ok") end
     for _, e in ipairs(GMF.Events.regErrors or {}) do GMF.print("event FAILED " .. e) end
+    -- capture self-check: how many chat-frame AddMessage hooks are active (the
+    -- working combat-chat path on Forever, where the CHAT_MSG_* events are
+    -- refused) and what the current target/mouseover reveal RIGHT NOW (live
+    -- reads, secrets masked) -- proves name/class/level are obtainable for the
+    -- next kill/death event
+    local hooks = 0
+    for k in pairs(GMF.Events.registration or {}) do
+      if type(k) == "string" and k:match("^hook ") then hooks = hooks + 1 end
+    end
+    GMF.print("chat AddMessage hooks active: " .. hooks)
+    local function liveProbe(unit)
+      if not (UnitExists and UnitExists(unit)) then return "none" end
+      local function field(label, v)
+        if GMF.isSecret(v) then return label .. "=<secret>" end
+        return label .. "=" .. tostring(v or "?")
+      end
+      return field("name", UnitName and UnitName(unit))
+        .. " " .. field("class", UnitClass and UnitClass(unit))
+        .. " " .. field("lvl", UnitLevel and UnitLevel(unit))
+    end
+    GMF.print("target probe: " .. liveProbe("target"))
+    GMF.print("mouseover probe: " .. liveProbe("mouseover"))
     GMF.print(#GMF.errors .. " error(s) logged - /gmf errors for details")
     -- perf pass: addon memory footprint, guarded (missing API / secret value)
     if type(GetAddOnMemoryUsage) == "function" then

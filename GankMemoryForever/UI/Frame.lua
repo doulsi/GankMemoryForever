@@ -70,13 +70,24 @@ local function fmtKD(k, d)
 end
 GMF.UI.fmtKD = fmtKD
 
+-- display name of an event row: the recorded name, else the killer/hitters of
+-- a death (rows recorded before the killer-pseudo feature have an empty name)
+local function eventDisplayName(e)
+  if e.name and e.name ~= "" then return e.name end
+  if e.killer and e.killer ~= "" then return e.killer end
+  if e.hitters and type(e.hitters[1]) == "string" and e.hitters[1] ~= "" then return e.hitters[1] end
+  return nil
+end
+GMF.UI.eventDisplayName = eventDisplayName
+
 local function cellText(e, key, tab)
   if tab == "kills" or tab == "deaths" then
     if key == "t" then return GMF.date("%m-%d %H:%M", e.t or 0) end
-    return tostring(e[key] ~= nil and e[key] or "-")
+    local v = key == "name" and eventDisplayName(e) or e[key]
+    return tostring(v ~= nil and v ~= "" and v or "-")
   end
   if key == "kd" then return fmtKD(e.kills, e.deaths) end
-  return tostring(e[key] ~= nil and e[key] or "-")
+  return tostring(e[key] ~= nil and e[key] ~= "" and e[key] or "-")
 end
 GMF.UI.cellText = cellText
 
@@ -97,7 +108,7 @@ function GMF.UI.matchesEvent(e)
   if not GMF.UI.setAllows(s.factions, e.faction) then return false end
   if not GMF.UI.setAllows(s.classes, e.class) then return false end
   if not GMF.UI.setAllows(s.contexts, e.context) then return false end
-  if s.search ~= "" and not string.find(string.lower(e.name or ""), string.lower(s.search), 1, true) then
+  if s.search ~= "" and not string.find(string.lower(eventDisplayName(e) or ""), string.lower(s.search), 1, true) then
     return false
   end
   return true
@@ -157,7 +168,7 @@ local function overviewText()
   else
     for i = math.max(1, #evs - 8), #evs do
       local e = evs[i]
-      table.insert(lines, string.format(GMF.L.EVENT, e.type, e.name or "?", e.class or GMF.L.UNKNOWN, e.level or "?", e.zone or "?", e.subzone or "", e.context))
+      table.insert(lines, string.format(GMF.L.EVENT, e.type, eventDisplayName(e) or "?", e.class or GMF.L.UNKNOWN, e.level or "?", e.zone or "?", e.subzone or "", e.context))
     end
   end
   return table.concat(lines, "\n")
@@ -170,7 +181,7 @@ local function exportText()
   }
   for _, e in ipairs(GMF.Store.events()) do
     table.insert(lines, table.concat({
-      e.t, e.type, e.name or "", e.class or "", e.race or "",
+      e.t, e.type, eventDisplayName(e) or "", e.class or "", e.race or "",
       e.faction or "", e.level or "", e.zone or "", e.subzone or "",
       string.format("%.3f", e.x or 0), string.format("%.3f", e.y or 0),
       e.context or "", e.killer or "",
@@ -182,7 +193,7 @@ end
 function GMF.UI.showDetail(e)
   if not els.detail or not e then return end
   if e.type then
-    els.detail:SetText(string.format(GMF.L.EVENT, e.type, e.name or "?", e.class or GMF.L.UNKNOWN, e.level or "?", e.zone or "?", e.subzone or "", e.context))
+    els.detail:SetText(string.format(GMF.L.EVENT, e.type, eventDisplayName(e) or "?", e.class or GMF.L.UNKNOWN, e.level or "?", e.zone or "?", e.subzone or "", e.context))
   else
     els.detail:SetText(string.format(GMF.L.DETAIL_PLAYER, e.name or "?", e.faction or "?", e.class or GMF.L.UNKNOWN, e.level or "?", e.kills or 0, e.deaths or 0, fmtKD(e.kills, e.deaths)))
   end
@@ -441,7 +452,7 @@ function GMF.UI.printList(n)
   end
   for i = math.max(1, #evs - (n or 10) + 1), #evs do
     local e = evs[i]
-    GMF.print(string.format(GMF.L.EVENT, e.type, e.name or "?", e.class or GMF.L.UNKNOWN, e.level or "?", e.zone or "?", e.subzone or "", e.context))
+    GMF.print(string.format(GMF.L.EVENT, e.type, eventDisplayName(e) or "?", e.class or GMF.L.UNKNOWN, e.level or "?", e.zone or "?", e.subzone or "", e.context))
   end
 end
 
