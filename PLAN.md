@@ -45,14 +45,14 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 ## Edge cases handled
 
 - No combat log on the Forever client (`COMBAT_LOG_EVENT_UNFILTERED` is Blizzard-UI-only): kills/deaths come from `UNIT_HEALTH` unit events; Secret unit values are guarded with `issecretvalue` before any compare/print/table-key use
-- PvP only: PvE-instance contexts are dropped at record time and pruned from saved data on login (aggregates rebuilt); world deaths need a recent hostile-player attacker
+- PvP only: PvE-instance contexts are dropped at record time and pruned from saved data on login (aggregates rebuilt); world deaths need a recent hostile-player attacker or a hostile player targeting you at the death moment (`UNIT_TARGET`)
 - Victim class unknown if never seen → read at the death moment from the dying unit token, else resolved via `/who` in the world, else stored as nil and shown as "-" / "Unknown"
 - Duplicate relog/double-count → 2 s dedupe window on (type, name)
-- NPC and same-faction deaths ignored (PvP only)
+- NPC and same-faction deaths ignored (PvP only); hostile player = `UnitCanAttack` or enemy faction (`UnitFactionGroup`), since `UnitCanAttack` can ignore players on the Forever client
 - Saved-variables growth → event log capped (5000), player map capped (2000, LRU by lastSeen), enemy cache capped (500) and TTL-pruned
 - Corrupt/legacy saved vars → `Schema.migrate` type-checks every table
 - `UnitName("player")` nil very early at login → guarded
-- No damage recap is possible without the combat log, but the killer pseudo is recovered from combat-chat attackers and stored in the death event's `name` (plus `killer`/`hitters`)
+- No damage recap is possible without the combat log, but the killer pseudo is recovered from combat-chat attackers / targeting enemies (`UNIT_TARGET`) and stored in the death event's `name` (plus `killer`/`hitters`)
 - Slash input edge cases (empty, unknown, `test` without args) → usage message, no errors
 - UI scroll uses pooled rows (no per-refresh frame creation/leaks); invalid state values rejected by the `VALID` table in `UI/State.lua`
 - Export format uses `|` separator (player names/zones can't contain it)
