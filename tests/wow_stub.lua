@@ -5,6 +5,7 @@ WOW = {
   playerName = "Testplayer",
   playerFaction = "Alliance",
   playerDead = false,
+  unitCanAttackPlayers = true,
   zone = "Stranglethorn Vale",
   subzone = "Booty Bay",
   x = 0.35,
@@ -24,6 +25,7 @@ function WOW.reset()
   WOW.x, WOW.y = 0.35, 0.72
   WOW.inInstance, WOW.instanceType = false, nil
   WOW.playerDead = false
+  WOW.unitCanAttackPlayers = true
   WOW.whoQuery = nil
   WOW.whoResults = {}
   WOW.units = {}
@@ -33,7 +35,11 @@ function WOW.reset()
   GankMemoryDB = nil
   GankMemoryCharDB = nil
   SlashCmdList = {}
-  if GMF and GMF.EnemyCache then GMF.EnemyCache.entries = {} end
+  if GMF and GMF.EnemyCache then
+    GMF.EnemyCache.entries = {}
+    GMF.EnemyCache.unitNames = {}
+    GMF.EnemyCache.unitInfo = {}
+  end
   if GMF and GMF.UI and GMF.UI.resetState then GMF.UI.resetState() end
 end
 
@@ -107,7 +113,19 @@ function UnitCanAttack(a, b)
   if b == "player" then return false end
   local e = WOW.units[b]
   if not e then return false end
+  -- Forever-client quirk: UnitCanAttack answers for mobs but can return false
+  -- for players; tests simulate it with WOW.unitCanAttackPlayers = false
+  if e.isPlayer and WOW.unitCanAttackPlayers == false then return false end
   return e.faction ~= WOW.playerFaction
+end
+
+function UnitTarget(u)
+  local e = WOW.units[u]
+  return e and e.target or nil
+end
+
+function UnitIsUnit(a, b)
+  return a ~= nil and a == b
 end
 
 -- /who interface stub: SendWho records the query, results are set by tests
@@ -237,6 +255,23 @@ function GetMinimapShape() return "CIRCLE" end
 function GetCursorPosition() return WOW.cursorX or 0, WOW.cursorY or 0 end
 
 DEFAULT_CHAT_FRAME = {
+  AddMessage = function(self, msg) table.insert(WOW.chat, tostring(msg)) end,
+}
+
+-- hooksecurefunc stub: wraps tbl[name]; the original runs first, the hook after
+function hooksecurefunc(tbl, name, fn)
+  local orig = tbl[name]
+  if type(orig) ~= "function" then error("attempt to hook a non-function " .. tostring(name)) end
+  tbl[name] = function(self, ...)
+    local r = table.pack(orig(self, ...))
+    fn(self, ...)
+    return table.unpack(r, 1, r.n)
+  end
+end
+
+-- chat frames as globals (ChatFrame2 stands in for the client's Combat Log tab)
+ChatFrame1 = DEFAULT_CHAT_FRAME
+ChatFrame2 = {
   AddMessage = function(self, msg) table.insert(WOW.chat, tostring(msg)) end,
 }
 
