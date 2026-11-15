@@ -116,6 +116,14 @@ function GMF.Slash.handle(msg)
     end
     GMF.print("target probe: " .. liveProbe("target"))
     GMF.print("mouseover probe: " .. liveProbe("mouseover"))
+    -- capture counters: did the chat hook see/parse messages, and were any
+    -- deaths dropped for lack of PvP evidence (debugging aid)
+    local cs = GMF.ChatCombat.stats or {}
+    GMF.print(string.format("chat hook: %d msgs, %d attackers, %d victims, %d 'You died'",
+      cs.msgs or 0, cs.attackers or 0, cs.victims or 0, cs.deaths or 0))
+    local rst = GMF.Recorder.stats or {}
+    GMF.print(string.format("events: %d kills, %d deaths seen (%d world deaths dropped as non-PvP)",
+      rst.kills or 0, rst.deaths or 0, rst.dropped or 0))
     GMF.print(#GMF.errors .. " error(s) logged - /gmf errors for details")
     -- perf pass: addon memory footprint, guarded (missing API / secret value)
     if type(GetAddOnMemoryUsage) == "function" then
