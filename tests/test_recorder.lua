@@ -389,6 +389,60 @@ eq(hk.name, "Zugzug", "hooked honor-gain kill attributed to the last damaged ene
 GMF.ChatCombat.attackers = {}
 GMF.ChatCombat.damaged = {}
 
+-- regression: combat-log lines carry formatting codes -- color (|cffff2020..|r)
+-- and a hyperlink around the player name (|Hplayer:..|hCarol Jr|h) -- the
+-- anchored parsers must still extract the pseudo (reported: death by
+-- "Carol Jr" in Stranglethorn Vale was not logged)
+GMF.EnemyCache.entries["Carol Jr"] = { class = "Rogue", t = GMF.now() }
+ChatFrame2:AddMessage("|cffff2020|Hplayer:Carol Jr|hCarol Jr|h Sinister Strike hit You|r 136 Physical.", 1, 0.2, 0.2)
+ChatFrame2:AddMessage("|cffff2020Carol Jr Melee hit You 98 Physical.|r", 1, 0.2, 0.2)
+ok(GMF.ChatCombat.attackers["Carol Jr"] ~= nil, "attacker parsed from a link+color coded combat-log line")
+local ac3 = 0
+for _ in pairs(GMF.ChatCombat.attackers) do ac3 = ac3 + 1 end
+eq(ac3, 1, "no link/color garbage stored as a pseudo")
+
+-- "[You died.]" seen through the hook is death detection too (PLAYER_DEAD may
+-- be refused on some clients); the death is attributed to the parsed attacker
+GankMemoryCharDB.events = {}
+unitHealth("player", false, T + 70) -- reset the death transition guard
+ChatFrame2:AddMessage("[You died.]", 1, 0.2, 0.2)
+local dy = GMF.Store.events()[#GMF.Store.events()]
+eq(dy.type, "death", "'[You died.]' via the chat hook records the death")
+eq(dy.name, "Carol Jr", "hooked death attributed to the parsed attacker")
+eq(dy.class, "Rogue", "hooked death class from the enemy cache")
+unitHealth("player", false, T + 71) -- revive resets the guard
+GMF.ChatCombat.attackers = {}
+GMF.EnemyCache.entries["Carol Jr"] = nil
+
+-- regression: Secret UnitTarget on the attacker's token -- the targeting scan
+-- falls back to UnitCanAttack(unit, "player") as aggression evidence
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.attackers = {}
+WOW.units = {}
+WOW.playerDead = false
+unitHealth("player", false, T + 72)
+WOW.units["nameplate12"] = { name = "SecretTargeter", class = "Warlock", faction = "Horde", isPlayer = true, dead = false, target = { __secret = true }, attackPlayer = true }
+for _, fr in ipairs(WOW.frames) do fr:Fire("UNIT_TARGET", "nameplate12") end
+ok(GMF.ChatCombat.attackers["SecretTargeter"] ~= nil, "attacker tracked despite Secret UnitTarget (can-attack fallback)")
+unitHealth("player", true, T + 73)
+local ds = GMF.Store.events()[#GMF.Store.events()]
+eq(ds.type, "death", "death recorded via can-attack evidence")
+eq(ds.name, "SecretTargeter", "death name from the targeting scan fallback")
+eq(ds.class, "Warlock", "death class from the refreshed snapshot")
+unitHealth("player", false, T + 74)
+
+-- regression: Secret UnitIsPlayer on a nameplate -- players have a race, NPCs
+-- do not, so the race is the fallback player test and the kill is still logged
+GankMemoryCharDB.events = {}
+WOW.units = {}
+WOW.units["nameplate13"] = { name = "SecretPlayer", race = "Orc", faction = "Horde", isPlayer = { __secret = true }, dead = false }
+for _, fr in ipairs(WOW.frames) do fr:Fire("NAME_PLATE_UNIT_ADDED", "nameplate13") end
+unitHealth("nameplate13", true, T + 75)
+local sk = GMF.Store.events()[#GMF.Store.events()]
+eq(sk.type, "kill", "kill recorded despite Secret UnitIsPlayer (race fallback)")
+eq(sk.name, "SecretPlayer", "kill name kept via the race-fallback path")
+eq(sk.race, "Orc", "kill race from the token identity")
+
 
 
 -- a missing Recorder module degrades to a logged error, not a crash

@@ -41,6 +41,7 @@ function WOW.reset()
     GMF.EnemyCache.unitInfo = {}
   end
   if GMF and GMF.UI and GMF.UI.resetState then GMF.UI.resetState() end
+  WOW.makeChatFrames() -- fresh chat-frame widgets (and WOW.frames entries)
 end
 
 WOW.addonFiles = {
@@ -100,7 +101,8 @@ end
 function UnitIsPlayer(u)
   if u == "player" then return true end
   local e = WOW.units[u]
-  return e ~= nil and e.isPlayer == true
+  if e == nil then return nil end
+  return e.isPlayer -- may be a secret table (Forever quirk)
 end
 
 function UnitIsDeadOrGhost(u)
@@ -110,7 +112,10 @@ function UnitIsDeadOrGhost(u)
 end
 
 function UnitCanAttack(a, b)
-  if b == "player" then return false end
+  if b == "player" then
+    local e = WOW.units[a]
+    return e ~= nil and e.attackPlayer == true
+  end
   local e = WOW.units[b]
   if not e then return false end
   -- Forever-client quirk: UnitCanAttack answers for mobs but can return false
@@ -181,6 +186,8 @@ local frameMT = {
     if k == "CreateFontString" or k == "CreateTexture" then
       return function(self, ...) return newText(self) end
     end
+    if k == "GetObjectType" then return function(self) return self.kind end end
+    if k == "GetName" then return function(self) return self.name end end
     if type(k) == "string" then
       local p = k:sub(1, 3)
       if p == "Set" or k:sub(1, 6) == "Enable" or k:sub(1, 8) == "Register"
@@ -231,6 +238,16 @@ function CreateFrame(kind, name, parent, template)
   return newFrame(kind, name, parent, template)
 end
 
+function EnumerateFrames(prev)
+  local start = 1
+  if prev ~= nil then
+    for i, f in ipairs(WOW.frames) do
+      if f == prev then start = i + 1 break end
+    end
+  end
+  return WOW.frames[start]
+end
+
 GameTooltip = {
   SetOwner = function() end,
   SetText = function() end,
@@ -254,9 +271,19 @@ function Minimap:GetEffectiveScale() return 1 end
 function GetMinimapShape() return "CIRCLE" end
 function GetCursorPosition() return WOW.cursorX or 0, WOW.cursorY or 0 end
 
-DEFAULT_CHAT_FRAME = {
-  AddMessage = function(self, msg) table.insert(WOW.chat, tostring(msg)) end,
-}
+-- chat frames as real ChatFrame widgets (ChatFrame2 stands in for the client's
+-- Combat Log tab); recreated on WOW.reset so each test file starts clean
+function WOW.makeChatFrames()
+  local function newChatFrame(name)
+    local f = newFrame("ChatFrame", name, UIParent)
+    function f:AddMessage(msg) table.insert(WOW.chat, tostring(msg)) end
+    return f
+  end
+  ChatFrame1 = newChatFrame("ChatFrame1")
+  ChatFrame2 = newChatFrame("ChatFrame2")
+  DEFAULT_CHAT_FRAME = ChatFrame1
+end
+WOW.makeChatFrames()
 
 -- hooksecurefunc stub: wraps tbl[name]; the original runs first, the hook after
 function hooksecurefunc(tbl, name, fn)
@@ -268,12 +295,6 @@ function hooksecurefunc(tbl, name, fn)
     return table.unpack(r, 1, r.n)
   end
 end
-
--- chat frames as globals (ChatFrame2 stands in for the client's Combat Log tab)
-ChatFrame1 = DEFAULT_CHAT_FRAME
-ChatFrame2 = {
-  AddMessage = function(self, msg) table.insert(WOW.chat, tostring(msg)) end,
-}
 
 SlashCmdList = {}
 

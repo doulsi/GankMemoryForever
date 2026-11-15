@@ -94,6 +94,17 @@ end
 ok(sawSecret, "/gmf status masks Secret probe values")
 WOW.units.target = nil
 
+-- /gmf status capture counters: chat-hook activity and PvP-filter drops
+GMF.Slash.handle("status")
+local sawChatStats, sawEventStats = false, false
+for _, m in ipairs(WOW.chat) do
+  local st = tostring(m)
+  if st:find("chat hook: ", 1, true) and st:find("attackers", 1, true) then sawChatStats = true end
+  if st:find("events: ", 1, true) and st:find("dropped as non-PvP", 1, true) then sawEventStats = true end
+end
+ok(sawChatStats, "/gmf status prints chat-hook counters")
+ok(sawEventStats, "/gmf status prints kill/death/dropped counters")
+
 -- /gmf test: multi-word pseudos stay whole; test death takes a killer list
 GMF.Slash.handle("reset")
 GMF.Slash.handle("test death Norman Yatoro, Melichorak Fury")
