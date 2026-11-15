@@ -32,7 +32,15 @@ local function touch(map, name, t)
   if not name or name == "" then return end
   local me = GMF.safeName(UnitName and UnitName("player"))
   if me and name == me then return end
+  local isNew = map[name] == nil
   map[name] = t or GMF.now()
+  -- on Forever, chat (the AddMessage hook) is the only name source for enemies
+  -- without a unit token: ask /who at first sighting (world, rate-limited) so
+  -- the kill/death event that follows already carries class/race/level
+  if isNew and GMF.EnemyCache and GMF.EnemyCache.requestWho
+     and GMF.Recorder and GMF.Recorder.context and GMF.Recorder.context() == "world" then
+    GMF.EnemyCache.requestWho(name)
+  end
 end
 
 -- enUS combat text, tolerant about "hit/hits" and "for N"/"N Type" styles
@@ -44,18 +52,55 @@ local function parseOutgoingTarget(msg)
       or msg:match("^Your .- [Hh]its? (.+) for")
       or msg:match("^Your .- [Hh]its? (.+) %d")
       or msg:match("^Your .- [Cc]rits? (.+) for")
+      or msg:match("^Your .- [Dd]amaged (.+) %d")
       or msg:match("^(.+) suffers %d+ .- from [Yy]our")
 end
 
--- fallback when the sender arg is missing/secret: "Tror Racha's Aimed Shot
--- hits you ..." / "Tror Racha hits you ..." / "You suffer N ... from X's Y."
+-- resolve a "<name> <spell...>" candidate parsed from a combat message to a
+-- real pseudo: prefer the longest known enemy name that prefixes the candidate
+-- (names seen on unit tokens or in earlier chat, so the spell word is never
+-- kept), else strip a trailing "Melee" and take the first two words (Forever
+-- pseudos are at most two words, e.g. "Quatre Fromag")
+local function resolveAttackerName(cand)
+  if type(cand) ~= "string" or cand == "" then return nil end
+  cand = cand:gsub("%s+$", ""):gsub(" Melee$", "")
+  local best, bestLen = nil, 0
+  local function check(n)
+    if type(n) == "string" and #n > bestLen
+       and (cand == n or cand:sub(1, #n + 1) == n .. " ") then
+      best, bestLen = n, #n
+    end
+  end
+  if GMF.EnemyCache then
+    if GMF.EnemyCache.entries then
+      for n in pairs(GMF.EnemyCache.entries) do check(n) end
+    end
+    if GMF.EnemyCache.unitNames then
+      for _, n in pairs(GMF.EnemyCache.unitNames) do check(n) end
+    end
+  end
+  for n in pairs(GMF.ChatCombat.attackers) do check(n) end
+  for n in pairs(GMF.ChatCombat.damaged) do check(n) end
+  if best then return best end
+  return cand:match("^(%S+%s+%S+)") or cand
+end
+
+-- fallback when the sender arg is missing/secret. Possessive forms are
+-- unambiguous ("Tror Racha's Aimed Shot hits you ...", "You suffer N ... from
+-- X's Y."); the Forever combat-log format is "<Name> <Spell|Melee> hit You N
+-- School." / "<Name> <Spell> damaged You N School." (optionally "(Critical)"),
+-- where the name is resolved against known enemies so the spell word is dropped
 local function parseIncomingAttacker(msg)
   if type(msg) ~= "string" then return nil end
-  return msg:match("^([^']+)'s .-[Hh]its? [Yy]ou")
+  local poss = msg:match("^([^']+)'s .-[Hh]its? [Yy]ou")
       or msg:match("^([^']+)'s .-[Cc]rits? [Yy]ou")
-      or msg:match("^(.-) [Hh]its? [Yy]ou")
-      or msg:match("^(.-) [Cc]rits? [Yy]ou")
+      or msg:match("^([^']+)'s .-[Dd]amaged [Yy]ou")
       or msg:match("^You [Ss]uffers? %d+ .- from ([^']+)'s .-%.$")
+  if poss then return poss end
+  local cand = msg:match("^(.+) [Hh]its? [Yy]ou")
+      or msg:match("^(.+) [Cc]rits? [Yy]ou")
+      or msg:match("^(.+) [Dd]amaged [Yy]ou")
+  return resolveAttackerName(cand)
 end
 
 function GMF.ChatCombat.onChat(event, msg, sender)
@@ -69,6 +114,26 @@ function GMF.ChatCombat.onChat(event, msg, sender)
   end
 end
 
+-- entry point for chat TEXT observed via the chat-frame AddMessage hook: on the
+-- Forever client the CHAT_MSG_* events are "unknown event" (RegisterEvent
+-- refuses them, see /gmf status), but the messages still reach the client's own
+-- chat tabs, so they are classified here by content -- incoming damage names
+-- the attacker, outgoing damage names the victim, an honor award is a kill
+function GMF.ChatCombat.onChatText(text)
+  if type(text) ~= "string" or GMF.isSecret(text) then return end
+  local atk = parseIncomingAttacker(text)
+  if atk then
+    touch(GMF.ChatCombat.attackers, atk)
+    return
+  end
+  local vic = parseOutgoingTarget(text)
+  if vic then
+    touch(GMF.ChatCombat.damaged, vic)
+    return
+  end
+  if text:match("^You have been awarded %d+ honor") then GMF.ChatCombat.onHonor() end
+end
+
 local function latest(map, within)
   local best, bt = nil, -math.huge
   local now = GMF.now()
@@ -80,6 +145,12 @@ end
 
 function GMF.ChatCombat.lastAttacker(within) return latest(GMF.ChatCombat.attackers, within) end
 function GMF.ChatCombat.lastDamaged(within) return latest(GMF.ChatCombat.damaged, within) end
+
+-- attacker evidence from unit events (UNIT_TARGET: a hostile player targeting
+-- us), not only from combat chat messages
+function GMF.ChatCombat.addAttacker(name, t)
+  touch(GMF.ChatCombat.attackers, name, t)
+end
 
 function GMF.ChatCombat.attackersWithin(within)
   local out, now = {}, GMF.now()

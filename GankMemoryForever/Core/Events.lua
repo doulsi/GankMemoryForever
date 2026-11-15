@@ -1,6 +1,8 @@
 -- Events.lua — event wiring: one frame registering the unit/chat/who events,
--- every handler pcall'd behind a per-event circuit breaker, every
--- registration result logged for /gmf status and /gmf errors.
+-- every handler pcall'd behind a per-event circuit breaker, every registration
+-- result recorded for /gmf status (regErrors), with refusals logged to
+-- /gmf errors too — except the expected-unknown CHAT_MSG_* events on Forever,
+-- which would only flood that ring buffer.
 GMF.Events = { frame = nil, registration = {}, regErrors = {} }
 
 local unpack = unpack or table.unpack
@@ -11,7 +13,9 @@ local HEALTH_UNITS = { "player", "target", "mouseover", "focus" }
 for i = 1, 40 do HEALTH_UNITS[#HEALTH_UNITS + 1] = "nameplate" .. i end
 
 -- combat chat messages (the combat log event itself is Blizzard-UI-only).
--- Each registration is pcall'd: some CHAT_MSG_* events throw on Forever.
+-- Each registration is pcall'd: on the Forever client every CHAT_MSG_* event is
+-- "unknown event" and refused (shown FAILED by /gmf status) -- the working
+-- combat-chat source there is the chat-frame AddMessage hook (hookChatFrames).
 local CHAT_EVENTS = {
   "CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT",
   "CHAT_MSG_SPELL_HOSTILEPLAYER_DAMAGE",
@@ -24,12 +28,16 @@ local CHAT_EVENTS = {
 
 local handlers = {
   UNIT_HEALTH = function(unit) GMF.UnitEvents.onUnitHealth(unit) end,
+  UNIT_TARGET = function(unit) GMF.UnitEvents.onUnitTarget(unit) end,
   CHAT_MSG_COMBAT_SELF_DEATH = function() GMF.UnitEvents.onPlayerDead() end,
   PLAYER_DEAD = function() GMF.UnitEvents.onPlayerDead() end,
-  NAME_PLATE_UNIT_ADDED = function(unit) GMF.EnemyCache.snapshot(unit) end,
+  NAME_PLATE_UNIT_ADDED = function(unit) GMF.EnemyCache.refreshUnit(unit) GMF.EnemyCache.snapshot(unit) end,
   NAME_PLATE_UNIT_REMOVED = function(unit) GMF.UnitEvents.clearUnit(unit) end,
-  PLAYER_TARGET_CHANGED = function() GMF.EnemyCache.snapshot("target") end,
-  UPDATE_MOUSEOVER_UNIT = function() GMF.EnemyCache.snapshot("mouseover") end,
+  PLAYER_TARGET_CHANGED = function() GMF.EnemyCache.refreshUnit("target") GMF.EnemyCache.snapshot("target") end,
+  UPDATE_MOUSEOVER_UNIT = function() GMF.EnemyCache.refreshUnit("mouseover") GMF.EnemyCache.snapshot("mouseover") end,
+  -- fired when the client resolves a unit's name: UnitName can be a Secret
+  -- value earlier and become readable here, so remember it for the unit token
+  UNIT_NAME_UPDATE = function(unit) GMF.EnemyCache.rememberUnit(unit) end,
   WHO_LIST_UPDATE = function() GMF.EnemyCache.onWhoList() end,
   PLAYER_LOGIN = function()
     if GankMemoryCharDB then
@@ -72,6 +80,56 @@ local function dispatch(self, event, ...)
   end
 end
 
+-- On the Forever client the CHAT_MSG_* events are "unknown event" (RegisterEvent
+-- refuses them — see /gmf status), but the chat messages still reach the
+-- client's own chat tabs, so combat chat is observed by hooking the chat
+-- frames' AddMessage and classifying the text in GMF.ChatCombat.onChatText.
+-- Every hook is pcall'd and logged like an event registration (shown by
+-- /gmf status); a throwing hook is disabled after ERR_LIMIT errors so it can
+-- never spam the client with Lua errors.
+local hookedFrames = setmetatable({}, { __mode = "k" })
+local hookErr = {}
+
+local function hookFrame(f, label)
+  if not f then return end
+  if hookedFrames[f] then
+    GMF.Events.registration[label] = true -- already hooked (re-init): keep status accurate
+    return
+  end
+  if type(hooksecurefunc) ~= "function" or type(f.AddMessage) ~= "function" then
+    GMF.Events.regErrors[#GMF.Events.regErrors + 1] = label .. ": hooksecurefunc/AddMessage unavailable"
+    return
+  end
+  hookedFrames[f] = true
+  local ok, err = pcall(hooksecurefunc, f, "AddMessage", function(self, text)
+    if hookErr[label] and hookErr[label] >= ERR_LIMIT then return end
+    local ok2, err2 = pcall(GMF.ChatCombat.onChatText, text)
+    if not ok2 then
+      hookErr[label] = (hookErr[label] or 0) + 1
+      if GMF.isSecret(err2) then err2 = "<secret>" end
+      if hookErr[label] == 1 then GMF.logError(label .. " hook", err2) end
+    end
+  end)
+  if ok then
+    GMF.Events.registration[label] = true
+  else
+    hookedFrames[f] = nil
+    if GMF.isSecret(err) then err = "<secret>" end
+    GMF.Events.regErrors[#GMF.Events.regErrors + 1] = label .. ": " .. tostring(err)
+    if GMF.logError then GMF.logError("hook " .. label, err) end
+  end
+end
+
+function GMF.Events.hookChatFrames()
+  local frames = {}
+  if DEFAULT_CHAT_FRAME then frames[#frames + 1] = { DEFAULT_CHAT_FRAME, "DEFAULT_CHAT_FRAME" } end
+  for i = 1, 10 do
+    local f = _G["ChatFrame" .. i]
+    if f then frames[#frames + 1] = { f, "ChatFrame" .. i } end
+  end
+  for _, e in ipairs(frames) do hookFrame(e[1], "hook " .. e[2] .. ":AddMessage") end
+end
+
 function GMF.Events.init()
   local frame = CreateFrame("Frame")
   GMF.Events.frame = frame
@@ -87,7 +145,13 @@ function GMF.Events.init()
     else
       if GMF.isSecret(err) then err = "<secret>" end
       GMF.Events.regErrors[#GMF.Events.regErrors + 1] = key .. ": " .. tostring(err)
-      if GMF.logError then GMF.logError("register " .. key, err) end
+      -- CHAT_MSG_* events are "unknown event" on the Forever client: that
+      -- refusal is expected and already shown FAILED by /gmf status, so it
+      -- must not flood the /gmf errors ring buffer (reserved for real
+      -- runtime errors); hook refusals and everything else stay logged
+      if not tostring(event):match("^CHAT_MSG_") then
+        if GMF.logError then GMF.logError("register " .. key, err) end
+      end
     end
     return ok
   end
@@ -95,17 +159,29 @@ function GMF.Events.init()
   -- kill/death detection goes through unit events instead. If the bulk
   -- unit registration is refused, fall back to per-unit, then to the bare
   -- event.
-  if not tryReg(frame.RegisterUnitEvent, "UNIT_HEALTH", "UNIT_HEALTH", unpack(HEALTH_UNITS)) then
+  local function registerUnitEvent(event, units)
+    if tryReg(frame.RegisterUnitEvent, event, event, unpack(units)) then return end
+    -- per-unit fallback: record successes, but keep failures quiet (one bulk
+    -- failure is already logged; 43 per-unit lines would only flood the log)
     local any = false
-    for _, u in ipairs(HEALTH_UNITS) do
-      if tryReg(frame.RegisterUnitEvent, "UNIT_HEALTH:" .. u, "UNIT_HEALTH", u) then any = true end
+    for _, u in ipairs(units) do
+      local ok = pcall(frame.RegisterUnitEvent, frame, event, u)
+      if ok then
+        any = true
+        GMF.Events.registration[event .. ":" .. u] = true
+      end
     end
-    if not any then tryReg(frame.RegisterEvent, "UNIT_HEALTH", "UNIT_HEALTH") end
+    if not any then tryReg(frame.RegisterEvent, event, event) end
   end
+  registerUnitEvent("UNIT_HEALTH", HEALTH_UNITS)
+  registerUnitEvent("UNIT_TARGET", HEALTH_UNITS)
   for event in pairs(handlers) do
-    if event ~= "UNIT_HEALTH" then tryReg(frame.RegisterEvent, event, event) end
+    if event ~= "UNIT_HEALTH" and event ~= "UNIT_TARGET" then tryReg(frame.RegisterEvent, event, event) end
   end
   frame:SetScript("OnEvent", function(self, event, ...)
     dispatch(self, event, ...)
   end)
+  -- chat-frame hooks are the working combat-chat source on the Forever client
+  -- (the CHAT_MSG_* events are unknown there)
+  GMF.Events.hookChatFrames()
 end
