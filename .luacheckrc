@@ -38,6 +38,8 @@ read_globals = {
   "UnitIsPlayer",
   "UnitIsDeadOrGhost",
   "UnitCanAttack",
+  "UnitTarget",
+  "UnitIsUnit",
   "C_Map",
   "issecretvalue",
   "GetZoneText",

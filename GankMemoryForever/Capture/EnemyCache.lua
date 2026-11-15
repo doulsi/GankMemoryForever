@@ -1,8 +1,117 @@
 -- EnemyCache.lua — identifies enemy players: snapshots class/race/level/
 -- faction from unit tokens (nameplates/target/mouseover) and resolves
 -- uncached names via the /who interface; the recorder uses it to enrich
--- events by name.
-GMF.EnemyCache = { entries = {} }
+-- events by name. Also remembers the last readable identity (name, class,
+-- race, faction, level) per unit token: unit API values can return Secret at
+-- the death moment even though they were readable when the unit was first
+-- seen, so the kill/death capture falls back to the remembered identity
+-- instead of losing the pseudo or the class.
+GMF.EnemyCache = { entries = {}, unitNames = {}, unitInfo = {} }
+
+-- live-readable identity of a unit token (Secret/nil values are left out)
+local function readIdentity(unit)
+  local id = {}
+  if UnitName then
+    local n = UnitName(unit)
+    if not GMF.isSecret(n) and n and n ~= "" then id.name = n end
+  end
+  if UnitClass then
+    local c = UnitClass(unit)
+    if not GMF.isSecret(c) and c then id.class = c end
+  end
+  if UnitRace then
+    local r = UnitRace(unit)
+    if not GMF.isSecret(r) and r then id.race = r end
+  end
+  if UnitFactionGroup then
+    local f = UnitFactionGroup(unit)
+    if not GMF.isSecret(f) and f then id.faction = f end
+  end
+  if UnitLevel then
+    local l = UnitLevel(unit)
+    if not GMF.isSecret(l) and type(l) == "number" then id.level = l end
+  end
+  return id
+end
+
+local function mergeIdentity(unit, live)
+  local mem = GMF.EnemyCache.unitInfo[unit]
+  if mem and mem.name and live.name and mem.name ~= live.name then
+    mem = nil -- a different unit now sits on this token: start fresh
+  end
+  local out = {}
+  for k, v in pairs(mem or {}) do out[k] = v end
+  for k, v in pairs(live) do out[k] = v end
+  GMF.EnemyCache.unitInfo[unit] = out
+  if out.name then GMF.EnemyCache.unitNames[unit] = out.name end
+  return out
+end
+
+-- merged identity of a unit token: live reads where readable, otherwise the
+-- values remembered from earlier sightings of the same token (a fresh live
+-- read refreshes the memory)
+function GMF.EnemyCache.identityOf(unit)
+  if unit == nil or GMF.isSecret(unit) then return nil end
+  local live = {}
+  if UnitExists and UnitName then
+    local exists = UnitExists(unit)
+    if not GMF.isSecret(exists) and exists then live = readIdentity(unit) end
+  end
+  return mergeIdentity(unit, live)
+end
+
+-- live name with remembered fallback (lightweight: name only)
+function GMF.EnemyCache.unitName(unit)
+  if unit == nil or GMF.isSecret(unit) then return nil end
+  local name = UnitName and GMF.safeName(UnitName(unit)) or nil
+  if name and name ~= "" then
+    GMF.EnemyCache.unitNames[unit] = name
+    local mem = GMF.EnemyCache.unitInfo[unit]
+    if mem then mem.name = name else GMF.EnemyCache.unitInfo[unit] = { name = name } end
+    return name
+  end
+  return GMF.EnemyCache.unitNames[unit]
+end
+
+-- remember the identity of a unit token whenever it is readable (UNIT_NAME_UPDATE
+-- fired: the client resolved a previously Secret name, ...)
+function GMF.EnemyCache.rememberUnit(unit)
+  if unit == nil or GMF.isSecret(unit) then return end
+  if not (UnitExists and UnitName) then return end
+  local exists = UnitExists(unit)
+  if GMF.isSecret(exists) or not exists then return end
+  local live = readIdentity(unit)
+  if live.name then mergeIdentity(unit, live) end
+  return GMF.EnemyCache.unitNames[unit]
+end
+
+-- token-change events (nameplate added, target/mouseover changed): refresh the
+-- memory from the live reads; when the live name is Secret the token now holds
+-- a different unit whose name is unknown, so the old memory is stale and
+-- dropped (UNIT_NAME_UPDATE re-adds it once the client resolves the name)
+function GMF.EnemyCache.refreshUnit(unit)
+  if unit == nil or GMF.isSecret(unit) then return end
+  local exists = UnitExists and UnitExists(unit)
+  if GMF.isSecret(exists) or not exists then
+    GMF.EnemyCache.unitInfo[unit] = nil
+    GMF.EnemyCache.unitNames[unit] = nil
+    return
+  end
+  local live = readIdentity(unit)
+  if not live.name then
+    GMF.EnemyCache.unitInfo[unit] = nil
+    GMF.EnemyCache.unitNames[unit] = nil
+    return
+  end
+  return mergeIdentity(unit, live)
+end
+
+-- nameplate token reuse: drop the remembered identity with the token
+function GMF.EnemyCache.forgetUnit(unit)
+  if unit == nil or GMF.isSecret(unit) then return end
+  GMF.EnemyCache.unitInfo[unit] = nil
+  GMF.EnemyCache.unitNames[unit] = nil
+end
 
 function GMF.EnemyCache.snapshot(unit)
   if not (UnitExists and UnitIsPlayer and UnitFactionGroup and UnitName) then return end
@@ -12,28 +121,35 @@ function GMF.EnemyCache.snapshot(unit)
   if GMF.isSecret(isP) or not isP then return end
   local myFaction = UnitFactionGroup("player")
   if GMF.isSecret(myFaction) then return end
-  local f = UnitFactionGroup(unit)
-  if GMF.isSecret(f) or not f or f == myFaction then return end
-  local name = GMF.safeName(UnitName(unit))
+  -- merge live reads with the identity remembered for this token: unit API
+  -- values can be Secret at the death moment even though they were readable
+  -- while the unit was alive
+  local id = GMF.EnemyCache.identityOf(unit)
+  local name = id and id.name or nil
   local me = GMF.safeName(UnitName("player"))
   if not name or name == "" or (me and name == me) then return end
+  local f = id and id.faction or nil
+  if GMF.isSecret(f) or not f or f == myFaction then return end
   local e = GMF.EnemyCache.entries[name]
   if not e then
     if GMF.EnemyCache.count() >= GMF.Schema.MAX_CACHE then GMF.EnemyCache.prune() end
     e = {}
     GMF.EnemyCache.entries[name] = e
   end
-  local class = UnitClass and UnitClass(unit) or nil
-  local race = UnitRace and UnitRace(unit) or nil
-  local level = UnitLevel and UnitLevel(unit)
-  if GMF.isSecret(class) then class = nil end
-  if GMF.isSecret(race) then race = nil end
-  if GMF.isSecret(level) then level = nil end
-  e.class = class
-  e.race = race
+  -- never clobber a known field with an unreadable (Secret/nil) read: a
+  -- death-time snapshot must not wipe the class cached while the enemy lived
+  if id.class then e.class = id.class end
+  if id.race then e.race = id.race end
   e.faction = f
-  e.level = level
+  if id.level then e.level = id.level end
   e.t = GMF.now()
+  -- first sighting of this name without a class (world only): ask /who NOW,
+  -- rate-limited, so the kill/death event that follows is already identified
+  -- instead of waiting for the next event
+  if not id.class and GMF.Recorder and GMF.Recorder.context
+     and GMF.Recorder.context() == "world" then
+    GMF.EnemyCache.requestWho(name)
+  end
   return e
 end
 
@@ -50,6 +166,7 @@ local CLASS_NAMES = {
   Warrior = true, Paladin = true, Hunter = true, Rogue = true, Priest = true,
   Shaman = true, Mage = true, Warlock = true, Druid = true, ["Death Knight"] = true,
 }
+GMF.EnemyCache.CLASS_NAMES = CLASS_NAMES
 local RACE_NAMES = {
   Human = true, Dwarf = true, ["Night Elf"] = true, Gnome = true,
   Orc = true, Troll = true, Undead = true, Tauren = true,
@@ -59,7 +176,8 @@ function GMF.EnemyCache.requestWho(name)
   name = GMF.safeName(name)
   if not name or name == "" then return end
   if type(SendWho) ~= "function" then return end
-  if GMF.EnemyCache.lookup(name) then return end -- already cached
+  local cached = GMF.EnemyCache.lookup(name)
+  if cached and cached.class then return end -- already identified
   local now = GMF.now()
   local pending = whoPending[name]
   if pending and now - pending < GMF.EnemyCache.WHO_MAX_AGE then return end

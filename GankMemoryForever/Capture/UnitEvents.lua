@@ -11,8 +11,14 @@
 -- tokens (nameplate1..40), so a kill is caught even if the victim was not the
 -- current target when they died -- as long as they had a nameplate (any
 -- visible enemy). Only the dead/alive transition records, and only hostile
--- players count (PvP only).
+-- players count (PvP only; hostile = UnitCanAttack or enemy faction, since
+-- UnitCanAttack can ignore players on the Forever client). The victim pseudo
+-- comes from the dying unit token, falling back to the last name remembered
+-- for that token (UnitName can return a Secret value at the death moment) and
+-- then to the last enemy damaged in combat chat.
 -- Deaths: UNIT_HEALTH on "player" plus PLAYER_DEAD, transition-guarded.
+-- Attackers: UNIT_TARGET on the same units — a hostile player targeting us is
+-- tracked as an attacker and, at the death moment, proves the death is PvP.
 GMF.UnitEvents = {}
 
 -- Per-unit "already recorded while dead" flags, so repeated UNIT_HEALTH events
@@ -28,13 +34,86 @@ local function isDead(unit)
   return d == true
 end
 
+-- hostile = a player UnitCanAttack reports as attackable OR an enemy-faction
+-- player. UnitCanAttack answers for mobs but can return nil/false/secret for
+-- players on the Forever client, so without the faction fallback no PvP player
+-- is ever detected (kills missed, deaths lose their PvP evidence). Mobs stay
+-- excluded through UnitIsPlayer.
 local function isHostilePlayer(unit)
-  if not (UnitIsPlayer and UnitCanAttack) then return false end
+  if not UnitIsPlayer then return false end
   local p = UnitIsPlayer(unit)
   if GMF.isSecret(p) or not p then return false end
-  local c = UnitCanAttack("player", unit)
-  if GMF.isSecret(c) or not c then return false end
-  return true
+  if UnitCanAttack then
+    local c = UnitCanAttack("player", unit)
+    if not GMF.isSecret(c) and c then return true end
+  end
+  if UnitFactionGroup then
+    local myF = UnitFactionGroup("player")
+    local f = UnitFactionGroup(unit)
+    if not GMF.isSecret(myF) and myF and not GMF.isSecret(f) and f then
+      return f ~= myF
+    end
+  end
+  return false
+end
+
+-- units whose target we watch, to notice hostile players targeting us even
+-- when the combat chat never surfaces their damage (pet/guardian damage,
+-- refused chat event registrations, ...)
+local TARGET_UNITS = { "target", "mouseover", "focus" }
+for i = 1, 40 do TARGET_UNITS[#TARGET_UNITS + 1] = "nameplate" .. i end
+
+-- name of a unit token: live read when readable, else the name remembered
+-- from earlier sightings of the same token (nameplate added / targeted /
+-- mouseover / UNIT_NAME_UPDATE) — UnitName can return a Secret value at the
+-- death moment on the Forever client, which would otherwise blank the
+-- kill/death pseudo; bare UnitName read if the cache module is missing
+local function unitNameOf(unit)
+  if GMF.EnemyCache and GMF.EnemyCache.unitName then return GMF.EnemyCache.unitName(unit) end
+  return GMF.safeName(UnitName and UnitName(unit))
+end
+
+local function targetsPlayer(unit)
+  if not UnitTarget then return false end
+  local t = UnitTarget(unit)
+  if GMF.isSecret(t) or not t then return false end
+  if UnitIsUnit then return UnitIsUnit(t, "player") == true end
+  return t == "player"
+end
+
+-- UNIT_TARGET: a hostile player targeting us is an attacker
+function GMF.UnitEvents.onUnitTarget(unit)
+  if unit == nil or GMF.isSecret(unit) then return end
+  if unit == "player" then return end
+  if not (UnitExists and UnitExists(unit)) then return end
+  if not isHostilePlayer(unit) then return end
+  if not targetsPlayer(unit) then return end
+  local name = unitNameOf(unit)
+  if not name or name == "" then return end
+  if GMF.ChatCombat and GMF.ChatCombat.addAttacker then GMF.ChatCombat.addAttacker(name) end
+  if GMF.EnemyCache and GMF.EnemyCache.snapshot then GMF.EnemyCache.snapshot(unit) end
+end
+
+-- at the death moment: hostile players still targeting us prove the death is
+-- PvP even when no combat-chat attacker was tracked within the window, so a
+-- gank by several players is always accounted (all of them go to hitters)
+function GMF.UnitEvents.attackersTargetingPlayer()
+  local out, seen = {}, {}
+  if not (UnitExists and UnitName) then return out end
+  for _, u in ipairs(TARGET_UNITS) do
+    if UnitExists(u) and isHostilePlayer(u) and targetsPlayer(u) then
+      -- refresh the cache with the death-time identity: a value Secret at
+      -- sighting time may be readable now, and stageEnrich then puts it on
+      -- the death event
+      if GMF.EnemyCache and GMF.EnemyCache.snapshot then GMF.EnemyCache.snapshot(u) end
+      local name = unitNameOf(u)
+      if name and name ~= "" and not seen[name] then
+        seen[name] = true
+        out[#out + 1] = name
+      end
+    end
+  end
+  return out
 end
 
 -- combat-log attribution is impossible on Forever, but the combat chat
@@ -44,6 +123,23 @@ end
 local function recordDeath(t)
   local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
   local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
+  -- the combat chat can miss attackers (pet damage, refused chat events, a
+  -- gap in the attribution window): enemies still targeting us at the death
+  -- moment are PvP evidence too and join the attacker map
+  local targeting = GMF.UnitEvents.attackersTargetingPlayer()
+  if #targeting > 0 then
+    hitters = hitters or {}
+    local seen = {}
+    for _, n in ipairs(hitters) do seen[n] = true end
+    for _, n in ipairs(targeting) do
+      if not seen[n] then
+        seen[n] = true
+        hitters[#hitters + 1] = n
+      end
+      if GMF.ChatCombat and GMF.ChatCombat.addAttacker then GMF.ChatCombat.addAttacker(n, t) end
+    end
+    if not killer then killer = targeting[#targeting] end
+  end
   local name = killer or (hitters and hitters[1]) or nil
   GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
 end
@@ -64,9 +160,9 @@ function GMF.UnitEvents.onUnitHealth(unit, t)
       -- pseudo, class, race, faction and level even if the enemy was never
       -- targeted/mouseovered before (no earlier cache entry)
       local snap = GMF.EnemyCache and GMF.EnemyCache.snapshot(unit) or nil
-      local name = GMF.safeName(UnitName and UnitName(unit))
+      local name = unitNameOf(unit) -- live read, else the name remembered for this token
       if not name or name == "" then
-        -- secret or unavailable name at death time: use the enemy we damaged last
+        -- secret and unremembered name at death time: use the enemy we damaged last
         name = GMF.ChatCombat and GMF.ChatCombat.lastDamaged(3) or nil
       end
       local ev = { type = "kill", name = name, t = t }
@@ -90,4 +186,5 @@ end
 
 function GMF.UnitEvents.clearUnit(unit)
   unitDead[unit] = nil
+  if GMF.EnemyCache and GMF.EnemyCache.forgetUnit then GMF.EnemyCache.forgetUnit(unit) end
 end
