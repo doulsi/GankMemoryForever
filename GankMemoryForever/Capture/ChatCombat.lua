@@ -8,7 +8,20 @@
 -- damaged (parsed from the message text), and honor gains signal PvP kills.
 -- Used for: killer attribution on deaths, a kill fallback when the victim's
 -- nameplate is gone (honor gain), and name enrichment when UnitName is secret.
-GMF.ChatCombat = { attackers = {}, damaged = {} }
+GMF.ChatCombat = { attackers = {}, damaged = {}, stats = { msgs = 0, attackers = 0, victims = 0, deaths = 0 } }
+
+-- strip WoW text formatting so the anchored patterns see plain text: combat
+-- log lines often wrap the player name in a hyperlink (|H...|hName|h) and
+-- carry color codes (|cAARRGGBB ... |r)
+local function cleanChatText(text)
+  if type(text) ~= "string" then return text end
+  text = text:gsub("|H.-|h(.-)|h", "%1") -- unwrap links, keep the visible text
+  text = text:gsub("|H.-|h", "")
+  text = text:gsub("|c%x%x%x%x%x%x%x%x", "")
+  text = text:gsub("|r", "")
+  return (text:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+GMF.ChatCombat.cleanChatText = cleanChatText
 
 local ATTACKER_WINDOW = 30 -- a death is attributed to attackers within this window
 local DAMAGE_WINDOW = 10   -- honor-gain kill fallback looks back this far
@@ -104,7 +117,7 @@ local function parseIncomingAttacker(msg)
 end
 
 function GMF.ChatCombat.onChat(event, msg, sender)
-  if GMF.isSecret(msg) then msg = nil end
+  if GMF.isSecret(msg) then msg = nil else msg = cleanChatText(msg) end
   if INCOMING[event] then
     touch(GMF.ChatCombat.attackers, GMF.safeName(sender) or parseIncomingAttacker(msg))
   elseif OUTGOING[event] then
@@ -121,13 +134,25 @@ end
 -- the attacker, outgoing damage names the victim, an honor award is a kill
 function GMF.ChatCombat.onChatText(text)
   if type(text) ~= "string" or GMF.isSecret(text) then return end
+  local st = GMF.ChatCombat.stats
+  st.msgs = (st.msgs or 0) + 1
+  text = cleanChatText(text)
+  -- "[You died.]" in the combat log: belt-and-braces death detection in case
+  -- PLAYER_DEAD is ever refused (guarded against double-record)
+  if text:match("[Yy]ou [Dd]ied%.?%]?$") then
+    st.deaths = (st.deaths or 0) + 1
+    if GMF.UnitEvents and GMF.UnitEvents.onPlayerDead then GMF.UnitEvents.onPlayerDead() end
+    return
+  end
   local atk = parseIncomingAttacker(text)
   if atk then
+    st.attackers = (st.attackers or 0) + 1
     touch(GMF.ChatCombat.attackers, atk)
     return
   end
   local vic = parseOutgoingTarget(text)
   if vic then
+    st.victims = (st.victims or 0) + 1
     touch(GMF.ChatCombat.damaged, vic)
     return
   end

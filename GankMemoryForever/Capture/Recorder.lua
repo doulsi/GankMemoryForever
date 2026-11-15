@@ -13,7 +13,7 @@
 --                    for that player is identified
 --   4. store       — Schema.newEvent() + Store.addEvent() (dedupe, caps,
 --                    aggregates, live UI refresh)
-GMF.Recorder = {}
+GMF.Recorder = { stats = { kills = 0, deaths = 0, dropped = 0 } }
 
 function GMF.Recorder.context()
   if IsInInstance then
@@ -84,9 +84,13 @@ function GMF.Recorder.record(ctx)
   -- PvP only: PvE instances (dungeons/raids/scenarios) are ignored entirely,
   -- and in the world a death counts only when a hostile player damaged us
   -- recently -- otherwise it is a mob/environment death, not PvP
+  local st = GMF.Recorder.stats
+  if ctx.type == "kill" then st.kills = (st.kills or 0) + 1
+  elseif ctx.type == "death" then st.deaths = (st.deaths or 0) + 1 end
   if ctx.context == "instance" then return false end
   if ctx.type == "death" and ctx.context == "world"
      and not ctx.killer and not (ctx.hitters and #ctx.hitters > 0) then
+    st.dropped = (st.dropped or 0) + 1 -- visible in /gmf status for debugging
     return false
   end
   stageEnrich(ctx)

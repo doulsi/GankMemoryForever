@@ -118,6 +118,11 @@ function GMF.EnemyCache.snapshot(unit)
   local exists = UnitExists(unit)
   if GMF.isSecret(exists) or not exists then return end
   local isP = UnitIsPlayer(unit)
+  if GMF.isSecret(isP) and UnitRace then
+    -- Secret UnitIsPlayer: players have a race, NPCs do not
+    local r = UnitRace(unit)
+    if not GMF.isSecret(r) and r then isP = true end
+  end
   if GMF.isSecret(isP) or not isP then return end
   local myFaction = UnitFactionGroup("player")
   if GMF.isSecret(myFaction) then return end

@@ -121,11 +121,32 @@ local function hookFrame(f, label)
 end
 
 function GMF.Events.hookChatFrames()
-  local frames = {}
-  if DEFAULT_CHAT_FRAME then frames[#frames + 1] = { DEFAULT_CHAT_FRAME, "DEFAULT_CHAT_FRAME" } end
-  for i = 1, 10 do
-    local f = _G["ChatFrame" .. i]
-    if f then frames[#frames + 1] = { f, "ChatFrame" .. i } end
+  local frames, seen = {}, {}
+  local function add(f, label)
+    if not f then return end
+    if seen[f] then
+      -- same widget under another name: already hooked, keep status accurate
+      GMF.Events.registration["hook " .. label .. ":AddMessage"] = true
+      return
+    end
+    seen[f] = true
+    frames[#frames + 1] = { f, label }
+  end
+  add(DEFAULT_CHAT_FRAME, "DEFAULT_CHAT_FRAME")
+  for i = 1, 10 do add(_G["ChatFrame" .. i], "ChatFrame" .. i) end
+  -- any other chat-frame widget (e.g. a dedicated Combat Log frame)
+  if type(EnumerateFrames) == "function" then
+    local anon, f = 0, EnumerateFrames()
+    while f and anon < 200 do
+      local okType, isChat = pcall(function() return f:GetObjectType() == "ChatFrame" end)
+      if okType and isChat and type(f.AddMessage) == "function" then
+        anon = anon + 1
+        local okName, nm = pcall(function() return f:GetName() end)
+        add(f, (okName and nm) and tostring(nm) or ("chatframe#" .. anon))
+      end
+      local ok, nf = pcall(EnumerateFrames, f)
+      f = ok and nf or nil
+    end
   end
   for _, e in ipairs(frames) do hookFrame(e[1], "hook " .. e[2] .. ":AddMessage") end
 end

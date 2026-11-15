@@ -42,6 +42,11 @@ end
 local function isHostilePlayer(unit)
   if not UnitIsPlayer then return false end
   local p = UnitIsPlayer(unit)
+  if GMF.isSecret(p) and UnitRace then
+    -- Secret UnitIsPlayer: players have a race, NPCs do not
+    local r = UnitRace(unit)
+    if not GMF.isSecret(r) and r then p = true end
+  end
   if GMF.isSecret(p) or not p then return false end
   if UnitCanAttack then
     local c = UnitCanAttack("player", unit)
@@ -76,7 +81,15 @@ end
 local function targetsPlayer(unit)
   if not UnitTarget then return false end
   local t = UnitTarget(unit)
-  if GMF.isSecret(t) or not t then return false end
+  if GMF.isSecret(t) or not t then
+    -- Secret/unreadable target: a hostile unit that can attack the player is
+    -- still aggression evidence (melee range, opening strike)
+    if UnitCanAttack then
+      local c = UnitCanAttack(unit, "player")
+      if not GMF.isSecret(c) and c then return true end
+    end
+    return false
+  end
   if UnitIsUnit then return UnitIsUnit(t, "player") == true end
   return t == "player"
 end
