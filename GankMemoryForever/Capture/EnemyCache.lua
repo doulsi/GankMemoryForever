@@ -134,10 +134,18 @@ function GMF.EnemyCache.snapshot(unit)
   local exists = UnitExists(unit)
   if GMF.isSecret(exists) or not exists then return end
   local isP = UnitIsPlayer(unit)
-  if GMF.isSecret(isP) and UnitRace then
-    -- Secret UnitIsPlayer: players have a race, NPCs do not
-    local r = UnitRace(unit)
-    if not GMF.isSecret(r) and r then isP = true end
+  if GMF.isSecret(isP) or isP == nil then
+    if UnitRace then
+      -- Secret UnitIsPlayer: players have a race, NPCs do not
+      local r = UnitRace(unit)
+      if not GMF.isSecret(r) and r then isP = true end
+    end
+  end
+  if (GMF.isSecret(isP) or isP == nil) and UnitGUID then
+    -- still unreadable: on the Mainline-family client a player's GUID starts
+    -- with "Player-" (NPC GUIDs do not)
+    local g = UnitGUID(unit)
+    if type(g) == "string" and not GMF.isSecret(g) and g:sub(1, 7) == "Player-" then isP = true end
   end
   if GMF.isSecret(isP) or not isP then return end
   local myFaction = UnitFactionGroup("player")

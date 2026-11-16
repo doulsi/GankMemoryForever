@@ -88,6 +88,7 @@ end
 -- /gmf status); a throwing hook is disabled after ERR_LIMIT errors so it can
 -- never spam the client with Lua errors.
 local hookedFrames = setmetatable({}, { __mode = "k" })
+local hookedGlobals = {}
 local hookErr = {}
 
 local function hookFrame(f, label)
@@ -103,7 +104,7 @@ local function hookFrame(f, label)
   hookedFrames[f] = true
   local hookFn = function(self, text)
     if hookErr[label] and hookErr[label] >= ERR_LIMIT then return end
-    local ok2, err2 = pcall(GMF.ChatCombat.onChatText, text)
+    local ok2, err2 = pcall(GMF.ChatCombat.onChatText, text, label)
     if not ok2 then
       hookErr[label] = (hookErr[label] or 0) + 1
       if GMF.isSecret(err2) then err2 = "<secret>" end
@@ -146,21 +147,60 @@ function GMF.Events.hookChatFrames()
   end
   add(DEFAULT_CHAT_FRAME, "DEFAULT_CHAT_FRAME")
   for i = 1, 10 do add(_G["ChatFrame" .. i], "ChatFrame" .. i) end
-  -- any other chat-frame widget (e.g. a dedicated Combat Log frame)
+  -- any other widget with an AddMessage method, whatever its object type: on
+  -- the Forever client the combat log can be rendered by a frame that is not
+  -- a "ChatFrame" (dedicated combat-log panel), and hooking only ChatFrame
+  -- widgets made the addon miss every combat line (0 attackers in /gmf status
+  -- while the log filled up)
   if type(EnumerateFrames) == "function" then
     local anon, f = 0, EnumerateFrames()
-    while f and anon < 200 do
-      local okType, isChat = pcall(function() return f:GetObjectType() == "ChatFrame" end)
-      if okType and isChat and type(f.AddMessage) == "function" then
+    while f and anon < 500 do
+      if type(f.AddMessage) == "function" then
         anon = anon + 1
         local okName, nm = pcall(function() return f:GetName() end)
-        add(f, (okName and nm) and tostring(nm) or ("chatframe#" .. anon))
+        local okKind, kind = pcall(function() return f:GetObjectType() end)
+        local label = (okName and nm) and tostring(nm)
+          or ("frame#" .. anon .. (okKind and kind and ("(" .. tostring(kind) .. ")") or ""))
+        add(f, label)
       end
       local ok, nf = pcall(EnumerateFrames, f)
       f = ok and nf or nil
     end
   end
   for _, e in ipairs(frames) do hookFrame(e[1], "hook " .. e[2] .. ":AddMessage") end
+  -- some clients route log lines through a global helper instead of a widget
+  -- method: hook any global function whose name mentions AddMessage
+  if type(_G) == "table" and type(hooksecurefunc) == "function" then
+    local names, scanned = {}, 0
+    for k, v in pairs(_G) do
+      scanned = scanned + 1
+      if scanned > 20000 then break end
+      if type(k) == "string" and type(v) == "function" and k:find("AddMessage") then
+        names[#names + 1] = k
+      end
+    end
+    table.sort(names)
+    for _, nm in ipairs(names) do
+      if not hookedGlobals[nm] then
+        hookedGlobals[nm] = true
+        local label = "hook global " .. nm
+        local hookFn = function(...)
+          for i = 1, select("#", ...) do
+            local a = select(i, ...)
+            if type(a) == "string" then pcall(GMF.ChatCombat.onChatText, a, label) end
+          end
+        end
+        local ok, err = pcall(hooksecurefunc, nm, hookFn)
+        if ok then
+          GMF.Events.registration[label] = true
+        else
+          hookedGlobals[nm] = nil
+          if GMF.isSecret(err) then err = "<secret>" end
+          GMF.Events.regErrors[#GMF.Events.regErrors + 1] = label .. ": " .. tostring(err)
+        end
+      end
+    end
+  end
 end
 
 function GMF.Events.init()

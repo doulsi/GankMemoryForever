@@ -105,7 +105,18 @@ function GMF.Slash.handle(msg)
     for e in pairs(GMF.Events.registration or {}) do keys[#keys + 1] = e end
     table.sort(keys)
     for _, e in ipairs(keys) do GMF.print("event " .. e .. ": ok") end
-    for _, e in ipairs(GMF.Events.regErrors or {}) do GMF.print("event FAILED " .. e) end
+    -- the CHAT_MSG_* "unknown event" refusals are expected on the Forever
+    -- client: print them as one grouped line instead of flooding the list
+    local chatRefused, otherFailed = 0, {}
+    for _, e in ipairs(GMF.Events.regErrors or {}) do
+      if tostring(e):match("^CHAT_MSG_") then chatRefused = chatRefused + 1
+      else otherFailed[#otherFailed + 1] = e end
+    end
+    if chatRefused > 0 then
+      GMF.print("CHAT_MSG_* events refused as unknown on this client: " .. chatRefused
+        .. " (combat chat is read via the AddMessage hooks)")
+    end
+    for _, e in ipairs(otherFailed) do GMF.print("event FAILED " .. e) end
     -- capture self-check: how many chat-frame AddMessage hooks are active (the
     -- working combat-chat path on Forever, where the CHAT_MSG_* events are
     -- refused) and what the current target/mouseover reveal RIGHT NOW (live
@@ -116,6 +127,13 @@ function GMF.Slash.handle(msg)
       if type(k) == "string" and k:match("^hook ") then hooks = hooks + 1 end
     end
     GMF.print("chat AddMessage hooks active: " .. hooks)
+    -- per-frame message counts: shows which widgets the client actually feeds
+    -- (a combat-log panel that is not a ChatFrame shows up here)
+    local cs0 = GMF.ChatCombat.stats or {}
+    local frameCounts = {}
+    for k, v in pairs(cs0.frames or {}) do frameCounts[#frameCounts + 1] = tostring(k) .. "=" .. v end
+    table.sort(frameCounts)
+    if #frameCounts > 0 then GMF.print("chat frames: " .. table.concat(frameCounts, " ")) end
     local function liveProbe(unit)
       if not (UnitExists and UnitExists(unit)) then return "none" end
       local function field(label, v)
@@ -131,8 +149,16 @@ function GMF.Slash.handle(msg)
     -- capture counters: did the chat hook see/parse messages, and were any
     -- deaths dropped for lack of PvP evidence (debugging aid)
     local cs = GMF.ChatCombat.stats or {}
-    GMF.print(string.format("chat hook: %d msgs, %d attackers, %d victims, %d 'You died'",
-      cs.msgs or 0, cs.attackers or 0, cs.victims or 0, cs.deaths or 0))
+    GMF.print(string.format("chat hook: %d msgs (%d secret), %d attackers, %d victims, %d 'You died', %d unparsed combat-like",
+      cs.msgs or 0, cs.secret or 0, cs.attackers or 0, cs.victims or 0, cs.deaths or 0, cs.unparsed or 0))
+    local cacheN, cacheClass = 0, 0
+    if GMF.EnemyCache and GMF.EnemyCache.entries then
+      for _, e in pairs(GMF.EnemyCache.entries) do
+        cacheN = cacheN + 1
+        if e.class then cacheClass = cacheClass + 1 end
+      end
+    end
+    GMF.print(string.format("enemy cache: %d names, %d with class", cacheN, cacheClass))
     local rst = GMF.Recorder.stats or {}
     GMF.print(string.format("events: %d kills, %d deaths seen (%d world deaths dropped as non-PvP)",
       rst.kills or 0, rst.deaths or 0, rst.dropped or 0))
@@ -143,6 +169,15 @@ function GMF.Slash.handle(msg)
       if okMem and type(kb) == "number" and not GMF.isSecret(kb) then
         GMF.print(string.format(GMF.L.MEMORY, kb))
       end
+    end
+  elseif cmd == "chatlog" then
+    -- raw (pre-sanitization) combat-looking lines the hooks saw, parsed or not
+    local lines = GMF.ChatCombat.chatlog and GMF.ChatCombat.chatlog(rest) or {}
+    if #lines == 0 then
+      GMF.print(GMF.L.CHATLOG_EMPTY)
+    else
+      GMF.print(string.format(GMF.L.CHATLOG_HEADER, #lines))
+      for _, l in ipairs(lines) do GMF.print(l) end
     end
   elseif cmd == "errors" then
     if #GMF.errors == 0 then

@@ -42,10 +42,18 @@ end
 local function isHostilePlayer(unit)
   if not UnitIsPlayer then return false end
   local p = UnitIsPlayer(unit)
-  if GMF.isSecret(p) and UnitRace then
-    -- Secret UnitIsPlayer: players have a race, NPCs do not
-    local r = UnitRace(unit)
-    if not GMF.isSecret(r) and r then p = true end
+  if GMF.isSecret(p) or p == nil then
+    if UnitRace then
+      -- Secret UnitIsPlayer: players have a race, NPCs do not
+      local r = UnitRace(unit)
+      if not GMF.isSecret(r) and r then p = true end
+    end
+  end
+  if (GMF.isSecret(p) or p == nil) and UnitGUID then
+    -- still unreadable: on the Mainline-family client a player's GUID starts
+    -- with "Player-" (NPC GUIDs do not)
+    local g = UnitGUID(unit)
+    if type(g) == "string" and not GMF.isSecret(g) and g:sub(1, 7) == "Player-" then p = true end
   end
   if GMF.isSecret(p) or not p then return false end
   if UnitCanAttack then
