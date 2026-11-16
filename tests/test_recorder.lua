@@ -783,3 +783,47 @@ eq(fd.class, "Mage", "faction-fallback death enriched from the enemy cache")
 WOW.playerDead = false
 GMF.UnitEvents.onUnitHealth("player", false, T + 603)
 WOW.unitCanAttackPlayers = true
+
+-- regression: the victim was seen readable on ANOTHER token (target) with a
+-- GUID, and its nameplate name is Secret at the death moment -- the kill must
+-- still get name+class+level via the GUID-keyed identity memory
+GankMemoryCharDB.events = {}
+WOW.units = {}
+setTarget({ guid = "Enemy-0014", name = "GuidKill", class = "Mage", race = "Troll", faction = "Horde", level = 44, isPlayer = true, dead = false })
+eq(GMF.EnemyCache.identityByGuid("Enemy-0014").name, "GuidKill", "identity remembered by GUID at sighting")
+WOW.units.target = nil
+WOW.units["nameplate14"] = { guid = "Enemy-0014", name = { __secret = true }, faction = "Horde", isPlayer = true, dead = false }
+unitHealth("nameplate14", true, T + 80)
+local gk = GMF.Store.events()[#GMF.Store.events()]
+eq(gk.type, "kill", "guid-fallback kill recorded")
+eq(gk.name, "GuidKill", "kill name recovered via UnitGUID -> remembered identity")
+eq(gk.class, "Mage", "kill class recovered via GUID")
+eq(gk.level, 44, "kill level recovered via GUID")
+
+-- regression: victim name unreadable everywhere; the kill falls back to the
+-- last damaged enemy from combat chat (10 s window, same as honor fallback)
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.damaged = {}
+WOW.units = {}
+WOW.units["nameplate15"] = { name = { __secret = true }, faction = "Horde", isPlayer = true, dead = false }
+GMF.ChatCombat.damaged["ChatVictim"] = GMF.now() - 8 -- damaged 8 s ago
+unitHealth("nameplate15", true, T + 81)
+local ck = GMF.Store.events()[#GMF.Store.events()]
+eq(ck.type, "kill", "chat-fallback kill recorded")
+eq(ck.name, "ChatVictim", "kill name falls back to the last damaged enemy (10 s window)")
+GMF.ChatCombat.damaged = {}
+
+-- regression: hooksecurefunc blocked on the client -> direct-assignment
+-- fallback still observes the chat frame (reported: kill of Kazaka Kazaka
+-- logged with no name/class/level)
+ChatFrame3 = CreateFrame("ChatFrame", "ChatFrame3", UIParent)
+function ChatFrame3:AddMessage(msg) table.insert(WOW.chat, tostring(msg)) end
+WOW.failHooksecurefunc = true
+GMF.Events.init()
+WOW.failHooksecurefunc = false
+eq(GMF.Events.registration["hook ChatFrame3:AddMessage"], true, "hook fell back to direct assignment when hooksecurefunc is blocked")
+GMF.ChatCombat.attackers = {}
+ChatFrame3:AddMessage("Kazaka Kazaka Fireball hit You 120 Fire.", 1, 0.8, 0)
+ok(GMF.ChatCombat.attackers["Kazaka Kazaka"] ~= nil, "chat observed via the direct-assignment hook fallback")
+GMF.ChatCombat.attackers = {}
+ChatFrame3 = nil

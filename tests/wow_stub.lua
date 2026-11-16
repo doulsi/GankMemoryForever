@@ -26,6 +26,7 @@ function WOW.reset()
   WOW.inInstance, WOW.instanceType = false, nil
   WOW.playerDead = false
   WOW.unitCanAttackPlayers = true
+  WOW.failHooksecurefunc = false
   WOW.whoQuery = nil
   WOW.whoResults = {}
   WOW.units = {}
@@ -39,6 +40,7 @@ function WOW.reset()
     GMF.EnemyCache.entries = {}
     GMF.EnemyCache.unitNames = {}
     GMF.EnemyCache.unitInfo = {}
+    GMF.EnemyCache.guidInfo = {}
   end
   if GMF and GMF.UI and GMF.UI.resetState then GMF.UI.resetState() end
   WOW.makeChatFrames() -- fresh chat-frame widgets (and WOW.frames entries)
@@ -127,6 +129,12 @@ end
 function UnitTarget(u)
   local e = WOW.units[u]
   return e and e.target or nil
+end
+
+function UnitGUID(u)
+  if u == "player" then return "Player-0001" end
+  local e = WOW.units[u]
+  return e and e.guid or nil
 end
 
 function UnitIsUnit(a, b)
@@ -287,6 +295,7 @@ WOW.makeChatFrames()
 
 -- hooksecurefunc stub: wraps tbl[name]; the original runs first, the hook after
 function hooksecurefunc(tbl, name, fn)
+  if WOW.failHooksecurefunc then error("hooksecurefunc is blocked on this client") end
   local orig = tbl[name]
   if type(orig) ~= "function" then error("attempt to hook a non-function " .. tostring(name)) end
   tbl[name] = function(self, ...)
