@@ -35,6 +35,16 @@ if (meta.Interface !== "16001") {
   err(`expected ## Interface: 16001 (WoW: Forever client), got ${meta.Interface}`);
 }
 
+// the toc version and the in-addon GMF.VERSION must stay in sync so a build
+// can always be identified from either place
+const enUSPath = path.join(dir, "Locales/enUS.lua");
+const enUS = fs.existsSync(enUSPath) ? fs.readFileSync(enUSPath, "utf8") : "";
+const mv = enUS.match(/GMF\.VERSION\s*=\s*"([^"]+)"/);
+if (!mv) err("Locales/enUS.lua is missing GMF.VERSION = \"...\"");
+else if (meta.Version !== mv[1]) {
+  err(`toc ## Version (${meta.Version}) != GMF.VERSION in enUS.lua (${mv[1]})`);
+}
+
 for (const f of tocFiles) {
   if (!fs.existsSync(path.join(dir, f.replace(/\\/g, "/")))) {
     err("toc lists missing file: " + f);

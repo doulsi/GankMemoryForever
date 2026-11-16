@@ -2,7 +2,7 @@
 ## Title: GankMemoryForever
 ## Notes: Tracks your PvP kills and deaths on World of Warcraft: Forever - by name, class, faction, zone and more.
 ## Author: doulsi
-## Version: 0.1.0
+## Version: 0.2.0
 ## X-Website: https://github.com/doulsi/GankMemoryForever
 ## X-License: MIT
 ## IconTexture: Interface\Icons\INV_Sword_04

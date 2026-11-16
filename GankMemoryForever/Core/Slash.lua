@@ -2,6 +2,15 @@
 -- export/status/errors/reset/test.
 GMF.Slash = {}
 
+-- toc version via the client metadata API (may be missing/Secret on some
+-- clients); the validator enforces toc ## Version == GMF.VERSION at build time
+local function tocVersion()
+  if type(GetAddOnMetadata) ~= "function" then return nil end
+  local ok, v = pcall(GetAddOnMetadata, GMF.ADDON_NAME, "Version")
+  if not ok or GMF.isSecret(v) then return nil end
+  return v
+end
+
 function GMF.Slash.test(rest)
   local kind, tail = string.match(rest or "", "^%s*(%S+)%s*(.-)%s*$")
   kind = kind and string.lower(kind) or ""
@@ -78,7 +87,10 @@ function GMF.Slash.handle(msg)
     GMF.UI.printList(10)
   elseif cmd == "export" then
     GMF.UI.set({ visible = true, tab = "export" })
+  elseif cmd == "version" then
+    GMF.print(string.format(GMF.L.VERSION_LINE, GMF.VERSION, tostring(tocVersion() or "?")))
   elseif cmd == "status" then
+    GMF.print(string.format(GMF.L.VERSION_LINE, GMF.VERSION, tostring(tocVersion() or "?")))
     local missing = {}
     local mods = { "Store", "Recorder", "EnemyCache", "ChatCombat", "UnitEvents", "Events", "UI", "Slash", "Launcher", "Options" }
     for _, m in ipairs(mods) do

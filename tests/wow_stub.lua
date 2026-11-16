@@ -167,6 +167,10 @@ function GetPlayerMapPosition(u) return WOW.x, WOW.y end
 function IsInInstance() return WOW.inInstance, WOW.instanceType end
 function GetRealmName() return "ForeverRealm" end
 function GetAddOnMemoryUsage(addon) return 512.25 end
+function GetAddOnMetadata(addon, field)
+  if field == "Version" then return GMF and GMF.VERSION or "0.2.0" end
+  return nil
+end
 
 UIParent = {}
 

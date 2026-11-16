@@ -2,7 +2,7 @@
 -- GMF.now/GMF.date, the GMF.recordEvent entry point, error ring buffer)
 -- and the enUS locale strings.
 GMF = GMF or {}
-GMF.VERSION = "0.1.0"
+GMF.VERSION = "0.2.0"
 GMF.ADDON_NAME = "GankMemoryForever"
 GMF.ICON = "Interface\\Icons\\INV_Sword_04"
 
@@ -62,7 +62,10 @@ end
 
 GMF.L = {
   LOADED = "GankMemoryForever v%s loaded. Type /gmf to open the window.",
-  USAGE = "Usage: /gmf [show|hide|stats|list|export|status|errors|reset|test kill|death <name> [class]]",
+  VERSION_LINE = "GankMemoryForever v%s (toc: %s). /gmf status for capture state, /gmf chatlog for raw combat lines.",
+  USAGE = "Usage: /gmf [show|hide|stats|list|export|status|errors|chatlog [n]|version|reset|test kill|death <name> [class]]",
+  CHATLOG_HEADER = "Last %d chat lines seen by the AddMessage hooks (oldest first):",
+  CHATLOG_EMPTY = "No chat lines captured by the hooks yet.",
   ERRORS = "Last %d GankMemoryForever errors (oldest first):",
   NO_ERRORS = "No GankMemoryForever errors recorded.",
   TEST_USAGE = "Usage: /gmf test kill <name> [class]  |  /gmf test death <name[, name2, ...]> [class]",
