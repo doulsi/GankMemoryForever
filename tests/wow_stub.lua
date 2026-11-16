@@ -42,6 +42,12 @@ function WOW.reset()
     GMF.EnemyCache.unitInfo = {}
     GMF.EnemyCache.guidInfo = {}
   end
+  if GMF and GMF.ChatCombat then
+    GMF.ChatCombat.attackers = {}
+    GMF.ChatCombat.damaged = {}
+    GMF.ChatCombat.stats = { msgs = 0, secret = 0, attackers = 0, victims = 0, deaths = 0, unparsed = 0, frames = {} }
+    GMF.ChatCombat.rawLog = {}
+  end
   if GMF and GMF.UI and GMF.UI.resetState then GMF.UI.resetState() end
   WOW.makeChatFrames() -- fresh chat-frame widgets (and WOW.frames entries)
 end
@@ -294,12 +300,29 @@ function WOW.makeChatFrames()
   ChatFrame1 = newChatFrame("ChatFrame1")
   ChatFrame2 = newChatFrame("ChatFrame2")
   DEFAULT_CHAT_FRAME = ChatFrame1
+  -- a dedicated combat-log panel that is NOT a ChatFrame widget (the Forever
+  -- client can render the log in a plain Frame) ...
+  CombatLogPanel = newFrame("Frame", "CombatLogPanel", UIParent)
+  function CombatLogPanel:AddMessage(msg) table.insert(WOW.chat, tostring(msg)) end
+  -- ... and a global helper some clients use to add log lines
+function CombatLog_AddMessage(...)
+  for i = 1, select("#", ...) do
+    local a = select(i, ...)
+    if type(a) == "string" then table.insert(WOW.chat, a) end
+  end
+end
 end
 WOW.makeChatFrames()
 
--- hooksecurefunc stub: wraps tbl[name]; the original runs first, the hook after
+-- hooksecurefunc stub: wraps tbl[name]; the original runs first, the hook after.
+-- The string form hooksecurefunc("GlobalName", hook) hooks a global function.
 function hooksecurefunc(tbl, name, fn)
   if WOW.failHooksecurefunc then error("hooksecurefunc is blocked on this client") end
+  if type(tbl) == "string" then
+    fn = name
+    name = tbl
+    tbl = _G
+  end
   local orig = tbl[name]
   if type(orig) ~= "function" then error("attempt to hook a non-function " .. tostring(name)) end
   tbl[name] = function(self, ...)

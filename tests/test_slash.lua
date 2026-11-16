@@ -81,7 +81,8 @@ GMF.Slash.handle("status")
 local sawHooks, sawProbe, sawSecret = false, false, false
 for _, m in ipairs(WOW.chat) do
   local st = tostring(m)
-  if st:find("chat AddMessage hooks active: 3", 1, true) then sawHooks = true end
+  local n = st:match("chat AddMessage hooks active: (%d+)")
+  if n and tonumber(n) >= 4 then sawHooks = true end -- chat frames + combat-log panel + global helper
   if st:find("target probe: name=ProbeTarget class=Mage lvl=60", 1, true) then sawProbe = true end
 end
 ok(sawHooks, "/gmf status reports the active chat AddMessage hooks")

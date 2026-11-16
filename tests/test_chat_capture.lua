@@ -1,0 +1,124 @@
+-- test_chat_capture.lua — v0.2.0 capture hardening: the chat net is wider
+-- (any AddMessage widget, not only ChatFrame objects; global AddMessage-like
+-- helpers), the parsers tolerate timestamps/icons/misses/"slain by", Secret
+-- chat text is counted, a raw-line debug log feeds /gmf chatlog, and a fully
+-- Secret UnitIsPlayer still proves playerhood via the UnitGUID "Player-"
+-- prefix (so a priest-39 ganker on a nameplate is caught at death time).
+dofile("tests/wow_stub.lua")
+WOW.reset()
+WOW.loadAddon()
+
+-- /gmf version prints the addon and toc versions
+WOW.chat = {}
+GMF.Slash.handle("version")
+local sawVer = false
+for _, m in ipairs(WOW.chat) do
+  if tostring(m):find("GankMemoryForever v" .. GMF.VERSION .. " (toc: " .. GMF.VERSION .. ")", 1, true) then sawVer = true end
+end
+ok(sawVer, "/gmf version prints GMF.VERSION and the toc version")
+ok(GMF.VERSION:match("^%d+%.%d+%.%d+$") ~= nil, "GMF.VERSION is a semver string")
+
+-- cleanChatText strips timestamps, icons, colors and hyperlinks
+eq(GMF.ChatCombat.cleanChatText("[14:22:01] |cffff2020Carol Jr|r Melee hit You 98 Physical.|r"),
+  "Carol Jr Melee hit You 98 Physical.", "timestamp + color codes stripped")
+eq(GMF.ChatCombat.cleanChatText("|TInterface\\Icons\\spell:0|t |Hplayer:Carol Jr|h|cffff2020Carol Jr|r|h Sinister Strike hit You 136 Physical."),
+  "Carol Jr Sinister Strike hit You 136 Physical.", "icon + link + nested color stripped")
+eq(GMF.ChatCombat.cleanChatText("[You died.]"), "[You died.]", "bracketed system text is preserved")
+
+-- the combat log can be a plain (non-ChatFrame) panel: its AddMessage is hooked too
+eq(GMF.Events.registration["hook CombatLogPanel:AddMessage"], true, "non-ChatFrame panel with AddMessage is hooked")
+eq(GMF.Events.registration["hook global CombatLog_AddMessage"], true, "global AddMessage-like helper is hooked")
+
+GMF.ChatCombat.attackers = {}
+GMF.ChatCombat.damaged = {}
+
+-- timestamp-prefixed combat-log line still names the attacker
+ChatFrame2:AddMessage("[14:22:01] Goatfish Shadoweave Shadow Word: Pain hit You 50 Shadow.", 1, 0.82, 0)
+ok(GMF.ChatCombat.attackers["Goatfish Shadoweave"] ~= nil, "attacker parsed from a timestamp-prefixed line")
+
+-- the same line through the non-ChatFrame panel and through the global helper
+CombatLogPanel:AddMessage("[14:22:02] Kazaka Kazaka Fireball hit You 88 Fire.", 1, 0.82, 0)
+ok(GMF.ChatCombat.attackers["Kazaka Kazaka"] ~= nil, "attacker parsed from the combat-log panel widget")
+CombatLog_AddMessage("[14:22:03] Carol Jr Sinister Strike hit You 136 Physical.")
+ok(GMF.ChatCombat.attackers["Carol Jr"] ~= nil, "attacker parsed from the global AddMessage helper")
+
+-- misses still count as attacker evidence
+ChatFrame2:AddMessage("Goatfish Shadoweave missed You.", 1, 0.82, 0)
+ok(GMF.ChatCombat.attackers["Goatfish Shadoweave"] ~= nil, "miss parsed as attacker evidence")
+
+-- a death message naming the killer
+GMF.ChatCombat.attackers = {}
+ChatFrame2:AddMessage("You have been slain by Goatfish Shadoweave.", 1, 0.2, 0.2)
+ok(GMF.ChatCombat.attackers["Goatfish Shadoweave"] ~= nil, "'slain by X' parsed as attacker")
+
+-- outgoing damage with a prefix parses the victim
+ChatFrame2:AddMessage("[14:22:04] Your Fireball hit Kazaka Kazaka 120 Fire.", 1, 0.82, 0)
+eq(GMF.ChatCombat.lastDamaged(10), "Kazaka Kazaka", "victim parsed from a timestamp-prefixed outgoing line")
+
+-- per-frame counters and the raw debug log
+local st = GMF.ChatCombat.stats
+ok((st.frames["hook ChatFrame2:AddMessage"] or 0) > 0, "per-frame message counter incremented")
+ok(#GMF.ChatCombat.rawLog > 0, "raw log captured combat-looking lines")
+local tagged = false
+for _, e in ipairs(GMF.ChatCombat.rawLog) do
+  if e.tag == "attacker" and e.clean:find("Goatfish Shadoweave", 1, true) then tagged = true end
+end
+ok(tagged, "raw log keeps the sanitized line with its parse tag")
+
+-- a combat-looking line that parses to nothing is counted as unparsed
+local unparsedBefore = st.unparsed or 0
+ChatFrame2:AddMessage("Something weird hit happened here.", 1, 1, 1)
+eq(st.unparsed, unparsedBefore + 1, "unparsed combat-like line counted")
+eq(GMF.ChatCombat.rawLog[#GMF.ChatCombat.rawLog].tag, "-", "unparsed line stored with tag '-'")
+
+-- Secret chat text is counted, not parsed
+local msgsBefore, secretBefore = st.msgs, st.secret
+ChatFrame2:AddMessage({ __secret = true }, 1, 0, 0)
+eq(st.secret, secretBefore + 1, "Secret chat text counted as secret")
+eq(st.msgs, msgsBefore, "Secret chat text not counted as a readable message")
+
+-- /gmf chatlog dumps the buffer
+WOW.chat = {}
+GMF.Slash.handle("chatlog 5")
+local sawHeader, sawLine = false, false
+for _, m in ipairs(WOW.chat) do
+  local s = tostring(m)
+  if s:find("chat lines seen by the AddMessage hooks", 1, true) then sawHeader = true end
+  if s:find("(attacker)", 1, true) and s:find("Goatfish Shadoweave", 1, true) then sawLine = true end
+end
+ok(sawHeader and sawLine, "/gmf chatlog prints the raw captured lines with tags")
+
+-- fully-Secret unit checks: playerhood proven via the UnitGUID "Player-" prefix
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.attackers = {}
+WOW.units = {}
+WOW.playerDead = false
+WOW.units["nameplate3"] = {
+  name = "Goatfish Shadoweave", class = "Priest", race = { __secret = true },
+  faction = "Horde", level = 39, isPlayer = { __secret = true },
+  guid = "Player-0ABC123", dead = false, target = "player", attackPlayer = true,
+}
+for _, fr in ipairs(WOW.frames) do fr:Fire("UNIT_TARGET", "nameplate3") end
+ok(GMF.ChatCombat.attackers["Goatfish Shadoweave"] ~= nil, "attacker tracked with Secret UnitIsPlayer/UnitRace via GUID prefix")
+-- death: the targeting scan at the death moment finds the priest and enriches
+for _, fr in ipairs(WOW.frames) do fr:Fire("UNIT_HEALTH", "player") end -- alive transition first
+WOW.playerDead = true
+for _, fr in ipairs(WOW.frames) do fr:Fire("UNIT_HEALTH", "player") end
+local evs = GMF.Store.events()
+local d = evs[#evs]
+eq(d.type, "death", "death recorded with GUID-fallback evidence")
+eq(d.name, "Goatfish Shadoweave", "death name is the nameplate priest")
+eq(d.class, "Priest", "death class from the death-time snapshot")
+eq(d.level, 39, "death level from the death-time snapshot")
+
+-- "[You died.]" with a timestamp prefix is still death detection
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.attackers = {}
+WOW.units = {}
+WOW.playerDead = false
+GMF.UnitEvents.onUnitHealth("player", GMF.now()) -- reset the transition guard
+ChatFrame2:AddMessage("Carol Jr Sinister Strike hit You 200 Physical.", 1, 0.82, 0)
+ChatFrame2:AddMessage("[14:22:05] [You died.]", 1, 0.2, 0.2)
+local d2 = GMF.Store.events()[#GMF.Store.events()]
+eq(d2.type, "death", "timestamp-prefixed '[You died.]' records the death")
+eq(d2.name, "Carol Jr", "death attributed to the parsed attacker")

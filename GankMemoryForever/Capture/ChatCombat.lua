@@ -189,14 +189,15 @@ end
 
 function GMF.ChatCombat.onChatText(text, label)
   local st = GMF.ChatCombat.stats
-  if type(text) ~= "string" then return nil end
-  if label then st.frames[label] = (st.frames[label] or 0) + 1 end
   if GMF.isSecret(text) then
     -- the client can hand combat-log text to AddMessage as a Secret value:
     -- unreadable, but count it so /gmf status shows the channel is alive
     st.secret = (st.secret or 0) + 1
+    if label then st.frames[label] = (st.frames[label] or 0) + 1 end
     return "secret"
   end
+  if type(text) ~= "string" then return nil end
+  if label then st.frames[label] = (st.frames[label] or 0) + 1 end
   st.msgs = (st.msgs or 0) + 1
   local raw = text
   text = cleanChatText(text)
