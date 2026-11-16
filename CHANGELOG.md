@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.0]
+
+### Added
+- Version tracking: `## Version` / `GMF.VERSION` (currently `0.2.0`), kept in sync by `tools/validate.js`; `/gmf version` prints both (toc via `GetAddOnMetadata`) and `/gmf status` leads with the version line, so any in-game build can be identified from chat
+- `/gmf chatlog [n]`: dumps the last N (default 20) combat-looking lines the `AddMessage` hooks saw, pre-sanitization, each with its frame label and parse tag (`attacker`/`victim`/`death`/`honor`/`-`) — diagnoses client-side combat-text formats in-game without a debugger
+- Combat chat is now observed on ANY widget with an `AddMessage` method found via `EnumerateFrames` (not only object-type `ChatFrame` — the Forever combat log can be a plain panel) and on any global function whose name contains `AddMessage` (`hooksecurefunc` string form, pcall'd, capped scan)
+- `/gmf status` gains per-frame hook message counts (`chat frames: ChatFrame1=150 ...`), the Secret chat-text count, the unparsed combat-like count, and the enemy-cache size (`enemy cache: N names, M with class`); the expected `CHAT_MSG_*` "unknown event" refusals are grouped into a single count line instead of one FAILED line per event
+
+### Changed
+- Chat parsers tolerate a leading `[HH:MM:SS]`/`[HH:MM]` timestamp and `|T...|t` icon (stripped in `cleanChatText`), locate the `hit`/`crit`/`damaged You` verb anywhere in the line when the `^`-anchored patterns miss, and also treat miss/dodge/parry/block/evade on You and `slain/killed by X` as attacker evidence; `resolveAttackerName` strips leading `[...]` tags from the candidate and falls back to a one-word pseudo when no two-word name matches
+- Secret chat text (the client can hand combat-log strings to `AddMessage` as Secret values) is counted (`stats.secret`) instead of silently skipped
+
+### Fixed
+- A Secret `UnitIsPlayer` now also falls back to the `UnitGUID` `Player-` prefix (Mainline-family client) in `UnitEvents.isHostilePlayer` and `EnemyCache.snapshot`, so nameplate targeting evidence survives fully-Secret unit checks
+- Reported symptom this round: `/gmf status` showed `chat hook: 199 msgs, 0 attackers, 2 'You died'` while the Combat Log filled with `<Name> <Spell> hit You N School.` lines and every world death was dropped as non-PvP — the combat lines were not reaching the hooked ChatFrame widgets / not matching the anchored patterns; the widened hook net, tolerant parsers and the new counters/log make the exact client format visible via `/gmf status` + `/gmf chatlog`
+
 ## [Unreleased]
 
 ### Added

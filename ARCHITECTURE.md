@@ -71,6 +71,12 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Decision:** explicit lifecycle with `Schema.migrate` as the single entry point and caps enforced in exactly two places (`addEvent`, `prune`).
 - **Risk:** low. **Tests:** `tests/test_store.lua` (cap, LRU prune of players, migration of a corrupt DB via `Store.init` on fresh globals, reset).
 
+## Combat-chat capture channels and versioning (v0.2.0)
+
+- On the Forever client the `CHAT_MSG_*` events are refused ("unknown event"), so combat text is read by hooking `AddMessage` on: `DEFAULT_CHAT_FRAME`, `ChatFrame1..10`, **every widget with an `AddMessage` method from `EnumerateFrames` regardless of object type** (the combat log can be a plain panel), and **any global function whose name contains `AddMessage`** (string-form `hooksecurefunc`). Each hook is pcall'd, error-capped like events, and records per-frame counts plus a raw pre-sanitization ring buffer (cap 60) of combat-looking lines — `/gmf chatlog [n]` dumps it, `/gmf status` shows the counters (msgs, secret, attackers, victims, deaths, unparsed, per-frame, enemy-cache size). If a parse ever misses in-game, `/gmf chatlog` shows the exact client format.
+- Secret chat text handed to `AddMessage` is counted (`stats.secret`), never read. A Secret `UnitIsPlayer` falls back to race, then to the `UnitGUID` `Player-` prefix.
+- Versions: `## Version` in the toc and `GMF.VERSION` in `Locales/enUS.lua` must match (`npm run validate` enforces it); bump both on every functional change, add a CHANGELOG section per version, and identify builds in-game via `/gmf version` / the `/gmf status` header.
+
 ### Prioritized action list
 
 1. Keep the three machines explicit as the code grows — any new state goes through `GMF.UI.set` / a recorder step / `Schema.migrate`, never through scattered flags. (impact: high, risk: none — convention)
