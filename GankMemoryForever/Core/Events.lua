@@ -101,7 +101,7 @@ local function hookFrame(f, label)
     return
   end
   hookedFrames[f] = true
-  local ok, err = pcall(hooksecurefunc, f, "AddMessage", function(self, text)
+  local hookFn = function(self, text)
     if hookErr[label] and hookErr[label] >= ERR_LIMIT then return end
     local ok2, err2 = pcall(GMF.ChatCombat.onChatText, text)
     if not ok2 then
@@ -109,7 +109,19 @@ local function hookFrame(f, label)
       if GMF.isSecret(err2) then err2 = "<secret>" end
       if hookErr[label] == 1 then GMF.logError(label .. " hook", err2) end
     end
-  end)
+  end
+  local ok, err = pcall(hooksecurefunc, f, "AddMessage", hookFn)
+  if not ok and type(f.AddMessage) == "function" then
+    -- hooksecurefunc unavailable/blocked on the client: classic fallback,
+    -- direct assignment with the original saved (may taint, so pcall'd)
+    local orig = f.AddMessage
+    ok, err = pcall(function()
+      f.AddMessage = function(self, ...)
+        orig(self, ...)
+        hookFn(self, ...)
+      end
+    end)
+  end
   if ok then
     GMF.Events.registration[label] = true
   else

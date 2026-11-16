@@ -173,10 +173,11 @@ function GMF.UnitEvents.onUnitHealth(unit, t)
       -- pseudo, class, race, faction and level even if the enemy was never
       -- targeted/mouseovered before (no earlier cache entry)
       local snap = GMF.EnemyCache and GMF.EnemyCache.snapshot(unit) or nil
-      local name = unitNameOf(unit) -- live read, else the name remembered for this token
+      local name = unitNameOf(unit) -- live read, else token/GUID-remembered name
       if not name or name == "" then
-        -- secret and unremembered name at death time: use the enemy we damaged last
-        name = GMF.ChatCombat and GMF.ChatCombat.lastDamaged(3) or nil
+        -- Secret and unremembered name at death time: the enemy we damaged last
+        -- is the victim (same 10 s window as the honor-gain fallback)
+        name = GMF.ChatCombat and GMF.ChatCombat.lastDamaged(10) or nil
       end
       local ev = { type = "kill", name = name, t = t }
       if snap then

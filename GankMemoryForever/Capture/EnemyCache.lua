@@ -6,7 +6,7 @@
 -- the death moment even though they were readable when the unit was first
 -- seen, so the kill/death capture falls back to the remembered identity
 -- instead of losing the pseudo or the class.
-GMF.EnemyCache = { entries = {}, unitNames = {}, unitInfo = {} }
+GMF.EnemyCache = { entries = {}, unitNames = {}, unitInfo = {}, guidInfo = {} }
 
 -- live-readable identity of a unit token (Secret/nil values are left out)
 local function readIdentity(unit)
@@ -42,9 +42,28 @@ local function mergeIdentity(unit, live)
   local out = {}
   for k, v in pairs(mem or {}) do out[k] = v end
   for k, v in pairs(live) do out[k] = v end
+  -- stable per-UNIT memory keyed by GUID: survives token reuse and Secret
+  -- names (a unit seen readable on any token is found again by GUID at the
+  -- death moment even when its token name is Secret then)
+  if UnitGUID then
+    local g = UnitGUID(unit)
+    if not GMF.isSecret(g) and g then
+      local old = GMF.EnemyCache.guidInfo[g]
+      if old then
+        for k, v in pairs(old) do if out[k] == nil then out[k] = v end end
+      end
+      GMF.EnemyCache.guidInfo[g] = out
+    end
+  end
   GMF.EnemyCache.unitInfo[unit] = out
   if out.name then GMF.EnemyCache.unitNames[unit] = out.name end
   return out
+end
+
+-- identity of a unit by GUID (nil when never seen readable)
+function GMF.EnemyCache.identityByGuid(guid)
+  if guid == nil or GMF.isSecret(guid) then return nil end
+  return GMF.EnemyCache.guidInfo[guid]
 end
 
 -- merged identity of a unit token: live reads where readable, otherwise the
@@ -60,15 +79,12 @@ function GMF.EnemyCache.identityOf(unit)
   return mergeIdentity(unit, live)
 end
 
--- live name with remembered fallback (lightweight: name only)
+-- live name with remembered fallback (token memory, then GUID memory)
 function GMF.EnemyCache.unitName(unit)
   if unit == nil or GMF.isSecret(unit) then return nil end
   local name = UnitName and GMF.safeName(UnitName(unit)) or nil
   if name and name ~= "" then
-    GMF.EnemyCache.unitNames[unit] = name
-    local mem = GMF.EnemyCache.unitInfo[unit]
-    if mem then mem.name = name else GMF.EnemyCache.unitInfo[unit] = { name = name } end
-    return name
+    return mergeIdentity(unit, { name = name }).name
   end
   return GMF.EnemyCache.unitNames[unit]
 end
