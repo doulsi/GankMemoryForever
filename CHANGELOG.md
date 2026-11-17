@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.2]
+
+### Added
+- Debug tab in the `/gmf` window (plus `/gmf debug` printing the same dump to chat): a select-all/copy box with the version, chat-hook counters, per-frame message counts, hook/registration state, event counters and every captured raw chat line — paste it straight to the developer. `/gmf debug all on` records EVERY hooked line (buffer 300) instead of only combat-looking ones; `/gmf debug clear` empties the buffer
+- The `AddMessage` hook scan now re-runs on `PLAYER_ENTERING_WORLD` and every 15 s (`OnUpdate`, pcall'd, idempotent), so widgets created after `ADDON_LOADED` — e.g. a dedicated combat-log panel — are hooked too
+
+### Fixed
+- Reported: killed by "Finance Public" with no trace in the capture log — the combat lines never reached any hooked widget. The Debug tab + capture-all mode make the actual widget/format visible in-game; the periodic re-hook covers late-created combat-log panels
+- Targeting evidence is now tri-state: a readable `nil` `UnitTarget` provably means "not targeting"; a Secret `UnitTarget` with `UnitCanAttack` proof means "targeting"; only a fully unreadable target on a core unit (`target`/`mouseover`/`focus`) counts as weak PvP evidence at the death moment, so a hostile player you are targeting when you die is recorded as the killer even when chat parsing missed (nameplates still require explicit proof)
+
 ## [0.2.1]
 
 ### Fixed
