@@ -41,6 +41,8 @@ function WOW.reset()
     GMF.EnemyCache.unitNames = {}
     GMF.EnemyCache.unitInfo = {}
     GMF.EnemyCache.guidInfo = {}
+    GMF.EnemyCache.whoPending = {}
+    GMF.EnemyCache.lastWho = 0
   end
   if GMF and GMF.ChatCombat then
     GMF.ChatCombat.attackers = {}

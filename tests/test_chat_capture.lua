@@ -181,9 +181,8 @@ GMF.UI.set({ tab = "overview" })
 
 -- a widget created AFTER addon load (e.g. a late combat-log panel) is hooked
 -- by the periodic rescan (hookChatFrames is what the rescan calls)
-local late = CreateFrame("Frame", "LateCombatPanel", UIParent)
+local late = CreateFrame("Frame", "LateCombatPanel", UIParent) -- stub auto-inserts into WOW.frames
 function late:AddMessage(msg) table.insert(WOW.chat, tostring(msg)) end
-table.insert(WOW.frames, late)
 GMF.Events.hookChatFrames()
 eq(GMF.Events.registration["hook LateCombatPanel:AddMessage"], true, "late-created AddMessage widget is hooked on rescan")
 GMF.ChatCombat.attackers = {}
@@ -216,3 +215,54 @@ eq(d3.class, "Mage", "death class from the death-time snapshot")
 local hittersHasBystander = false
 for _, h in ipairs(d3.hitters or {}) do if h == "Bystander" then hittersHasBystander = true end end
 ok(not hittersHasBystander, "nameplate with unreadable target is NOT counted as evidence")
+
+-- v0.2.3: "You killed X." names the victim outright and records the kill
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.attackers = {}
+GMF.ChatCombat.damaged = {}
+WOW.units = {}
+WOW.playerDead = false
+ChatFrame2:AddMessage("You killed Benten Net.", 1, 0.82, 0)
+local k1 = GMF.Store.events()[#GMF.Store.events()]
+eq(k1.type, "kill", "'You killed X.' records the kill")
+eq(k1.name, "Benten Net", "'You killed X.' gives the victim name")
+eq(GMF.ChatCombat.lastDamaged(10), "Benten Net", "'You killed X.' also feeds the damaged map (unit-path fallback)")
+
+-- the unit-token kill arriving a moment later merges class/level into the
+-- chat-recorded kill instead of being dropped by the dedupe
+GMF.recordEvent({ type = "kill", name = "Benten Net", class = "Warlock", level = 41, t = GMF.now() + 1 })
+eq(#GMF.Store.events(), 1, "same-name kill within the dedupe window is not duplicated")
+eq(GMF.Store.events()[1].class, "Warlock", "class merged into the earlier chat kill")
+eq(GMF.Store.events()[1].level, 41, "level merged into the earlier chat kill")
+
+-- "You receive currency: [Honor Points]xN" is an honor award too (kill fallback)
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.damaged = {}
+ChatFrame2:AddMessage("Your Drain Life damaged Benten Net 17 Shadow.", 1, 0.82, 0)
+ChatFrame2:AddMessage("You receive currency: [Honor Points]x1", 1, 0.82, 0)
+local hk2 = GMF.Store.events()[#GMF.Store.events()]
+eq(hk2.type, "kill", "currency honor line triggers the kill fallback")
+eq(hk2.name, "Benten Net", "honor-fallback kill attributed to the last damaged enemy")
+
+-- /who answers retroactively fill class/race/level on the recent event
+GankMemoryCharDB.events = {}
+GMF.EnemyCache.lastWho = 0 -- reset the rate limit (tests run within one real second)
+GMF.EnemyCache.whoPending = {}
+GMF.recordEvent({ type = "kill", name = "Latecomer", t = GMF.now() })
+eq(GMF.Store.events()[1].class, nil, "kill recorded before /who has no class yet")
+WOW.whoQuery = "Latecomer"
+WOW.whoResults = { { "Latecomer", "Mage", "Human", "", 40, "Stranglethorn Vale", "" } }
+GMF.EnemyCache.requestWho("Latecomer")
+for _, fr in ipairs(WOW.frames) do fr:Fire("WHO_LIST_UPDATE") end
+eq(GMF.Store.events()[1].name, "Latecomer", "the /who test event")
+eq(GMF.Store.events()[1].class, "Mage", "/who result retroactively fills the event class")
+eq(GMF.Store.events()[1].level, 40, "/who result retroactively fills the event level")
+
+-- a widget exposing AddLine (not AddMessage) is hooked too
+local linePanel = CreateFrame("Frame", "LinePanel", UIParent) -- stub auto-inserts into WOW.frames
+function linePanel:AddLine(msg) table.insert(WOW.chat, tostring(msg)) end
+GMF.Events.hookChatFrames()
+eq(GMF.Events.registration["hook LinePanel:AddLine"], true, "AddLine-only widget is hooked")
+GMF.ChatCombat.attackers = {}
+linePanel:AddLine("Finance Public Fire Blast hit You 7 Fire. (211 Overkill)")
+ok(GMF.ChatCombat.attackers["Finance Public"] ~= nil, "combat line arriving via AddLine parses the attacker")

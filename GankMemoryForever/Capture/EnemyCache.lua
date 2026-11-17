@@ -188,8 +188,9 @@ end
 -- rate-limited and aged out.
 GMF.EnemyCache.WHO_COOLDOWN = 5
 GMF.EnemyCache.WHO_MAX_AGE = 60
-local whoPending = {}
-local lastWho = 0
+-- module-level (not locals) so /gmf status and tests can inspect/reset them
+GMF.EnemyCache.whoPending = {}
+GMF.EnemyCache.lastWho = 0
 
 local CLASS_NAMES = {
   Warrior = true, Paladin = true, Hunter = true, Rogue = true, Priest = true,
@@ -208,20 +209,21 @@ function GMF.EnemyCache.requestWho(name)
   local cached = GMF.EnemyCache.lookup(name)
   if cached and cached.class then return end -- already identified
   local now = GMF.now()
-  local pending = whoPending[name]
+  local pending = GMF.EnemyCache.whoPending[name]
   if pending and now - pending < GMF.EnemyCache.WHO_MAX_AGE then return end
-  if now - lastWho < GMF.EnemyCache.WHO_COOLDOWN then return end
-  whoPending[name] = now
-  lastWho = now
+  if now - GMF.EnemyCache.lastWho < GMF.EnemyCache.WHO_COOLDOWN then return end
+  GMF.EnemyCache.whoPending[name] = now
+  GMF.EnemyCache.lastWho = now
   local ok, err = pcall(SendWho, name)
   if not ok then
-    whoPending[name] = nil
+    GMF.EnemyCache.whoPending[name] = nil
     if GMF.isSecret(err) then err = "<secret>" end
     if GMF.logError then GMF.logError("SendWho", err) end
   end
 end
 
 function GMF.EnemyCache.onWhoList()
+  local whoPending = GMF.EnemyCache.whoPending
   if next(whoPending) == nil then return end
   if not (GetNumWhoResults and GetWhoInfo) then return end
   local n = GetNumWhoResults()
@@ -254,6 +256,12 @@ function GMF.EnemyCache.onWhoList()
       if race then e.race = race end
       if level then e.level = level end
       e.t = now
+      -- a kill/death recorded before this /who answer gets its class/race/
+      -- level retroactively (the kill of an un-targeted enemy lands first,
+      -- the identity second)
+      if (class or race or level) and GMF.Store and GMF.Store.enrichRecent then
+        GMF.Store.enrichRecent(wname, { class = class, race = race, level = level })
+      end
     end
   end
 end

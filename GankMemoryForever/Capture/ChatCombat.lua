@@ -216,20 +216,35 @@ function GMF.ChatCombat.onChatText(text, label)
     tag = "death"
     if GMF.UnitEvents and GMF.UnitEvents.onPlayerDead then GMF.UnitEvents.onPlayerDead() end
   else
-    local atk = parseIncomingAttacker(text)
-    if atk then
-      st.attackers = (st.attackers or 0) + 1
-      touch(GMF.ChatCombat.attackers, atk)
-      tag = "attacker"
+    -- "You killed X." / "You have slain X." names the victim outright: track it
+    -- and record the kill now (Store dedupes against the unit-token kill and
+    -- merges class/level into it whichever arrives second)
+    local killed = text:match("^[Yy]ou%s+killed%s+(.+)%.$")
+        or text:match("^[Yy]ou%s+have%s+slain%s+(.+)%.$")
+        or text:match("^[Yy]ou%s+slew%s+(.+)%.$")
+    if killed then
+      killed = killed:gsub("%s+$", "")
+      st.victims = (st.victims or 0) + 1
+      touch(GMF.ChatCombat.damaged, killed)
+      tag = "victim"
+      GMF.recordEvent({ type = "kill", name = killed, t = GMF.now() })
     else
-      local vic = parseOutgoingTarget(text)
-      if vic then
-        st.victims = (st.victims or 0) + 1
-        touch(GMF.ChatCombat.damaged, vic)
-        tag = "victim"
-      elseif text:match("^You%s+have%s+been%s+awarded%s+%d+%s+honor") then
-        GMF.ChatCombat.onHonor()
-        tag = "honor"
+      local atk = parseIncomingAttacker(text)
+      if atk then
+        st.attackers = (st.attackers or 0) + 1
+        touch(GMF.ChatCombat.attackers, atk)
+        tag = "attacker"
+      else
+        local vic = parseOutgoingTarget(text)
+        if vic then
+          st.victims = (st.victims or 0) + 1
+          touch(GMF.ChatCombat.damaged, vic)
+          tag = "victim"
+        elseif text:match("^You%s+have%s+been%s+awarded%s+%d+%s+honor")
+           or text:match("^You%s+receive%s+currency:.*[Hh]onor") then
+          GMF.ChatCombat.onHonor()
+          tag = "honor"
+        end
       end
     end
   end

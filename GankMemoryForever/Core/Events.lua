@@ -94,83 +94,92 @@ local hookedFrames = setmetatable({}, { __mode = "k" })
 local hookedGlobals = {}
 local hookErr = {}
 
-local function hookFrame(f, label)
+local function hookFrame(f, label, method)
+  method = method or "AddMessage"
   if not f then return end
-  if hookedFrames[f] then
-    GMF.Events.registration[label] = true -- already hooked (re-init): keep status accurate
+  local regKey = "hook " .. label .. ":" .. method
+  hookedFrames[f] = hookedFrames[f] or {}
+  if hookedFrames[f][method] then
+    GMF.Events.registration[regKey] = true -- already hooked (re-init): keep status accurate
     return
   end
-  if type(hooksecurefunc) ~= "function" or type(f.AddMessage) ~= "function" then
-    GMF.Events.regErrors[#GMF.Events.regErrors + 1] = label .. ": hooksecurefunc/AddMessage unavailable"
+  if type(hooksecurefunc) ~= "function" or type(f[method]) ~= "function" then
+    GMF.Events.regErrors[#GMF.Events.regErrors + 1] = regKey .. ": hooksecurefunc/" .. method .. " unavailable"
     return
   end
-  hookedFrames[f] = true
+  hookedFrames[f][method] = true
   local hookFn = function(self, text)
-    if hookErr[label] and hookErr[label] >= ERR_LIMIT then return end
-    local ok2, err2 = pcall(GMF.ChatCombat.onChatText, text, label)
+    if hookErr[regKey] and hookErr[regKey] >= ERR_LIMIT then return end
+    local ok2, err2 = pcall(GMF.ChatCombat.onChatText, text, regKey)
     if not ok2 then
-      hookErr[label] = (hookErr[label] or 0) + 1
+      hookErr[regKey] = (hookErr[regKey] or 0) + 1
       if GMF.isSecret(err2) then err2 = "<secret>" end
-      if hookErr[label] == 1 then GMF.logError(label .. " hook", err2) end
+      if hookErr[regKey] == 1 then GMF.logError(regKey .. " hook", err2) end
     end
   end
-  local ok, err = pcall(hooksecurefunc, f, "AddMessage", hookFn)
-  if not ok and type(f.AddMessage) == "function" then
+  local ok, err = pcall(hooksecurefunc, f, method, hookFn)
+  if not ok and type(f[method]) == "function" then
     -- hooksecurefunc unavailable/blocked on the client: classic fallback,
     -- direct assignment with the original saved (may taint, so pcall'd)
-    local orig = f.AddMessage
+    local orig = f[method]
     ok, err = pcall(function()
-      f.AddMessage = function(self, ...)
+      f[method] = function(self, ...)
         orig(self, ...)
         hookFn(self, ...)
       end
     end)
   end
   if ok then
-    GMF.Events.registration[label] = true
+    GMF.Events.registration[regKey] = true
   else
-    hookedFrames[f] = nil
+    hookedFrames[f][method] = nil
     if GMF.isSecret(err) then err = "<secret>" end
-    GMF.Events.regErrors[#GMF.Events.regErrors + 1] = label .. ": " .. tostring(err)
-    if GMF.logError then GMF.logError("hook " .. label, err) end
+    GMF.Events.regErrors[#GMF.Events.regErrors + 1] = regKey .. ": " .. tostring(err)
+    if GMF.logError then GMF.logError("hook " .. regKey, err) end
   end
 end
 
 function GMF.Events.hookChatFrames()
   local frames, seen = {}, {}
-  local function add(f, label)
+  local function add(f, label, method)
     if not f then return end
-    if seen[f] then
-      -- same widget under another name: already hooked, keep status accurate
-      GMF.Events.registration["hook " .. label .. ":AddMessage"] = true
+    method = method or "AddMessage"
+    seen[f] = seen[f] or {}
+    if seen[f][method] then
+      -- same widget+method under another name: already hooked, keep status accurate
+      GMF.Events.registration["hook " .. label .. ":" .. method] = true
       return
     end
-    seen[f] = true
-    frames[#frames + 1] = { f, label }
+    seen[f][method] = true
+    frames[#frames + 1] = { f, label, method }
   end
   add(DEFAULT_CHAT_FRAME, "DEFAULT_CHAT_FRAME")
   for i = 1, 10 do add(_G["ChatFrame" .. i], "ChatFrame" .. i) end
-  -- any other widget with an AddMessage method, whatever its object type: on
-  -- the Forever client the combat log can be rendered by a frame that is not
-  -- a "ChatFrame" (dedicated combat-log panel), and hooking only ChatFrame
-  -- widgets made the addon miss every combat line (0 attackers in /gmf status
-  -- while the log filled up)
+  -- any other widget with an AddMessage (or AddLine) method, whatever its
+  -- object type: on the Forever client the combat log can be rendered by a
+  -- frame that is not a "ChatFrame" (dedicated combat-log panel), and hooking
+  -- only ChatFrame widgets made the addon miss every combat line (0 attackers
+  -- in /gmf status while the log filled up)
   if type(EnumerateFrames) == "function" then
     local anon, f = 0, EnumerateFrames()
     while f and anon < 500 do
+      local okName, nm = pcall(function() return f:GetName() end)
+      local okKind, kind = pcall(function() return f:GetObjectType() end)
+      local base = (okName and nm) and tostring(nm)
+        or ("frame#" .. (anon + 1) .. (okKind and kind and ("(" .. tostring(kind) .. ")") or ""))
       if type(f.AddMessage) == "function" then
         anon = anon + 1
-        local okName, nm = pcall(function() return f:GetName() end)
-        local okKind, kind = pcall(function() return f:GetObjectType() end)
-        local label = (okName and nm) and tostring(nm)
-          or ("frame#" .. anon .. (okKind and kind and ("(" .. tostring(kind) .. ")") or ""))
-        add(f, label)
+        add(f, base, "AddMessage")
+      end
+      if type(f.AddLine) == "function" then
+        anon = anon + 1
+        add(f, base, "AddLine")
       end
       local ok, nf = pcall(EnumerateFrames, f)
       f = ok and nf or nil
     end
   end
-  for _, e in ipairs(frames) do hookFrame(e[1], "hook " .. e[2] .. ":AddMessage") end
+  for _, e in ipairs(frames) do hookFrame(e[1], e[2], e[3]) end
   -- some clients route log lines through a global helper instead of a widget
   -- method: hook any global function whose name mentions AddMessage
   if type(_G) == "table" and type(hooksecurefunc) == "function" then

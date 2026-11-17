@@ -26,14 +26,76 @@ function GMF.Store.players()
   return GMF.Store.db().players
 end
 
+-- returns the earlier event when ev is a duplicate (same type+name within the
+-- dedupe window), so the caller can merge richer fields into it instead of
+-- dropping the newer capture (e.g. a chat "You killed X." kill recorded a
+-- moment before the unit-token kill that carries class/level)
 local function recentDuplicate(db, ev)
   local n = #db.events
   for i = n, math.max(1, n - 20), -1 do
     local e = db.events[i]
     if e.t > ev.t or ev.t - e.t > GMF.Schema.DEDUPE_WINDOW then break end
-    if e.type == ev.type and e.name == ev.name then return true end
+    if e.type == ev.type and e.name == ev.name then return e end
   end
-  return false
+  return nil
+end
+
+-- merge fields the stored duplicate lacks (identity fields from a later,
+-- richer capture path); returns true when anything changed
+local MERGE_FIELDS = { "class", "race", "faction", "level", "zone", "subzone", "x", "y", "context", "killer" }
+local function mergeInto(db, dup, ev)
+  local changed = false
+  for _, f in ipairs(MERGE_FIELDS) do
+    if dup[f] == nil and ev[f] ~= nil then dup[f] = ev[f] changed = true end
+  end
+  if type(ev.hitters) == "table" and type(dup.hitters) ~= "table" then
+    dup.hitters = ev.hitters
+    changed = true
+  end
+  if changed and ev.name and ev.name ~= "" then
+    local p = db.players[ev.name]
+    if p then
+      for _, f in ipairs(MERGE_FIELDS) do
+        if ev[f] ~= nil and p[f] == nil then p[f] = ev[f] end
+      end
+    end
+  end
+  return changed
+end
+
+local function refreshUI()
+  if GMF.UI and GMF.UI.state and GMF.UI.state.visible and GMF.UI.refresh then
+    pcall(GMF.UI.refresh)
+  end
+end
+
+-- retroactive enrichment: when /who answers for a name, fill the missing
+-- identity fields of that name's recent events (a kill recorded before the
+-- /who result arrived gets its class/race/level)
+function GMF.Store.enrichRecent(name, fields)
+  if not name or name == "" or type(fields) ~= "table" then return end
+  local db = GMF.Store.db()
+  local now = GMF.now()
+  local changed = false
+  for i = #db.events, math.max(1, #db.events - 50), -1 do
+    local e = db.events[i]
+    if now - (e.t or 0) > 300 then break end
+    if e.name == name or e.killer == name then
+      for f, v in pairs(fields) do
+        if e[f] == nil and v ~= nil then e[f] = v changed = true end
+      end
+    end
+  end
+  if changed then
+    local p = db.players[name]
+    if p then
+      for f, v in pairs(fields) do
+        if p[f] == nil and v ~= nil then p[f] = v end
+      end
+    end
+    refreshUI()
+  end
+  return changed
 end
 
 local function bump(t, key, field)
@@ -83,15 +145,18 @@ end
 
 function GMF.Store.addEvent(ev)
   local db = GMF.Store.db()
-  if recentDuplicate(db, ev) then return false end
+  local dup = recentDuplicate(db, ev)
+  if dup then
+    -- duplicate: merge whatever the earlier event lacks, keep the first copy
+    if mergeInto(db, dup, ev) then refreshUI() end
+    return false
+  end
   table.insert(db.events, ev)
   while #db.events > GMF.Schema.MAX_EVENTS do table.remove(db.events, 1) end
   aggregate(db, ev)
   -- keep an open window in sync with new events (a broken UI must not
   -- break recording)
-  if GMF.UI and GMF.UI.state and GMF.UI.state.visible and GMF.UI.refresh then
-    pcall(GMF.UI.refresh)
-  end
+  refreshUI()
   return true
 end
 
