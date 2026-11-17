@@ -71,7 +71,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Decision:** explicit lifecycle with `Schema.migrate` as the single entry point and caps enforced in exactly two places (`addEvent`, `prune`).
 - **Risk:** low. **Tests:** `tests/test_store.lua` (cap, LRU prune of players, migration of a corrupt DB via `Store.init` on fresh globals, reset).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.2)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.3)
+
+- v0.2.3: `You killed X.` / `You have slain X.` chat lines record the kill with the victim name immediately; the store dedupe **merges** missing identity fields into an earlier duplicate instead of dropping the richer capture (chat kill first + unit-token kill with class/level second combine); `/who` answers retroactively fill class/race/level on that name's events from the last 5 min (`Store.enrichRecent`); the hook scan also covers `AddLine`.
 
 - v0.2.2: the hook scan (`hookChatFrames`) is idempotent and re-run on `PLAYER_ENTERING_WORLD` + every 15 s via `OnUpdate`, so combat-log widgets created after `ADDON_LOADED` are hooked. The **Debug tab** (`/gmf debug`) dumps everything copyable: version, counters, per-frame counts, hook state, and every captured raw line; `/gmf debug all on` records every line (cap 300). If a parse ever misses in-game, the Debug tab shows the exact bytes.
 - Targeting evidence (`UnitEvents`) is tri-state: readable `nil` `UnitTarget` = not targeting; Secret + `UnitCanAttack` proof = targeting; fully unreadable on a core unit (target/mouseover/focus) = weak evidence at the death moment; nameplates need explicit proof.

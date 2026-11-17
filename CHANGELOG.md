@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.3]
+
+### Fixed
+- Reported: kill of "Benten Net" recorded with time but no name/class/level. The v0.2.2 Debug dump showed the combat damage lines never reach any hooked widget, but `You killed Benten Net.` and `You have been awarded 1 Honor.` do — the kill was the honor fallback with an empty victim name
+- `You killed X.` / `You have slain X.` / `You slew X.` chat lines are now parsed: the victim is tracked and the kill recorded immediately with the name
+- The store dedupe no longer discards a richer capture: when a duplicate (same type+name within the window) arrives, `Store.addEvent` merges the missing identity fields (class/race/faction/level/zone/killer/hitters) into the stored event and refreshes the player aggregate — so a chat kill recorded first and the unit-token kill with class/level a moment later combine
+- `/who` results retroactively fill class/race/level on that name's events from the last 5 minutes (`Store.enrichRecent`), so a kill recorded before the `/who` answer still gets identified
+- `You receive currency: ... Honor Points ...` also counts as an honor award (kill fallback)
+- The widget hook scan also hooks `AddLine` (some log panels use it instead of `AddMessage`)
+
 ## [0.2.2]
 
 ### Added
