@@ -71,10 +71,11 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Decision:** explicit lifecycle with `Schema.migrate` as the single entry point and caps enforced in exactly two places (`addEvent`, `prune`).
 - **Risk:** low. **Tests:** `tests/test_store.lua` (cap, LRU prune of players, migration of a corrupt DB via `Store.init` on fresh globals, reset).
 
-## Combat-chat capture channels and versioning (v0.2.0)
+## Combat-chat capture channels and versioning (v0.2.0, v0.2.1)
 
 - On the Forever client the `CHAT_MSG_*` events are refused ("unknown event"), so combat text is read by hooking `AddMessage` on: `DEFAULT_CHAT_FRAME`, `ChatFrame1..10`, **every widget with an `AddMessage` method from `EnumerateFrames` regardless of object type** (the combat log can be a plain panel), and **any global function whose name contains `AddMessage`** (string-form `hooksecurefunc`). Each hook is pcall'd, error-capped like events, and records per-frame counts plus a raw pre-sanitization ring buffer (cap 60) of combat-looking lines — `/gmf chatlog [n]` dumps it, `/gmf status` shows the counters (msgs, secret, attackers, victims, deaths, unparsed, per-frame, enemy-cache size). If a parse ever misses in-game, `/gmf chatlog` shows the exact client format.
 - Secret chat text handed to `AddMessage` is counted (`stats.secret`), never read. A Secret `UnitIsPlayer` falls back to race, then to the `UnitGUID` `Player-` prefix.
+- Sanitization (`cleanChatText`) is deliberately aggressive because the client's combat-log lines arrive wrapped: unwrap `|H..|h` links, strip `|cXXXXXXXX`/`|r`/`|T..|t`, strip leading `[HH:MM:SS]` timestamps, **drop all square brackets** (linked words render as `[Name] [Spell]`), collapse whitespace runs to one space — then every parser uses `%s+`. `[You died.]` degrades to `You died.`, which the death pattern still matches. If a parse ever misses in-game, `/gmf chatlog 60` shows the raw client bytes next to the sanitized line.
 - Versions: `## Version` in the toc and `GMF.VERSION` in `Locales/enUS.lua` must match (`npm run validate` enforces it); bump both on every functional change, add a CHANGELOG section per version, and identify builds in-game via `/gmf version` / the `/gmf status` header.
 
 ### Prioritized action list

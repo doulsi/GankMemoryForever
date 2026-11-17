@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.1]
+
+### Fixed
+- Reported: killed by shaman "Levenn Bloodtusk" with no trace — `/gmf status` showed `973 msgs, 0 attackers, 37 unparsed combat-like` while the Combat Log displayed `<Name> <Spell> hit You N School.` lines: the lines reached the hooks but never parsed. The Forever combat log wraps linked words in square brackets (`[Levenn Bloodtusk] [Earth Shock] hit You ...`) and can emit irregular spacing, both of which broke the parsers. `cleanChatText` now drops all square brackets (after the timestamp strip; `[You died.]` becomes `You died.`, still matched) and collapses whitespace runs; all combat patterns use `%s+`; `resolveAttackerName` strips leftover brackets from the candidate
+- `/gmf chatlog` now defaults to the whole ring buffer (60 lines, cap raised to 100) and appends the raw pre-sanitization text (`raw: ...`) whenever it differs from the sanitized line, so the client's exact `|c`/`|H`/`|T` codes and brackets are visible in-game
+
 ## [0.2.0]
 
 ### Added
