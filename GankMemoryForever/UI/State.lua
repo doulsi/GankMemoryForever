@@ -3,7 +3,7 @@
 -- defaults.
 GMF.UI = GMF.UI or {}
 
-GMF.UI.TABS = { "overview", "kills", "deaths", "players", "zones", "classes", "export" }
+GMF.UI.TABS = { "overview", "kills", "deaths", "players", "zones", "classes", "export", "debug" }
 
 -- Multi-select filters are sets of allowed values. An EMPTY set means "no
 -- filtering" (every value passes); otherwise only listed values pass.
@@ -27,7 +27,7 @@ local VALID = {
   contexts = true,  -- table (set)
   tab = {
     overview = true, kills = true, deaths = true, players = true,
-    zones = true, classes = true, export = true,
+    zones = true, classes = true, export = true, debug = true,
   },
   sortCol = {
     t = true, name = true, class = true, faction = true, level = true,

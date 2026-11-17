@@ -8,7 +8,7 @@
 -- damaged (parsed from the message text), and honor gains signal PvP kills.
 -- Used for: killer attribution on deaths, a kill fallback when the victim's
 -- nameplate is gone (honor gain), and name enrichment when UnitName is secret.
-GMF.ChatCombat = { attackers = {}, damaged = {}, stats = { msgs = 0, secret = 0, attackers = 0, victims = 0, deaths = 0, unparsed = 0, frames = {} }, rawLog = {} }
+GMF.ChatCombat = { attackers = {}, damaged = {}, stats = { msgs = 0, secret = 0, attackers = 0, victims = 0, deaths = 0, unparsed = 0, frames = {} }, rawLog = {}, captureAll = false }
 
 -- strip WoW text formatting so the parsers see plain text: combat log lines
 -- often wrap the player name in a hyperlink (|H...|hName|h), carry color codes
@@ -234,13 +234,54 @@ function GMF.ChatCombat.onChatText(text, label)
     end
   end
   local low = text:lower()
-  if tag or looksCombatish(low) then
+  -- capture-all mode (/gmf debug all on) records every line, so the Debug tab
+  -- shows exactly what each hooked widget receives even when nothing parses
+  if tag or GMF.ChatCombat.captureAll or looksCombatish(low) then
     if not tag then st.unparsed = (st.unparsed or 0) + 1 end
     local log = GMF.ChatCombat.rawLog
+    local cap = GMF.ChatCombat.captureAll and 300 or RAWLOG_MAX
     log[#log + 1] = { label = label or "?", raw = raw, clean = text, tag = tag or "-" }
-    while #log > RAWLOG_MAX do table.remove(log, 1) end
+    while #log > cap do table.remove(log, 1) end
   end
   return tag
+end
+
+function GMF.ChatCombat.clearLog()
+  GMF.ChatCombat.rawLog = {}
+end
+
+-- full diagnostic dump (Debug tab + /gmf debug): version, capture counters,
+-- per-frame counts, hook/registration state, then every captured raw line
+function GMF.ChatCombat.debugText()
+  local st = GMF.ChatCombat.stats or {}
+  local lines = {
+    "GankMemoryForever v" .. tostring(GMF.VERSION),
+    string.format("chat hook: %d msgs (%d secret), %d attackers, %d victims, %d 'You died', %d unparsed, captureAll=%s",
+      st.msgs or 0, st.secret or 0, st.attackers or 0, st.victims or 0, st.deaths or 0, st.unparsed or 0, tostring(GMF.ChatCombat.captureAll)),
+  }
+  local frames = {}
+  for k, v in pairs(st.frames or {}) do frames[#frames + 1] = tostring(k) .. "=" .. v end
+  table.sort(frames)
+  if #frames > 0 then lines[#lines + 1] = "chat frames: " .. table.concat(frames, " ") end
+  local hooks, failed = 0, 0
+  if GMF.Events then
+    for k in pairs(GMF.Events.registration or {}) do
+      if type(k) == "string" and k:match("^hook ") then hooks = hooks + 1 end
+    end
+    for _, e in ipairs(GMF.Events.regErrors or {}) do
+      if not tostring(e):match("^CHAT_MSG_") then failed = failed + 1 end
+    end
+  end
+  lines[#lines + 1] = "hooks active: " .. hooks .. ", non-chat registration failures: " .. failed
+  local rst = GMF.Recorder and GMF.Recorder.stats or {}
+  lines[#lines + 1] = string.format("events: %d kills, %d deaths seen (%d dropped as non-PvP)",
+    rst.kills or 0, rst.deaths or 0, rst.dropped or 0)
+  lines[#lines + 1] = "--- captured chat lines (oldest first) ---"
+  for _, e in ipairs(GMF.ChatCombat.rawLog) do
+    lines[#lines + 1] = string.format("[%s] (%s) %s", tostring(e.label), tostring(e.tag), tostring(e.raw))
+  end
+  if #GMF.ChatCombat.rawLog == 0 then lines[#lines + 1] = "(buffer empty - /gmf debug all on to capture everything)" end
+  return lines
 end
 
 -- formatted view of the raw-log ring buffer for /gmf chatlog: the sanitized

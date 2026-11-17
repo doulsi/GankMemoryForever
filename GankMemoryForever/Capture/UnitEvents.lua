@@ -86,20 +86,28 @@ local function unitNameOf(unit)
   return GMF.safeName(UnitName and UnitName(unit))
 end
 
+-- tri-state: true = provably targets the player, false = provably does not,
+-- nil = unreadable (Secret UnitTarget and no can-attack proof either way)
 local function targetsPlayer(unit)
-  if not UnitTarget then return false end
+  if not UnitTarget then return nil end
   local t = UnitTarget(unit)
-  if GMF.isSecret(t) or not t then
-    -- Secret/unreadable target: a hostile unit that can attack the player is
-    -- still aggression evidence (melee range, opening strike)
+  if GMF.isSecret(t) then
+    -- Secret target: a hostile unit that can attack the player is still
+    -- aggression evidence (melee range, opening strike); otherwise unknown
     if UnitCanAttack then
       local c = UnitCanAttack(unit, "player")
       if not GMF.isSecret(c) and c then return true end
+      if GMF.isSecret(c) then return nil end
     end
-    return false
+    return nil
   end
+  if not t then return false end -- readable "no target": provably not targeting
   if UnitIsUnit then return UnitIsUnit(t, "player") == true end
   return t == "player"
+end
+
+local function isCoreUnit(u)
+  return u == "target" or u == "mouseover" or u == "focus"
 end
 
 -- UNIT_TARGET: a hostile player targeting us is an attacker
@@ -108,7 +116,7 @@ function GMF.UnitEvents.onUnitTarget(unit)
   if unit == "player" then return end
   if not (UnitExists and UnitExists(unit)) then return end
   if not isHostilePlayer(unit) then return end
-  if not targetsPlayer(unit) then return end
+  if targetsPlayer(unit) ~= true then return end -- explicit proof only here
   local name = unitNameOf(unit)
   if not name or name == "" then return end
   if GMF.ChatCombat and GMF.ChatCombat.addAttacker then GMF.ChatCombat.addAttacker(name) end
@@ -122,15 +130,21 @@ function GMF.UnitEvents.attackersTargetingPlayer()
   local out, seen = {}, {}
   if not (UnitExists and UnitName) then return out end
   for _, u in ipairs(TARGET_UNITS) do
-    if UnitExists(u) and isHostilePlayer(u) and targetsPlayer(u) then
-      -- refresh the cache with the death-time identity: a value Secret at
-      -- sighting time may be readable now, and stageEnrich then puts it on
-      -- the death event
-      if GMF.EnemyCache and GMF.EnemyCache.snapshot then GMF.EnemyCache.snapshot(u) end
-      local name = unitNameOf(u)
-      if name and name ~= "" and not seen[name] then
-        seen[name] = true
-        out[#out + 1] = name
+    if UnitExists(u) and isHostilePlayer(u) then
+      local tp = targetsPlayer(u)
+      -- a hostile player sitting on target/mouseover/focus at the death moment
+      -- is weak PvP evidence even when its target is unreadable (Secret
+      -- UnitTarget); nameplates need explicit targeting proof
+      if tp == true or (tp == nil and isCoreUnit(u)) then
+        -- refresh the cache with the death-time identity: a value Secret at
+        -- sighting time may be readable now, and stageEnrich then puts it on
+        -- the death event
+        if GMF.EnemyCache and GMF.EnemyCache.snapshot then GMF.EnemyCache.snapshot(u) end
+        local name = unitNameOf(u)
+        if name and name ~= "" and not seen[name] then
+          seen[name] = true
+          out[#out + 1] = name
+        end
       end
     end
   end

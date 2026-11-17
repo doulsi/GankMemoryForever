@@ -39,6 +39,9 @@ local handlers = {
   -- value earlier and become readable here, so remember it for the unit token
   UNIT_NAME_UPDATE = function(unit) GMF.EnemyCache.rememberUnit(unit) end,
   WHO_LIST_UPDATE = function() GMF.EnemyCache.onWhoList() end,
+  -- widgets can be created after ADDON_LOADED (e.g. a dedicated combat-log
+  -- panel): re-run the hook scan on login and periodically from OnUpdate
+  PLAYER_ENTERING_WORLD = function() pcall(GMF.Events.hookChatFrames) end,
   PLAYER_LOGIN = function()
     if GankMemoryCharDB then
       GMF.EnemyCache.prune()
@@ -253,6 +256,16 @@ function GMF.Events.init()
   end
   frame:SetScript("OnEvent", function(self, event, ...)
     dispatch(self, event, ...)
+  end)
+  -- periodic re-scan: hook any AddMessage widget created after this point
+  local rescanAcc = 0
+  frame:SetScript("OnUpdate", function(self, elapsed)
+    if type(elapsed) ~= "number" or GMF.isSecret(elapsed) then return end
+    rescanAcc = rescanAcc + elapsed
+    if rescanAcc >= 15 then
+      rescanAcc = 0
+      pcall(GMF.Events.hookChatFrames)
+    end
   end)
   -- chat-frame hooks are the working combat-chat source on the Forever client
   -- (the CHAT_MSG_* events are unknown there)

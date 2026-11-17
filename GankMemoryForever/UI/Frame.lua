@@ -398,19 +398,39 @@ function GMF.UI.refresh()
     els.overview:SetText(overviewText())
     scrollFrame:Hide()
     els.exportBox:Hide()
+    els.debugBox:Hide()
     for i = 1, MAX_COLS do headerButtons[i]:Hide() end
   elseif s.tab == "export" then
     els.overview:Hide()
     scrollFrame:Hide()
+    els.debugBox:Hide()
     for i = 1, MAX_COLS do headerButtons[i]:Hide() end
     els.exportBox:Show()
     els.exportBox:SetText(exportText())
+  elseif s.tab == "debug" then
+    els.overview:Hide()
+    scrollFrame:Hide()
+    els.exportBox:Hide()
+    for i = 1, MAX_COLS do headerButtons[i]:Hide() end
+    els.debugBox:Show()
+    els.debugBox:SetText(GMF.UI.debugText())
   else
     els.overview:Hide()
     els.exportBox:Hide()
+    els.debugBox:Hide()
     scrollFrame:Show()
     renderList(s.tab)
   end
+end
+
+-- Debug tab content: the full diagnostic dump (version, capture counters,
+-- per-frame counts, hook state, every captured raw chat line) — selectable and
+-- copyable so it can be pasted to the developer
+function GMF.UI.debugText()
+  if GMF.ChatCombat and GMF.ChatCombat.debugText then
+    return table.concat(GMF.ChatCombat.debugText(), "\n")
+  end
+  return "GMF.ChatCombat missing"
 end
 
 function GMF.UI.apply()
@@ -600,7 +620,7 @@ function GMF.UI.init()
   local labels = {
     overview = GMF.L.TAB_OVERVIEW, kills = GMF.L.TAB_KILLS, deaths = GMF.L.TAB_DEATHS,
     players = GMF.L.TAB_PLAYERS, zones = GMF.L.TAB_ZONES, classes = GMF.L.TAB_CLASSES,
-    export = GMF.L.TAB_EXPORT,
+    export = GMF.L.TAB_EXPORT, debug = GMF.L.TAB_DEBUG,
   }
   for _, id in ipairs(GMF.UI.TABS) do
     local b = themedButton(frame, 80, 20)
@@ -666,6 +686,20 @@ function GMF.UI.init()
   exportHint:SetPoint("BOTTOMLEFT", els.exportBox, "TOPLEFT", 0, 4)
   exportHint:SetText(GMF.L.EXPORT_HINT)
   exportHint:SetTextColor(unpack(THEME.dim))
+
+  -- Debug tab: copyable diagnostic dump (same box pattern as Export)
+  els.debugBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+  els.debugBox:SetMultiLine(true)
+  els.debugBox:SetPoint("TOPLEFT", frame, "TOPLEFT", 20, -(TITLE_H + 92))
+  els.debugBox:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -20, 46)
+  els.debugBox:SetAutoFocus(false)
+  els.debugBox:SetFontObject("ChatFontNormal")
+  els.debugBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+  local debugHint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  debugHint:SetPoint("BOTTOMLEFT", els.debugBox, "TOPLEFT", 0, 4)
+  debugHint:SetText(GMF.L.DEBUG_HINT)
+  debugHint:SetTextColor(unpack(THEME.dim))
+  els.debugBox:Hide()
 
   els.detail = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   els.detail:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 22)

@@ -146,3 +146,73 @@ for _, m in ipairs(WOW.chat) do
   if tostring(m):find("raw: |cffff2020|Hplayer:Levenn Bloodtusk|h", 1, true) then sawRaw = true end
 end
 ok(sawRaw, "/gmf chatlog prints the raw client codes when they differ from the sanitized line")
+
+-- v0.2.2: /gmf debug prints the full diagnostic dump (version + captured lines)
+WOW.chat = {}
+GMF.Slash.handle("debug")
+local sawDumpVer, sawDumpLine = false, false
+for _, m in ipairs(WOW.chat) do
+  local s = tostring(m)
+  if s:find("GankMemoryForever v" .. GMF.VERSION, 1, true) then sawDumpVer = true end
+  if s:find("captured chat lines", 1, true) then sawDumpLine = true end
+end
+ok(sawDumpVer and sawDumpLine, "/gmf debug prints version + capture dump to chat")
+
+-- capture-all mode records non-combat lines too; clear empties the buffer
+GMF.Slash.handle("debug all on")
+eq(GMF.ChatCombat.captureAll, true, "/gmf debug all on enables capture-all")
+local logN = #GMF.ChatCombat.rawLog
+ChatFrame2:AddMessage("Hello guild, anyone around?", 1, 1, 1)
+eq(#GMF.ChatCombat.rawLog, logN + 1, "capture-all records a plain chat line")
+GMF.Slash.handle("debug all off")
+eq(GMF.ChatCombat.captureAll, false, "/gmf debug all off disables capture-all")
+logN = #GMF.ChatCombat.rawLog
+ChatFrame2:AddMessage("Another plain line.", 1, 1, 1)
+eq(#GMF.ChatCombat.rawLog, logN, "non-combat line not recorded when capture-all is off")
+GMF.Slash.handle("debug clear")
+eq(#GMF.ChatCombat.rawLog, 0, "/gmf debug clear empties the buffer")
+
+-- the Debug tab exists and renders the dump
+ok(GMF.UI.set({ tab = "debug" }).tab == "debug", "debug tab is a valid UI tab")
+local dt = GMF.UI.debugText()
+ok(dt:find("GankMemoryForever v" .. GMF.VERSION, 1, true) ~= nil, "Debug tab text starts with the version")
+ok(dt:find("captured chat lines", 1, true) ~= nil, "Debug tab text contains the capture dump")
+GMF.UI.set({ tab = "overview" })
+
+-- a widget created AFTER addon load (e.g. a late combat-log panel) is hooked
+-- by the periodic rescan (hookChatFrames is what the rescan calls)
+local late = CreateFrame("Frame", "LateCombatPanel", UIParent)
+function late:AddMessage(msg) table.insert(WOW.chat, tostring(msg)) end
+table.insert(WOW.frames, late)
+GMF.Events.hookChatFrames()
+eq(GMF.Events.registration["hook LateCombatPanel:AddMessage"], true, "late-created AddMessage widget is hooked on rescan")
+GMF.ChatCombat.attackers = {}
+late:AddMessage("Finance Public Arcane Wrath hit You 463 Arcane.", 1, 0.82, 0)
+ok(GMF.ChatCombat.attackers["Finance Public"] ~= nil, "combat line from the late panel parses the attacker")
+
+-- tri-state targeting: a hostile player on target with a SECRET UnitTarget and
+-- no can-attack proof is still weak death evidence (core unit), while a
+-- nameplate in the same state is not
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.attackers = {}
+WOW.units = {}
+WOW.playerDead = false
+GMF.UnitEvents.onUnitHealth("player", GMF.now()) -- reset the transition guard
+WOW.units.target = {
+  name = "Finance Public", class = "Mage", race = "Human", faction = "Horde",
+  level = 40, isPlayer = true, guid = "Player-0F1N", dead = false,
+  target = { __secret = true }, -- attackPlayer unset: no can-attack proof
+}
+WOW.units["nameplate7"] = {
+  name = "Bystander", class = "Warrior", faction = "Horde", level = 30,
+  isPlayer = true, guid = "Player-0BYS", dead = false, target = { __secret = true },
+}
+WOW.playerDead = true
+GMF.UnitEvents.onUnitHealth("player", GMF.now())
+local d3 = GMF.Store.events()[#GMF.Store.events()]
+eq(d3.type, "death", "death recorded via weak core-unit evidence despite Secret UnitTarget")
+eq(d3.name, "Finance Public", "death attributed to the hostile player on target")
+eq(d3.class, "Mage", "death class from the death-time snapshot")
+local hittersHasBystander = false
+for _, h in ipairs(d3.hitters or {}) do if h == "Bystander" then hittersHasBystander = true end end
+ok(not hittersHasBystander, "nameplate with unreadable target is NOT counted as evidence")

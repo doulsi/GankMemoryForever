@@ -170,6 +170,23 @@ function GMF.Slash.handle(msg)
         GMF.print(string.format(GMF.L.MEMORY, kb))
       end
     end
+  elseif cmd == "debug" then
+    -- /gmf debug            -> print the full diagnostic dump to chat
+    -- /gmf debug all on|off -> capture EVERY hooked line (not just combat-like)
+    -- /gmf debug clear      -> empty the capture buffer
+    local a, b = string.match(rest or "", "^%s*(%S*)%s*(%S*)%s*$")
+    a = (a or ""):lower()
+    if a == "all" and (b == "on" or b == "off") then
+      GMF.ChatCombat.captureAll = (b == "on")
+      GMF.print(b == "on" and GMF.L.DEBUG_ON or GMF.L.DEBUG_OFF)
+    elseif a == "clear" then
+      if GMF.ChatCombat.clearLog then GMF.ChatCombat.clearLog() end
+      GMF.print(GMF.L.DEBUG_CLEARED)
+    else
+      for _, l in ipairs(GMF.ChatCombat.debugText and GMF.ChatCombat.debugText() or { "GMF.ChatCombat missing" }) do
+        GMF.print(l)
+      end
+    end
   elseif cmd == "chatlog" then
     -- raw (pre-sanitization) combat-looking lines the hooks saw, parsed or not
     local lines = GMF.ChatCombat.chatlog and GMF.ChatCombat.chatlog(rest) or {}
