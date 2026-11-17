@@ -22,6 +22,12 @@ local function cleanChatText(text)
   text = text:gsub("|T.-|t", "") -- icon textures
   text = text:gsub("^%[%d+:%d+:%d+%]%s*", "") -- leading [HH:MM:SS] timestamp
   text = text:gsub("^%[%d+:%d+%]%s*", "") -- leading [HH:MM] timestamp
+  -- the combat log can wrap linked names/spells in square brackets
+  -- ("[Levenn Bloodtusk] [Earth Shock] hit You ..."); drop them, then collapse
+  -- whitespace so the parsers' single-space assumptions hold ("[You died.]"
+  -- becomes "You died.", which the death pattern still matches)
+  text = text:gsub("[%[%]]", "")
+  text = text:gsub("%s+", " ")
   return (text:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 GMF.ChatCombat.cleanChatText = cleanChatText
@@ -62,29 +68,29 @@ end
 -- enUS combat text, tolerant about "hit/hits" and "for N"/"N Type" styles
 local function parseOutgoingTarget(msg)
   if type(msg) ~= "string" then return nil end
-  local vic = msg:match("^You [Hh]its? (.+) for")
-      or msg:match("^You [Hh]its? (.+) %d")
-      or msg:match("^You [Cc]rits? (.+) for")
-      or msg:match("^You [Cc]rits? (.+) %d")
-      or msg:match("^Your .- [Hh]its? (.+) for")
-      or msg:match("^Your .- [Hh]its? (.+) %d")
-      or msg:match("^Your .- [Cc]rits? (.+) for")
-      or msg:match("^Your .- [Cc]rits? (.+) %d")
-      or msg:match("^Your .- [Dd]amaged (.+) %d")
-      or msg:match("^(.+) suffers %d+ .- from [Yy]our")
+  local vic = msg:match("^You%s+[Hh]its?%s+(.+) for")
+      or msg:match("^You%s+[Hh]its?%s+(.+) %d")
+      or msg:match("^You%s+[Cc]rits?%s+(.+) for")
+      or msg:match("^You%s+[Cc]rits?%s+(.+) %d")
+      or msg:match("^Your%s+.-%s+[Hh]its?%s+(.+) for")
+      or msg:match("^Your%s+.-%s+[Hh]its?%s+(.+) %d")
+      or msg:match("^Your%s+.-%s+[Cc]rits?%s+(.+) for")
+      or msg:match("^Your%s+.-%s+[Cc]rits?%s+(.+) %d")
+      or msg:match("^Your%s+.-%s+[Dd]amaged%s+(.+) %d")
+      or msg:match("^(.+)%s+suffers%s+%d+%s+.-%s+from%s+[Yy]our")
   if vic then return vic end
   -- prefix-tolerant fallback (timestamp/tag before "You"/"Your ..."): locate
   -- the verb anywhere, but only when what precedes it is our own action
-  local s = msg:find(" [Hh]its? ") or msg:find(" [Cc]rits? ") or msg:find(" [Dd]amaged ")
+  local s = msg:find("%s+[Hh]its?%s+") or msg:find("%s+[Cc]rits?%s+") or msg:find("%s+[Dd]amaged%s+")
   if s then
     local head = msg:sub(1, s - 1)
     if head:find("[Yy]ou") then
       local rest = msg:sub(s)
-      vic = rest:match("^ [Hh]its? (.+) for")
-          or rest:match("^ [Hh]its? (.+) %d")
-          or rest:match("^ [Cc]rits? (.+) for")
-          or rest:match("^ [Cc]rits? (.+) %d")
-          or rest:match("^ [Dd]amaged (.+) %d")
+      vic = rest:match("^%s+[Hh]its?%s+(.+) for")
+          or rest:match("^%s+[Hh]its?%s+(.+) %d")
+          or rest:match("^%s+[Cc]rits?%s+(.+) for")
+          or rest:match("^%s+[Cc]rits?%s+(.+) %d")
+          or rest:match("^%s+[Dd]amaged%s+(.+) %d")
     end
   end
   return vic
@@ -97,8 +103,9 @@ end
 -- pseudos are at most two words, e.g. "Quatre Fromag")
 local function resolveAttackerName(cand)
   if type(cand) ~= "string" or cand == "" then return nil end
-  cand = cand:gsub("%s+$", ""):gsub(" Melee$", "")
+  cand = cand:gsub("%s+$", ""):gsub("%s+Melee$", "")
   cand = cand:gsub("^(%[[^%]]*%]%s*)+", "") -- leading timestamp/tag brackets
+  cand = cand:gsub("[%[%]]", "") -- any brackets left around linked words
   local best, bestLen = nil, 0
   local function check(n)
     if type(n) == "string" and #n > bestLen
@@ -122,9 +129,9 @@ end
 
 -- verbs that make a combat line name the attacker (Lua patterns have no
 -- alternation, so each verb is tried in turn)
-local IN_VERBS = { " [Hh]its? [Yy]ou", " [Cc]rits? [Yy]ou", " [Dd]amaged [Yy]ou",
-  " [Mm]issed [Yy]ou", " [Dd]odged [Yy]ou", " [Pp]arried [Yy]ou",
-  " [Bb]locked [Yy]ou", " [Ee]vaded [Yy]ou" }
+local IN_VERBS = { "%s+[Hh]its?%s+[Yy]ou", "%s+[Cc]rits?%s+[Yy]ou", "%s+[Dd]amaged%s+[Yy]ou",
+  "%s+[Mm]issed%s+[Yy]ou", "%s+[Dd]odged%s+[Yy]ou", "%s+[Pp]arried%s+[Yy]ou",
+  "%s+[Bb]locked%s+[Yy]ou", "%s+[Ee]vaded%s+[Yy]ou" }
 
 -- fallback when the sender arg is missing/secret. Possessive forms are
 -- unambiguous ("Tror Racha's Aimed Shot hits you ...", "You suffer N ... from
@@ -133,18 +140,18 @@ local IN_VERBS = { " [Hh]its? [Yy]ou", " [Cc]rits? [Yy]ou", " [Dd]amaged [Yy]ou"
 -- where the name is resolved against known enemies so the spell word is dropped
 local function parseIncomingAttacker(msg)
   if type(msg) ~= "string" then return nil end
-  local poss = msg:match("^([^']+)'s .-[Hh]its? [Yy]ou")
-      or msg:match("^([^']+)'s .-[Cc]rits? [Yy]ou")
-      or msg:match("^([^']+)'s .-[Dd]amaged [Yy]ou")
-      or msg:match("^([^']+)'s .-[Mm]issed [Yy]ou")
-      or msg:match("^You [Ss]uffers? %d+ .- from ([^']+)'s .-%.$")
+  local poss = msg:match("^([^']+)'s%s+.-%s+[Hh]its?%s+[Yy]ou")
+      or msg:match("^([^']+)'s%s+.-%s+[Cc]rits?%s+[Yy]ou")
+      or msg:match("^([^']+)'s%s+.-%s+[Dd]amaged%s+[Yy]ou")
+      or msg:match("^([^']+)'s%s+.-%s+[Mm]issed%s+[Yy]ou")
+      or msg:match("^You%s+[Ss]uffers?%s+%d+%s+.-%s+from%s+([^']+)'s%s+.-%.$")
   if poss then return poss end
   -- a death message names the killer outright
-  local slain = msg:match("[Ss]lain by ([^%.]+)") or msg:match("[Kk]illed by ([^%.]+)")
+  local slain = msg:match("[Ss]lain%s+by%s+([^%.]+)") or msg:match("[Kk]illed%s+by%s+([^%.]+)")
   if slain then return (slain:gsub("^%s+", ""):gsub("%s+$", "")) end
   local cand
   for _, v in ipairs(IN_VERBS) do
-    cand = msg:match("^(.+)" .. v) -- anchored: name is everything before the verb
+    cand = msg:match("^(.+%S)" .. v) -- anchored: name is everything before the verb
     if cand then break end
   end
   if not cand then
@@ -177,7 +184,7 @@ end
 -- ring buffer of the last combat-looking lines seen by the hooks (parsed or
 -- not), so /gmf chatlog shows exactly what the client emits when a parse
 -- ever misses; raw text is kept pre-sanitization for diagnosis
-local RAWLOG_MAX = 60
+local RAWLOG_MAX = 100
 
 local function looksCombatish(lower)
   return lower:find("hit") or lower:find("crit") or lower:find("damag")
@@ -204,7 +211,7 @@ function GMF.ChatCombat.onChatText(text, label)
   local tag
   -- "[You died.]" / "You have died." in the combat log: belt-and-braces death
   -- detection in case PLAYER_DEAD is ever refused (guarded against doubles)
-  if text:match("[Yy]ou [Dd]ied%.?%]?$") or text:match("[Yy]ou [Hh]ave [Dd]ied%.?%]?$") then
+  if text:match("[Yy]ou%s+[Dd]ied%.?%]?$") or text:match("[Yy]ou%s+[Hh]ave%s+[Dd]ied%.?%]?$") then
     st.deaths = (st.deaths or 0) + 1
     tag = "death"
     if GMF.UnitEvents and GMF.UnitEvents.onPlayerDead then GMF.UnitEvents.onPlayerDead() end
@@ -220,7 +227,7 @@ function GMF.ChatCombat.onChatText(text, label)
         st.victims = (st.victims or 0) + 1
         touch(GMF.ChatCombat.damaged, vic)
         tag = "victim"
-      elseif text:match("^You have been awarded %d+ honor") then
+      elseif text:match("^You%s+have%s+been%s+awarded%s+%d+%s+honor") then
         GMF.ChatCombat.onHonor()
         tag = "honor"
       end
@@ -236,14 +243,18 @@ function GMF.ChatCombat.onChatText(text, label)
   return tag
 end
 
--- formatted view of the raw-log ring buffer for /gmf chatlog
+-- formatted view of the raw-log ring buffer for /gmf chatlog: the sanitized
+-- line the parsers saw, plus the raw pre-sanitization text when it differs
+-- (shows the client's actual |c/|H/|T codes and brackets)
 function GMF.ChatCombat.chatlog(n)
-  n = tonumber(n) or 20
+  n = tonumber(n) or 60
   local log = GMF.ChatCombat.rawLog
   local out = {}
   for i = math.max(1, #log - n + 1), #log do
     local e = log[i]
-    out[#out + 1] = string.format("[%s] (%s) %s", tostring(e.label), tostring(e.tag), tostring(e.clean))
+    local line = string.format("[%s] (%s) %s", tostring(e.label), tostring(e.tag), tostring(e.clean))
+    if e.raw and e.raw ~= e.clean then line = line .. "  raw: " .. tostring(e.raw) end
+    out[#out + 1] = line
   end
   return out
 end

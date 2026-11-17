@@ -23,7 +23,8 @@ eq(GMF.ChatCombat.cleanChatText("[14:22:01] |cffff2020Carol Jr|r Melee hit You 9
   "Carol Jr Melee hit You 98 Physical.", "timestamp + color codes stripped")
 eq(GMF.ChatCombat.cleanChatText("|TInterface\\Icons\\spell:0|t |Hplayer:Carol Jr|h|cffff2020Carol Jr|r|h Sinister Strike hit You 136 Physical."),
   "Carol Jr Sinister Strike hit You 136 Physical.", "icon + link + nested color stripped")
-eq(GMF.ChatCombat.cleanChatText("[You died.]"), "[You died.]", "bracketed system text is preserved")
+eq(GMF.ChatCombat.cleanChatText("[You died.]"), "You died.", "brackets stripped; the death pattern still matches 'You died.'")
+eq(GMF.ChatCombat.cleanChatText("Levenn  Bloodtusk   hit  You  503 Nature."), "Levenn Bloodtusk hit You 503 Nature.", "irregular whitespace collapsed")
 
 -- the combat log can be a plain (non-ChatFrame) panel: its AddMessage is hooked too
 eq(GMF.Events.registration["hook CombatLogPanel:AddMessage"], true, "non-ChatFrame panel with AddMessage is hooked")
@@ -122,3 +123,26 @@ ChatFrame2:AddMessage("[14:22:05] [You died.]", 1, 0.2, 0.2)
 local d2 = GMF.Store.events()[#GMF.Store.events()]
 eq(d2.type, "death", "timestamp-prefixed '[You died.]' records the death")
 eq(d2.name, "Carol Jr", "death attributed to the parsed attacker")
+
+-- v0.2.1: linked name+spell wrapped in square brackets, as the Forever combat
+-- log emits them, must still parse (reported: death by shaman "Levenn
+-- Bloodtusk" left 0 attackers / 37 unparsed lines)
+GMF.ChatCombat.attackers = {}
+GMF.ChatCombat.damaged = {}
+ChatFrame2:AddMessage("|cffff2020|Hplayer:Levenn Bloodtusk|h[|cffff2020Levenn Bloodtusk|r]|h |Hspell:403|h[|cffffff00Earth Shock|r]|h hit You 503 Nature. (Critical)", 1, 0.82, 0)
+ok(GMF.ChatCombat.attackers["Levenn Bloodtusk"] ~= nil, "attacker parsed from bracketed link-wrapped name+spell")
+ChatFrame2:AddMessage("[Levenn Bloodtusk] [Flame Shock] damaged You 31 Fire.", 1, 0.82, 0)
+ok(GMF.ChatCombat.attackers["Levenn Bloodtusk"] ~= nil, "'damaged You' parsed with bracketed words")
+ChatFrame2:AddMessage("Levenn  Bloodtusk  Stormstrike  hit  You  108  Physical.", 1, 0.82, 0)
+ok(GMF.ChatCombat.attackers["Levenn Bloodtusk"] ~= nil, "attacker parsed despite irregular spacing")
+ChatFrame2:AddMessage("[Your] Fireball hit [Kazaka Kazaka] 120 Fire.", 1, 0.82, 0)
+eq(GMF.ChatCombat.lastDamaged(10), "Kazaka Kazaka", "victim parsed from a bracketed outgoing line")
+
+-- /gmf chatlog shows the raw pre-sanitization text when it differs
+WOW.chat = {}
+GMF.Slash.handle("chatlog 60")
+local sawRaw = false
+for _, m in ipairs(WOW.chat) do
+  if tostring(m):find("raw: |cffff2020|Hplayer:Levenn Bloodtusk|h", 1, true) then sawRaw = true end
+end
+ok(sawRaw, "/gmf chatlog prints the raw client codes when they differ from the sanitized line")
