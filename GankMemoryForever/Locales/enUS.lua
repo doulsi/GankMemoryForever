@@ -2,7 +2,7 @@
 -- GMF.now/GMF.date, the GMF.recordEvent entry point, error ring buffer)
 -- and the enUS locale strings.
 GMF = GMF or {}
-GMF.VERSION = "0.2.1"
+GMF.VERSION = "0.2.2"
 GMF.ADDON_NAME = "GankMemoryForever"
 GMF.ICON = "Interface\\Icons\\INV_Sword_04"
 
@@ -63,9 +63,14 @@ end
 GMF.L = {
   LOADED = "GankMemoryForever v%s loaded. Type /gmf to open the window.",
   VERSION_LINE = "GankMemoryForever v%s (toc: %s). /gmf status for capture state, /gmf chatlog for raw combat lines.",
-  USAGE = "Usage: /gmf [show|hide|stats|list|export|status|errors|chatlog [n]|version|reset|test kill|death <name> [class]]",
+  USAGE = "Usage: /gmf [show|hide|stats|list|export|status|errors|chatlog [n]|debug [all on|off|clear]|version|reset|test kill|death <name> [class]]",
   CHATLOG_HEADER = "Last %d chat lines seen by the AddMessage hooks (oldest first):",
   CHATLOG_EMPTY = "No chat lines captured by the hooks yet.",
+  TAB_DEBUG = "Debug",
+  DEBUG_HINT = "Select all, copy, and paste this to the developer. /gmf debug all on records EVERY hooked line.",
+  DEBUG_ON = "capture-all mode ON: every hooked chat line is recorded (buffer 300)",
+  DEBUG_OFF = "capture-all mode OFF: only combat-looking lines are recorded",
+  DEBUG_CLEARED = "chat capture buffer cleared.",
   ERRORS = "Last %d GankMemoryForever errors (oldest first):",
   NO_ERRORS = "No GankMemoryForever errors recorded.",
   TEST_USAGE = "Usage: /gmf test kill <name> [class]  |  /gmf test death <name[, name2, ...]> [class]",
