@@ -68,7 +68,7 @@ ok(tagged, "raw log keeps the sanitized line with its parse tag")
 
 -- a combat-looking line that parses to nothing is counted as unparsed
 local unparsedBefore = st.unparsed or 0
-ChatFrame2:AddMessage("Something weird hit happened here.", 1, 1, 1)
+ChatFrame2:AddMessage("Something weird you should not see hit happened.", 1, 1, 1)
 eq(st.unparsed, unparsedBefore + 1, "unparsed combat-like line counted")
 eq(GMF.ChatCombat.rawLog[#GMF.ChatCombat.rawLog].tag, "-", "unparsed line stored with tag '-'")
 
@@ -328,3 +328,63 @@ ok(type(GMF.L.HELP_EXPORT) == "string" and GMF.L.HELP_EXPORT:find("/gmf export",
 ok(type(GMF.L.HELP_DEBUG) == "string" and GMF.L.HELP_DEBUG:find("Debug", 1, true) ~= nil, "overview help mentions the Debug tab")
 GMF.UI.set({ tab = "overview" })
 eq(GMF.UI.state.tab, "overview", "overview tab selectable")
+
+-- v0.2.6: file export via SavedVariables (/gmf export file, /gmf debug file)
+GankMemoryDB = nil
+GMF.Slash.handle("test kill Filetest Priest")
+GMF.Slash.handle("export file")
+ok(type(GankMemoryDB) == "table" and type(GankMemoryDB.GMF_EXPORT) == "string", "/gmf export file writes GMF_EXPORT into SavedVariables")
+ok(GankMemoryDB.GMF_EXPORT:find("Filetest", 1, true) ~= nil, "GMF_EXPORT contains the events")
+GMF.Slash.handle("debug file")
+ok(type(GankMemoryDB.GMF_DEBUG) == "string" and GankMemoryDB.GMF_DEBUG:find("GankMemoryForever v" .. GMF.VERSION, 1, true) ~= nil, "/gmf debug file writes GMF_DEBUG with the version header")
+local savedMsg = false
+for _, m in ipairs(WOW.chat) do
+  if tostring(m):find("SavedVariables", 1, true) then savedMsg = true end
+end
+ok(savedMsg, "file export prints the SavedVariables path hint to chat")
+
+-- v0.2.6: tooltip widgets are not hooked for AddLine (they flooded the buffer)
+local tip = CreateFrame("Frame", "SomeTooltip", UIParent)
+function tip:AddLine(msg) end
+function tip:AddMessage(msg) end
+GMF.Events.hookChatFrames()
+eq(GMF.Events.registration["hook SomeTooltip:AddLine"], nil, "tooltip AddLine is NOT hooked")
+eq(GMF.Events.registration["hook SomeTooltip:AddMessage"], true, "tooltip AddMessage is still hooked")
+
+-- v0.2.6: Secret combat lines are counted per frame and timestamped
+GMF.ChatCombat.stats = { msgs = 0, secret = 0, attackers = 0, victims = 0, deaths = 0, unparsed = 0, frames = {}, framesSecret = {}, lastSecret = 0 }
+ChatFrame2:AddMessage({ __secret = true }, 1, 0, 0)
+eq(GMF.ChatCombat.stats.secret, 1, "secret line counted")
+eq(GMF.ChatCombat.stats.framesSecret["hook ChatFrame2:AddMessage"], 1, "secret counted per frame")
+ok(GMF.ChatCombat.stats.lastSecret > 0, "lastSecret timestamp set")
+
+-- a death during recent secret chat activity is kept even with no named
+-- evidence (combat lines arrive as Secret on this client)
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.attackers = {}
+WOW.units = {}
+WOW.playerDead = false
+GMF.UnitEvents.onUnitHealth("player", GMF.now())
+WOW.playerDead = true
+GMF.UnitEvents.onUnitHealth("player", GMF.now())
+local dSec = GMF.Store.events()[#GMF.Store.events()]
+eq(dSec.type, "death", "death kept on secret-combat evidence alone")
+
+-- nearby hostile players with UNREADABLE targeting are last-resort evidence;
+-- a readable 'not targeting you' is not
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.stats.lastSecret = 0
+GMF.ChatCombat.attackers = {}
+WOW.units = {}
+WOW.playerDead = false
+GMF.UnitEvents.onUnitHealth("player", GMF.now())
+WOW.units["nameplate2"] = { name = "Unreadable Ganker", class = "Rogue", faction = "Horde", level = 30, isPlayer = true, guid = "Player-0XX", dead = false, target = { __secret = true } }
+WOW.units["nameplate5"] = { name = "Innocent Bystander", class = "Mage", faction = "Horde", level = 30, isPlayer = true, guid = "Player-0YY", dead = false, target = "someoneelse" }
+WOW.playerDead = true
+GMF.UnitEvents.onUnitHealth("player", GMF.now())
+local dNb = GMF.Store.events()[#GMF.Store.events()]
+eq(dNb.type, "death", "death kept via unreadable-targeting nameplate")
+local nbNames = {}
+for _, h in ipairs(dNb.hitters or {}) do nbNames[h] = true end
+ok(nbNames["Unreadable Ganker"] == true, "unreadable-target nameplate counted as hitter")
+ok(nbNames["Innocent Bystander"] == nil, "readable not-targeting nameplate excluded")

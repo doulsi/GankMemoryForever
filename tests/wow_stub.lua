@@ -47,8 +47,9 @@ function WOW.reset()
   if GMF and GMF.ChatCombat then
     GMF.ChatCombat.attackers = {}
     GMF.ChatCombat.damaged = {}
-    GMF.ChatCombat.stats = { msgs = 0, secret = 0, attackers = 0, victims = 0, deaths = 0, unparsed = 0, frames = {} }
+    GMF.ChatCombat.stats = { msgs = 0, secret = 0, attackers = 0, victims = 0, deaths = 0, unparsed = 0, frames = {}, framesSecret = {}, lastSecret = 0 }
     GMF.ChatCombat.rawLog = {}
+    GMF.ChatCombat.captureAll = false
   end
   if GMF and GMF.UI and GMF.UI.resetState then GMF.UI.resetState() end
   WOW.makeChatFrames() -- fresh chat-frame widgets (and WOW.frames entries)

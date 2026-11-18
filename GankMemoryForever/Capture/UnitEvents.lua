@@ -151,6 +151,27 @@ function GMF.UnitEvents.attackersTargetingPlayer()
   return out
 end
 
+-- last-resort evidence at the death moment: hostile players on visible unit
+-- tokens whose targeting is UNREADABLE (Secret UnitTarget). A readable
+-- "not targeting you" excludes them; nameplates are in range by definition.
+function GMF.UnitEvents.nearbyHostilePlayers(limit)
+  local out, seen = {}, {}
+  if not (UnitExists and UnitName) then return out end
+  limit = limit or 3
+  for _, u in ipairs(TARGET_UNITS) do
+    if UnitExists(u) and isHostilePlayer(u) and targetsPlayer(u) == nil then
+      if GMF.EnemyCache and GMF.EnemyCache.snapshot then GMF.EnemyCache.snapshot(u) end
+      local name = unitNameOf(u)
+      if name and name ~= "" and not seen[name] then
+        seen[name] = true
+        out[#out + 1] = name
+        if #out >= limit then break end
+      end
+    end
+  end
+  return out
+end
+
 -- combat-log attribution is impossible on Forever, but the combat chat
 -- messages tell us who damaged us last; the killer pseudo goes into name so
 -- the death row, search, players and export all show who killed us. Class/
@@ -162,6 +183,9 @@ local function recordDeath(t)
   -- gap in the attribution window): enemies still targeting us at the death
   -- moment are PvP evidence too and join the attacker map
   local targeting = GMF.UnitEvents.attackersTargetingPlayer()
+  if #targeting == 0 then
+    targeting = GMF.UnitEvents.nearbyHostilePlayers(3)
+  end
   if #targeting > 0 then
     hitters = hitters or {}
     local seen = {}
@@ -176,7 +200,11 @@ local function recordDeath(t)
     if not killer then killer = targeting[#targeting] end
   end
   local name = killer or (hitters and hitters[1]) or nil
-  GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
+  -- combat-log lines can arrive as Secret values (unreadable): recent secret
+  -- chat activity within the attribution window still proves the death is PvP
+  local cs = GMF.ChatCombat and GMF.ChatCombat.stats
+  local secretCombat = cs and cs.lastSecret and cs.lastSecret > 0 and (t - cs.lastSecret <= 30) and true or nil
+  GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters, secretCombat = secretCombat })
 end
 
 function GMF.UnitEvents.onUnitHealth(unit, t)

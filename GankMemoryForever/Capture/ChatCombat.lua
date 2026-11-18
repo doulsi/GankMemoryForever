@@ -8,7 +8,7 @@
 -- damaged (parsed from the message text), and honor gains signal PvP kills.
 -- Used for: killer attribution on deaths, a kill fallback when the victim's
 -- nameplate is gone (honor gain), and name enrichment when UnitName is secret.
-GMF.ChatCombat = { attackers = {}, damaged = {}, stats = { msgs = 0, secret = 0, attackers = 0, victims = 0, deaths = 0, unparsed = 0, frames = {} }, rawLog = {}, captureAll = false }
+GMF.ChatCombat = { attackers = {}, damaged = {}, stats = { msgs = 0, secret = 0, attackers = 0, victims = 0, deaths = 0, unparsed = 0, frames = {}, framesSecret = {}, lastSecret = 0 }, rawLog = {}, captureAll = false }
 
 -- strip WoW text formatting so the parsers see plain text: combat log lines
 -- often wrap the player name in a hyperlink (|H...|hName|h), carry color codes
@@ -195,21 +195,28 @@ end
 -- ever misses; raw text is kept pre-sanitization for diagnosis
 local RAWLOG_MAX = 100
 
+-- combat-looking = mentions you (the combat log addresses the player) or a
+-- death/honor keyword; tooltip/system text without "you" stays out of the
+-- debug buffer
 local function looksCombatish(lower)
-  return lower:find("hit") or lower:find("crit") or lower:find("damag")
-      or lower:find("died") or lower:find("slain") or lower:find("killed")
-      or lower:find("honor") or lower:find("suffer") or lower:find("miss")
-      or lower:find("dodg") or lower:find("parr") or lower:find("block")
-      or lower:find("evad")
+  return lower:find("you") or lower:find("died") or lower:find("slain")
+      or lower:find("killed") or lower:find("honor") or lower:find("awarded")
+      or lower:find("suffer")
 end
 
 function GMF.ChatCombat.onChatText(text, label)
   local st = GMF.ChatCombat.stats
   if GMF.isSecret(text) then
-    -- the client can hand combat-log text to AddMessage as a Secret value:
-    -- unreadable, but count it so /gmf status shows the channel is alive
+    -- the client hands combat-log text to AddMessage as a Secret value on some
+    -- widgets: unreadable, but count it (per frame + a timestamp) so /gmf
+    -- status shows the channel is alive and a death during secret activity is
+    -- still PvP evidence
     st.secret = (st.secret or 0) + 1
-    if label then st.frames[label] = (st.frames[label] or 0) + 1 end
+    st.lastSecret = GMF.now()
+    if label then
+      st.frames[label] = (st.frames[label] or 0) + 1
+      st.framesSecret[label] = (st.framesSecret[label] or 0) + 1
+    end
     return "secret"
   end
   if type(text) ~= "string" then return nil end
@@ -287,6 +294,10 @@ function GMF.ChatCombat.debugText()
   for k, v in pairs(st.frames or {}) do frames[#frames + 1] = tostring(k) .. "=" .. v end
   table.sort(frames)
   if #frames > 0 then lines[#lines + 1] = "chat frames: " .. table.concat(frames, " ") end
+  local secFrames = {}
+  for k, v in pairs(st.framesSecret or {}) do secFrames[#secFrames + 1] = tostring(k) .. "=" .. v end
+  table.sort(secFrames)
+  if #secFrames > 0 then lines[#lines + 1] = "secret lines per frame: " .. table.concat(secFrames, " ") end
   local hooks, failed = 0, 0
   if GMF.Events then
     for k in pairs(GMF.Events.registration or {}) do

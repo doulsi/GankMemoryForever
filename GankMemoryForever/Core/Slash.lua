@@ -86,12 +86,17 @@ function GMF.Slash.handle(msg)
   elseif cmd == "list" then
     GMF.UI.printList(10)
   elseif cmd == "export" then
-    GMF.UI.set({ visible = true, tab = "export" })
-    -- also print the export to chat, where it can be selected and copied
-    -- straight from the chat log (the window's Export tab shows the same text)
-    if GMF.UI.exportText then
-      for line in (GMF.UI.exportText() .. "\n"):gmatch("(.-)\n") do
-        GMF.print(line)
+    if (rest or ""):match("^%s*file") then
+      -- file export: write into SavedVariables (the on-disk file the user shares)
+      GMF.saveToFile("GMF_EXPORT", GMF.UI.exportText and GMF.UI.exportText() or "")
+    else
+      GMF.UI.set({ visible = true, tab = "export" })
+      -- also print the export to chat, where it can be selected and copied
+      -- straight from the chat log (the window's Export tab shows the same text)
+      if GMF.UI.exportText then
+        for line in (GMF.UI.exportText() .. "\n"):gmatch("(.-)\n") do
+          GMF.print(line)
+        end
       end
     end
   elseif cmd == "version" then
@@ -141,6 +146,10 @@ function GMF.Slash.handle(msg)
     for k, v in pairs(cs0.frames or {}) do frameCounts[#frameCounts + 1] = tostring(k) .. "=" .. v end
     table.sort(frameCounts)
     if #frameCounts > 0 then GMF.print("chat frames: " .. table.concat(frameCounts, " ")) end
+    local secCounts = {}
+    for k, v in pairs(cs0.framesSecret or {}) do secCounts[#secCounts + 1] = tostring(k) .. "=" .. v end
+    table.sort(secCounts)
+    if #secCounts > 0 then GMF.print("secret lines per frame: " .. table.concat(secCounts, " ")) end
     local function liveProbe(unit)
       if not (UnitExists and UnitExists(unit)) then return "none" end
       local function field(label, v)
@@ -186,6 +195,8 @@ function GMF.Slash.handle(msg)
     if a == "all" and (b == "on" or b == "off") then
       GMF.ChatCombat.captureAll = (b == "on")
       GMF.print(b == "on" and GMF.L.DEBUG_ON or GMF.L.DEBUG_OFF)
+    elseif a == "file" then
+      GMF.saveToFile("GMF_DEBUG", table.concat(GMF.ChatCombat.debugText and GMF.ChatCombat.debugText() or { "GMF.ChatCombat missing" }, "\n"))
     elseif a == "clear" then
       if GMF.ChatCombat.clearLog then GMF.ChatCombat.clearLog() end
       GMF.print(GMF.L.DEBUG_CLEARED)

@@ -171,7 +171,9 @@ function GMF.Events.hookChatFrames()
         anon = anon + 1
         add(f, base, "AddMessage")
       end
-      if type(f.AddLine) == "function" then
+      -- AddLine too, but NOT on tooltips: GameTooltip/ShoppingTooltip flood
+      -- thousands of item-description lines into the capture buffer
+      if type(f.AddLine) == "function" and not base:find("[Tt]ooltip") then
         anon = anon + 1
         add(f, base, "AddLine")
       end

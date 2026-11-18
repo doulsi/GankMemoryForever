@@ -51,6 +51,17 @@ function GMF.date(fmt, t)
   return tostring(t)
 end
 
+-- Write a text into the addon's SavedVariables so it lands in the on-disk file
+-- WTF\SavedVariables\GankMemoryForever.lua — a real file the user can open,
+-- copy from, or attach/share (the game itself offers no file picker to addons)
+function GMF.saveToFile(key, text)
+  if type(GankMemoryDB) ~= "table" then GankMemoryDB = {} end
+  if type(text) ~= "string" then text = tostring(text) end
+  if #text > 200000 then text = text:sub(1, 200000) .. "\n... (truncated at 200000 chars)" end
+  GankMemoryDB[key] = text
+  GMF.print(string.format(GMF.L.FILE_SAVED, key, key))
+end
+
 -- ring buffer of the last errors caught by the addon, dumped with /gmf errors
 GMF.errors = {}
 local ERROR_LOG_MAX = 20
@@ -63,7 +74,7 @@ end
 GMF.L = {
   LOADED = "GankMemoryForever v%s loaded. Type /gmf to open the window.",
   VERSION_LINE = "GankMemoryForever v%s (toc: %s). /gmf status for capture state, /gmf chatlog for raw combat lines.",
-  USAGE = "Usage: /gmf [show|hide|stats|list|export|status|errors|chatlog [n]|debug [all on|off|clear]|version|reset|test kill|death <name> [class]]",
+  USAGE = "Usage: /gmf [show|hide|stats|list|export [file]|status|errors|chatlog [n]|debug [all on|off|clear|file]|version|reset|test kill|death <name> [class]]",
   CHATLOG_HEADER = "Last %d chat lines seen by the AddMessage hooks (oldest first):",
   CHATLOG_EMPTY = "No chat lines captured by the hooks yet.",
   TAB_DEBUG = "Debug",
@@ -93,8 +104,9 @@ GMF.L = {
   SHOWING = "Showing %d of %d",
   MEMORY = "addon memory: %.1f KB",
   EMPTY = "No records yet. Go get some PvP action!",
-  HELP_EXPORT = "Export the log: type /gmf export - it prints to chat, select and copy it there (or use the Export tab).",
-  HELP_DEBUG = "Share capture data with the developer: /gmf debug all on, fight, then copy the Debug tab (or /gmf debug).",
+  HELP_EXPORT = "Export the log: /gmf export prints it to chat, or /gmf export file writes it into the SavedVariables file (WTF\\SavedVariables\\GankMemoryForever.lua) - attach that file.",
+  HELP_DEBUG = "Share capture data: /gmf debug all on, fight, then /gmf debug file (SavedVariables) or copy the Debug tab.",
+  FILE_SAVED = "Written to the SavedVariables file as %s. Open <WoW folder>\\WTF\\SavedVariables\\GankMemoryForever.lua (maybe under _classic_/_retail_ etc.), copy the %s = \"...\" line - or attach the whole file.",
   HELP_TABS = "Tabs: Kills/Deaths = your events (click a row for details). Players/Zones/Classes = stats. Search + Faction/Class/Where filters above.",
   UNKNOWN = "Unknown",
   DETAIL_PLAYER = "%s - %s %s L%s - K:%d D:%d K/D:%s",

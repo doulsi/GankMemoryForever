@@ -101,7 +101,8 @@ function GMF.Recorder.record(ctx)
   elseif ctx.type == "death" then st.deaths = (st.deaths or 0) + 1 end
   if ctx.context == "instance" then return false end
   if ctx.type == "death" and ctx.context == "world"
-     and not ctx.killer and not (ctx.hitters and #ctx.hitters > 0) then
+     and not ctx.killer and not (ctx.hitters and #ctx.hitters > 0)
+     and not ctx.secretCombat then
     st.dropped = (st.dropped or 0) + 1 -- visible in /gmf status for debugging
     return false
   end
