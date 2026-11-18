@@ -71,7 +71,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Decision:** explicit lifecycle with `Schema.migrate` as the single entry point and caps enforced in exactly two places (`addEvent`, `prune`).
 - **Risk:** low. **Tests:** `tests/test_store.lua` (cap, LRU prune of players, migration of a corrupt DB via `Store.init` on fresh globals, reset).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.3)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.4)
+
+- v0.2.4: attacker/victim names are guarded — `touch()` rejects candidates with >3 words / >40 chars, so a misparsed system sentence can never become a pseudo; `slain/killed by X` must be an anchored death message; honor awards match capital-H `Honor.`. `/gmf export` prints the export to chat (copy from the chat log) in addition to the Export tab; tab hint lines only show on their own tab.
 
 - v0.2.3: `You killed X.` / `You have slain X.` chat lines record the kill with the victim name immediately; the store dedupe **merges** missing identity fields into an earlier duplicate instead of dropping the richer capture (chat kill first + unit-token kill with class/level second combine); `/who` answers retroactively fill class/race/level on that name's events from the last 5 min (`Store.enrichRecent`); the hook scan also covers `AddLine`.
 

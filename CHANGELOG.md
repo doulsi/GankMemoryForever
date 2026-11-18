@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.4]
+
+### Fixed
+- Reported: killed by "Sysstem Bolag" but the death was recorded with the name of a Drain Soul system sentence and no class/faction/level. Hardening: `touch()` now rejects any candidate name with more than 3 words / 40 chars (a whole system sentence can never be stored as an attacker/victim name again), and `slain/killed by X` patterns are anchored death messages (`You have been slain by X.`) whose capture goes through the name resolver
+- `You have been awarded 1 Honor.` (capital H) was not matched by the honor pattern — now `[Hh]onor`, so the honor kill-fallback fires for the client's actual wording
+- The Export/Debug hint lines were always visible and overlapped the list rows on every other tab; they now show only on their own tab
+- `/gmf export` now also prints the export text line by line to the chat log, so it can be selected and copied from there directly (the window's Export tab shows the same text); `GMF.UI.exportText` is exposed
+
 ## [0.2.3]
 
 ### Fixed
