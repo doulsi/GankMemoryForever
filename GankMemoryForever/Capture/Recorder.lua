@@ -56,6 +56,18 @@ local function stagePlace(ctx)
   ctx.context = GMF.Recorder.context()
   -- a secret name cannot be compared, printed or used as a table key
   ctx.name = GMF.safeName(ctx.name)
+  -- defense in depth: a misparsed sentence must never become an event name
+  if GMF.Store and GMF.Store.badName then
+    if GMF.Store.badName(ctx.name) then ctx.name = nil end
+    if GMF.Store.badName(ctx.killer) then ctx.killer = nil end
+    if type(ctx.hitters) == "table" then
+      local clean = {}
+      for _, h in ipairs(ctx.hitters) do
+        if not GMF.Store.badName(h) then clean[#clean + 1] = h end
+      end
+      ctx.hitters = clean
+    end
+  end
   return ctx
 end
 

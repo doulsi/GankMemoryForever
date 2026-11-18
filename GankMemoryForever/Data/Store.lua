@@ -160,13 +160,27 @@ function GMF.Store.addEvent(ev)
   return true
 end
 
+-- a misparsed name is a whole sentence (pre-v0.2.4 parser bug, e.g. a Drain
+-- Soul system line stored as a death name): pseudos are at most 3 words
+local function badName(name)
+  if type(name) ~= "string" or name == "" then return false end
+  local words = 0
+  for _ in name:gmatch("%S+") do words = words + 1 end
+  return words > 3 or #name > 40
+end
+GMF.Store.badName = badName
+
 function GMF.Store.prune()
   local db = GMF.Store.db()
   -- PvP only: drop legacy PvE-instance events (recorded before the PvP-only
-  -- filter existed) and rebuild the aggregates from what remains
+  -- filter existed) and misparsed-name events, then rebuild the aggregates
   local kept, dropped = {}, false
   for _, ev in ipairs(db.events) do
-    if ev.context == "instance" then dropped = true else kept[#kept + 1] = ev end
+    if ev.context == "instance" or badName(ev.name) or badName(ev.killer) then
+      dropped = true
+    else
+      kept[#kept + 1] = ev
+    end
   end
   while #kept > GMF.Schema.MAX_EVENTS do table.remove(kept, 1) end
   db.events = kept

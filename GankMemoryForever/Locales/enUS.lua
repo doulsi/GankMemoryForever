@@ -93,6 +93,9 @@ GMF.L = {
   SHOWING = "Showing %d of %d",
   MEMORY = "addon memory: %.1f KB",
   EMPTY = "No records yet. Go get some PvP action!",
+  HELP_EXPORT = "Export the log: type /gmf export - it prints to chat, select and copy it there (or use the Export tab).",
+  HELP_DEBUG = "Share capture data with the developer: /gmf debug all on, fight, then copy the Debug tab (or /gmf debug).",
+  HELP_TABS = "Tabs: Kills/Deaths = your events (click a row for details). Players/Zones/Classes = stats. Search + Faction/Class/Where filters above.",
   UNKNOWN = "Unknown",
   DETAIL_PLAYER = "%s - %s %s L%s - K:%d D:%d K/D:%s",
 }

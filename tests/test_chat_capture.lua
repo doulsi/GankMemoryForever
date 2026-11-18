@@ -304,3 +304,27 @@ for _, m in ipairs(WOW.chat) do
 end
 ok(sawExport, "/gmf export prints the export lines to chat")
 ok(GMF.UI.exportText ~= nil, "GMF.UI.exportText exposed")
+
+-- v0.2.5: legacy misparsed-name events are pruned on login; record-time guard
+GankMemoryCharDB.events = {
+  { type = "death", name = "Drain Soul will always grant you a Soul shard", killer = "Drain Soul will always grant you a Soul shard", t = GMF.now(), context = "world", zone = "Swamp of Sorrows" },
+  { type = "kill", name = "Benten Net", class = "Warlock", t = GMF.now(), context = "world", zone = "Stranglethorn Vale" },
+}
+GankMemoryCharDB.totals = { kills = 1, deaths = 1, streak = 0, bestStreak = 1 }
+GankMemoryCharDB.players = { ["Drain Soul will always grant you a Soul shard"] = { name = "x", kills = 0, deaths = 1 }, ["Benten Net"] = { name = "Benten Net", kills = 1, deaths = 0 } }
+GankMemoryCharDB.zones = {}
+GankMemoryCharDB.classes = {}
+GMF.Store.prune()
+eq(#GMF.Store.events(), 1, "legacy misparsed-name death pruned on login")
+eq(GMF.Store.events()[1].name, "Benten Net", "good event kept")
+eq(GMF.Store.totals().deaths, 0, "aggregates rebuilt after prune")
+GMF.recordEvent({ type = "death", name = "Some whole sentence got parsed", killer = "Some whole sentence got parsed", hitters = { "Some whole sentence got parsed", "Sysstem Bolag" } })
+local lastEv = GMF.Store.events()[#GMF.Store.events()]
+ok(lastEv.name == nil or lastEv.name == "", "record-time guard blanks a misparsed name")
+ok(lastEv.hitters and #lastEv.hitters == 1 and lastEv.hitters[1] == "Sysstem Bolag", "bad hitters filtered, real name kept")
+
+-- overview tab carries plain usage help (locale strings present and wired)
+ok(type(GMF.L.HELP_EXPORT) == "string" and GMF.L.HELP_EXPORT:find("/gmf export", 1, true) ~= nil, "overview help mentions /gmf export")
+ok(type(GMF.L.HELP_DEBUG) == "string" and GMF.L.HELP_DEBUG:find("Debug", 1, true) ~= nil, "overview help mentions the Debug tab")
+GMF.UI.set({ tab = "overview" })
+eq(GMF.UI.state.tab, "overview", "overview tab selectable")

@@ -160,6 +160,10 @@ local function overviewText()
   local lines = {
     string.format(GMF.L.STATS, t.kills, t.deaths, fmtKD(t.kills, t.deaths), t.bestStreak),
     "",
+    GMF.L.HELP_TABS,
+    GMF.L.HELP_EXPORT,
+    GMF.L.HELP_DEBUG,
+    "",
     "Recent:",
   }
   local evs = GMF.Store.events()
@@ -414,6 +418,7 @@ function GMF.UI.refresh()
     els.exportBox:Show()
     els.exportHint:Show()
     els.exportBox:SetText(exportText())
+    if els.exportBox.SetCursorPosition then els.exportBox:SetCursorPosition(0) end
   elseif s.tab == "debug" then
     els.overview:Hide()
     scrollFrame:Hide()
