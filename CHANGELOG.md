@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.6]
+
+### Added
+- **File export** (the game offers addons no file picker, so the text is written into the addon's own SavedVariables, which IS an on-disk file): `/gmf export file` writes `GMF_EXPORT`, `/gmf debug file` writes `GMF_DEBUG` into `GankMemoryDB` — they land in `<WoW folder>\WTF\SavedVariables\GankMemoryForever.lua` (maybe under `_classic_`/`_retail_` etc.). Open that file, copy the `GMF_EXPORT = "..."` / `GMF_DEBUG = "..."` line, or attach the whole file. The Export and Debug tabs each got a **Save to file** button doing the same. `/gmf export` (chat) is unchanged
+- Secret chat lines are now tracked per frame (`secret lines per frame: ...` in `/gmf status` and the Debug dump) plus a `lastSecret` timestamp — this shows which widget the Secret combat-log lines arrive on
+
+### Fixed
+- Tooltip widgets (`GameTooltip`, `ShoppingTooltip1`, ...) are no longer hooked for `AddLine` — they flooded the capture buffer with thousands of item-description lines (6135+3340 of 9615 messages)
+- The debug-buffer filter now requires "you"/death/honor keywords, so tooltip text stays out of it
+- A death within 30 s of Secret combat-chat activity is kept as PvP (`secretCombat`; the recorder no longer drops it) — the combat log arrives as Secret values on this client, so chat parsing alone cannot prove PvP
+- Last-resort death evidence: hostile players on visible nameplates whose `UnitTarget` is unreadable (Secret) count as hitters; a readable "not targeting you" still excludes them
+
 ## [0.2.5]
 
 ### Fixed

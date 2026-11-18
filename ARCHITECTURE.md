@@ -71,7 +71,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Decision:** explicit lifecycle with `Schema.migrate` as the single entry point and caps enforced in exactly two places (`addEvent`, `prune`).
 - **Risk:** low. **Tests:** `tests/test_store.lua` (cap, LRU prune of players, migration of a corrupt DB via `Store.init` on fresh globals, reset).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.5)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.6)
+
+- v0.2.6: tooltip widgets are excluded from `AddLine` hooks; the debug buffer filter requires "you"/death/honor keywords; Secret chat lines are counted per frame + `lastSecret`, and a death within 30 s of secret activity is kept (`secretCombat`). **File export**: `/gmf export file` / `/gmf debug file` (or the Save-to-file buttons) write `GMF_EXPORT`/`GMF_DEBUG` into `GankMemoryDB` → the on-disk `WTF\SavedVariables\GankMemoryForever.lua` is the shareable file. Combat-log lines on this client can arrive as **Secret** strings (unreadable) — names then come from unit tokens (targeting scan, GUID identity, /who), not chat.
 
 - v0.2.5: name sanity is enforced in three places — `ChatCombat.touch` (word guard), `Recorder.stagePlace` (blank bad name/killer at record time), `Store.prune` (drop legacy bad-name events on login, rebuild aggregates). Export: `/gmf export` prints the log to chat (primary copy path) + Export tab. Overview tab carries usage help.
 
