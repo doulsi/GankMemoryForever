@@ -52,6 +52,11 @@ local OUTGOING = {
 local function touch(map, name, t)
   name = GMF.safeName(name)
   if not name or name == "" then return end
+  -- pseudos are at most a couple of words: never store a whole sentence that a
+  -- parser misread as a name (e.g. a system message)
+  local words = 0
+  for _ in name:gmatch("%S+") do words = words + 1 end
+  if words > 3 or #name > 40 then return end
   local me = GMF.safeName(UnitName and UnitName("player"))
   if me and name == me then return end
   local isNew = map[name] == nil
@@ -146,9 +151,13 @@ local function parseIncomingAttacker(msg)
       or msg:match("^([^']+)'s%s+.-%s+[Mm]issed%s+[Yy]ou")
       or msg:match("^You%s+[Ss]uffers?%s+%d+%s+.-%s+from%s+([^']+)'s%s+.-%.$")
   if poss then return poss end
-  -- a death message names the killer outright
-  local slain = msg:match("[Ss]lain%s+by%s+([^%.]+)") or msg:match("[Kk]illed%s+by%s+([^%.]+)")
-  if slain then return (slain:gsub("^%s+", ""):gsub("%s+$", "")) end
+  -- a death message names the killer outright (anchored: "You ... slain/killed
+  -- by X." — never a random mid-sentence match)
+  local slain = msg:match("^[Yy]ou%s+have%s+been%s+slain%s+by%s+([^%.]+)%.?$")
+      or msg:match("^[Yy]ou%s+were%s+slain%s+by%s+([^%.]+)%.?$")
+      or msg:match("^[Yy]ou%s+have%s+been%s+killed%s+by%s+([^%.]+)%.?$")
+      or msg:match("^[Yy]ou%s+were%s+killed%s+by%s+([^%.]+)%.?$")
+  if slain then return resolveAttackerName(slain) end
   local cand
   for _, v in ipairs(IN_VERBS) do
     cand = msg:match("^(.+%S)" .. v) -- anchored: name is everything before the verb
@@ -240,7 +249,7 @@ function GMF.ChatCombat.onChatText(text, label)
           st.victims = (st.victims or 0) + 1
           touch(GMF.ChatCombat.damaged, vic)
           tag = "victim"
-        elseif text:match("^You%s+have%s+been%s+awarded%s+%d+%s+honor")
+        elseif text:match("^You%s+have%s+been%s+awarded%s+%d+%s+[Hh]onor")
            or text:match("^You%s+receive%s+currency:.*[Hh]onor") then
           GMF.ChatCombat.onHonor()
           tag = "honor"

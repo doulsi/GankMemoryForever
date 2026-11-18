@@ -87,6 +87,13 @@ function GMF.Slash.handle(msg)
     GMF.UI.printList(10)
   elseif cmd == "export" then
     GMF.UI.set({ visible = true, tab = "export" })
+    -- also print the export to chat, where it can be selected and copied
+    -- straight from the chat log (the window's Export tab shows the same text)
+    if GMF.UI.exportText then
+      for line in (GMF.UI.exportText() .. "\n"):gmatch("(.-)\n") do
+        GMF.print(line)
+      end
+    end
   elseif cmd == "version" then
     GMF.print(string.format(GMF.L.VERSION_LINE, GMF.VERSION, tostring(tocVersion() or "?")))
   elseif cmd == "status" then

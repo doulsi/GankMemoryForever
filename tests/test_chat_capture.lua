@@ -266,3 +266,41 @@ eq(GMF.Events.registration["hook LinePanel:AddLine"], true, "AddLine-only widget
 GMF.ChatCombat.attackers = {}
 linePanel:AddLine("Finance Public Fire Blast hit You 7 Fire. (211 Overkill)")
 ok(GMF.ChatCombat.attackers["Finance Public"] ~= nil, "combat line arriving via AddLine parses the attacker")
+
+-- v0.2.4: capital-H honor award ("You have been awarded 1 Honor.") is an honor
+-- gain too (reported: the line was captured but not parsed)
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.damaged = {}
+ChatFrame2:AddMessage("Your Drain Life damaged Benten Net 17 Shadow.", 1, 0.82, 0)
+ChatFrame2:AddMessage("You have been awarded 1 Honor.", 1, 0.82, 0)
+local hk3 = GMF.Store.events()[#GMF.Store.events()]
+eq(hk3.type, "kill", "capital-H 'awarded 1 Honor.' triggers the kill fallback")
+eq(hk3.name, "Benten Net", "honor-fallback kill attributed to the last damaged enemy")
+
+-- v0.2.4: a system sentence is never stored as a name (word-count guard) -
+-- reported: a death was recorded with the name of a Drain Soul system line
+GMF.ChatCombat.attackers = {}
+GMF.ChatCombat.addAttacker("Drain Soul will always grant you a Soul shard")
+eq(GMF.ChatCombat.lastAttacker(60), nil, "whole-sentence 'name' rejected by the word guard")
+GMF.ChatCombat.addAttacker("Sysstem Bolag")
+eq(GMF.ChatCombat.lastAttacker(60), "Sysstem Bolag", "two-word pseudo still accepted")
+ChatFrame2:AddMessage("Your Drain Soul will always grant you a Soul shard.", 1, 1, 0.8)
+eq(GMF.ChatCombat.lastAttacker(60), "Sysstem Bolag", "system line does not touch the attacker map")
+
+-- slain/killed-by must be anchored death messages, not mid-sentence matches
+GMF.ChatCombat.attackers = {}
+ChatFrame2:AddMessage("He muttered 'slain by nobody' in chat.", 1, 1, 1)
+eq(GMF.ChatCombat.lastAttacker(60), nil, "mid-sentence 'slain by' is not an attacker")
+ChatFrame2:AddMessage("You have been slain by Sysstem Bolag.", 1, 0.2, 0.2)
+eq(GMF.ChatCombat.lastAttacker(60), "Sysstem Bolag", "anchored 'You have been slain by X.' parses the killer")
+
+-- /gmf export prints the export lines to chat for easy copying
+GMF.Slash.handle("test kill Exportme Mage")
+WOW.chat = {}
+GMF.Slash.handle("export")
+local sawExport = false
+for _, m in ipairs(WOW.chat) do
+  if tostring(m):find("Exportme", 1, true) and tostring(m):find("|kill|", 1, true) then sawExport = true end
+end
+ok(sawExport, "/gmf export prints the export lines to chat")
+ok(GMF.UI.exportText ~= nil, "GMF.UI.exportText exposed")

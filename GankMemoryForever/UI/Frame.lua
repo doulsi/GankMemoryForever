@@ -189,6 +189,9 @@ local function exportText()
   end
   return table.concat(lines, "\n")
 end
+-- exposed for /gmf export (prints the same text to chat so it can be copied
+-- straight from the chat log)
+GMF.UI.exportText = exportText
 
 function GMF.UI.showDetail(e)
   if not els.detail or not e then return end
@@ -399,25 +402,33 @@ function GMF.UI.refresh()
     scrollFrame:Hide()
     els.exportBox:Hide()
     els.debugBox:Hide()
+    els.exportHint:Hide()
+    els.debugHint:Hide()
     for i = 1, MAX_COLS do headerButtons[i]:Hide() end
   elseif s.tab == "export" then
     els.overview:Hide()
     scrollFrame:Hide()
     els.debugBox:Hide()
+    els.debugHint:Hide()
     for i = 1, MAX_COLS do headerButtons[i]:Hide() end
     els.exportBox:Show()
+    els.exportHint:Show()
     els.exportBox:SetText(exportText())
   elseif s.tab == "debug" then
     els.overview:Hide()
     scrollFrame:Hide()
     els.exportBox:Hide()
+    els.exportHint:Hide()
     for i = 1, MAX_COLS do headerButtons[i]:Hide() end
     els.debugBox:Show()
+    els.debugHint:Show()
     els.debugBox:SetText(GMF.UI.debugText())
   else
     els.overview:Hide()
     els.exportBox:Hide()
     els.debugBox:Hide()
+    els.exportHint:Hide()
+    els.debugHint:Hide()
     scrollFrame:Show()
     renderList(s.tab)
   end
@@ -682,10 +693,10 @@ function GMF.UI.init()
   els.exportBox:SetAutoFocus(false)
   els.exportBox:SetFontObject("ChatFontNormal")
   els.exportBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
-  local exportHint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  exportHint:SetPoint("BOTTOMLEFT", els.exportBox, "TOPLEFT", 0, 4)
-  exportHint:SetText(GMF.L.EXPORT_HINT)
-  exportHint:SetTextColor(unpack(THEME.dim))
+  els.exportHint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  els.exportHint:SetPoint("BOTTOMLEFT", els.exportBox, "TOPLEFT", 0, 4)
+  els.exportHint:SetText(GMF.L.EXPORT_HINT)
+  els.exportHint:SetTextColor(unpack(THEME.dim))
 
   -- Debug tab: copyable diagnostic dump (same box pattern as Export)
   els.debugBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
@@ -695,11 +706,13 @@ function GMF.UI.init()
   els.debugBox:SetAutoFocus(false)
   els.debugBox:SetFontObject("ChatFontNormal")
   els.debugBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
-  local debugHint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  debugHint:SetPoint("BOTTOMLEFT", els.debugBox, "TOPLEFT", 0, 4)
-  debugHint:SetText(GMF.L.DEBUG_HINT)
-  debugHint:SetTextColor(unpack(THEME.dim))
+  els.debugHint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  els.debugHint:SetPoint("BOTTOMLEFT", els.debugBox, "TOPLEFT", 0, 4)
+  els.debugHint:SetText(GMF.L.DEBUG_HINT)
+  els.debugHint:SetTextColor(unpack(THEME.dim))
   els.debugBox:Hide()
+  els.exportHint:Hide()
+  els.debugHint:Hide()
 
   els.detail = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   els.detail:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 22)
