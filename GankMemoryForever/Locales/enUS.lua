@@ -2,7 +2,7 @@
 -- GMF.now/GMF.date, the GMF.recordEvent entry point, error ring buffer)
 -- and the enUS locale strings.
 GMF = GMF or {}
-GMF.VERSION = "0.2.4"
+GMF.VERSION = "0.2.5"
 GMF.ADDON_NAME = "GankMemoryForever"
 GMF.ICON = "Interface\\Icons\\INV_Sword_04"
 
