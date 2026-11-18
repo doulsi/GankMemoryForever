@@ -71,7 +71,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Decision:** explicit lifecycle with `Schema.migrate` as the single entry point and caps enforced in exactly two places (`addEvent`, `prune`).
 - **Risk:** low. **Tests:** `tests/test_store.lua` (cap, LRU prune of players, migration of a corrupt DB via `Store.init` on fresh globals, reset).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.4)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.5)
+
+- v0.2.5: name sanity is enforced in three places — `ChatCombat.touch` (word guard), `Recorder.stagePlace` (blank bad name/killer at record time), `Store.prune` (drop legacy bad-name events on login, rebuild aggregates). Export: `/gmf export` prints the log to chat (primary copy path) + Export tab. Overview tab carries usage help.
 
 - v0.2.4: attacker/victim names are guarded — `touch()` rejects candidates with >3 words / >40 chars, so a misparsed system sentence can never become a pseudo; `slain/killed by X` must be an anchored death message; honor awards match capital-H `Honor.`. `/gmf export` prints the export to chat (copy from the chat log) in addition to the Export tab; tab hint lines only show on their own tab.
 

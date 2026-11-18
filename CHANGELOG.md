@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.5]
+
+### Fixed
+- Legacy events recorded before the v0.2.4 name guard (e.g. a death whose name was a Drain Soul system sentence) are now pruned on login: `Store.prune` drops events whose name/killer has more than 3 words / 40 chars and rebuilds the aggregates; `Recorder.stagePlace` applies the same guard at record time (name/killer blanked, hitters filtered)
+- Export made obvious: `/gmf export` prints the whole log to the chat (select & copy there — this is the reliable path); the Export tab box now resets the cursor to the top after filling; the Overview tab shows plain usage help (what the tabs do, how to export, how to share debug data)
+
 ## [0.2.4]
 
 ### Fixed
