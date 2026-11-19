@@ -39,23 +39,32 @@ end
 -- players on the Forever client, so without the faction fallback no PvP player
 -- is ever detected (kills missed, deaths lose their PvP evidence). Mobs stay
 -- excluded through UnitIsPlayer.
-local function isHostilePlayer(unit)
+-- player check: UnitIsPlayer can be Secret OR wrongly false for players on
+-- this client; fall back to race (players have one), then the GUID "Player-"
+-- prefix (Mainline-family), then class (players have one)
+local function unitIsPlayer(unit)
   if not UnitIsPlayer then return false end
   local p = UnitIsPlayer(unit)
-  if GMF.isSecret(p) or p == nil then
+  if GMF.isSecret(p) or p ~= true then
     if UnitRace then
-      -- Secret UnitIsPlayer: players have a race, NPCs do not
       local r = UnitRace(unit)
       if not GMF.isSecret(r) and r then p = true end
     end
   end
-  if (GMF.isSecret(p) or p == nil) and UnitGUID then
-    -- still unreadable: on the Mainline-family client a player's GUID starts
-    -- with "Player-" (NPC GUIDs do not)
+  if (GMF.isSecret(p) or p ~= true) and UnitGUID then
     local g = UnitGUID(unit)
     if type(g) == "string" and not GMF.isSecret(g) and g:sub(1, 7) == "Player-" then p = true end
   end
-  if GMF.isSecret(p) or not p then return false end
+  if (GMF.isSecret(p) or p ~= true) and UnitClass then
+    local c = UnitClass(unit)
+    if not GMF.isSecret(c) and c then p = true end
+  end
+  if GMF.isSecret(p) or p ~= true then return false end
+  return true
+end
+
+local function isHostilePlayer(unit)
+  if not unitIsPlayer(unit) then return false end
   if UnitCanAttack then
     local c = UnitCanAttack("player", unit)
     if not GMF.isSecret(c) and c then return true end
@@ -223,10 +232,11 @@ function GMF.UnitEvents.onUnitHealth(unit, t)
       -- pseudo, class, race, faction and level even if the enemy was never
       -- targeted/mouseovered before (no earlier cache entry)
       local snap = GMF.EnemyCache and GMF.EnemyCache.snapshot(unit) or nil
-      local name = unitNameOf(unit) -- live read, else token/GUID-remembered name
+      -- live read, else token memory, else GUID-keyed memory (identityOf
+      -- merges both), else the last enemy damaged in combat chat
+      local id = GMF.EnemyCache and GMF.EnemyCache.identityOf(unit) or nil
+      local name = (id and id.name) or unitNameOf(unit)
       if not name or name == "" then
-        -- Secret and unremembered name at death time: the enemy we damaged last
-        -- is the victim (same 10 s window as the honor-gain fallback)
         name = GMF.ChatCombat and GMF.ChatCombat.lastDamaged(10) or nil
       end
       local ev = { type = "kill", name = name, t = t }

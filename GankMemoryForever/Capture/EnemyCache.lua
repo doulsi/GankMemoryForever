@@ -79,14 +79,17 @@ function GMF.EnemyCache.identityOf(unit)
   return mergeIdentity(unit, live)
 end
 
--- live name with remembered fallback (token memory, then GUID memory)
+-- live name with remembered fallback: token memory, then GUID-keyed memory
+-- (a unit seen readable on ANY token is found again at the death moment even
+-- when its token name is Secret then)
 function GMF.EnemyCache.unitName(unit)
   if unit == nil or GMF.isSecret(unit) then return nil end
   local name = UnitName and GMF.safeName(UnitName(unit)) or nil
   if name and name ~= "" then
     return mergeIdentity(unit, { name = name }).name
   end
-  return GMF.EnemyCache.unitNames[unit]
+  local id = GMF.EnemyCache.identityOf(unit)
+  return (id and id.name) or GMF.EnemyCache.unitNames[unit]
 end
 
 -- remember the identity of a unit token whenever it is readable (UNIT_NAME_UPDATE
@@ -133,19 +136,22 @@ function GMF.EnemyCache.snapshot(unit)
   if not (UnitExists and UnitIsPlayer and UnitFactionGroup and UnitName) then return end
   local exists = UnitExists(unit)
   if GMF.isSecret(exists) or not exists then return end
+  -- UnitIsPlayer can be Secret OR wrongly false for players on this client:
+  -- fall back to race, then the GUID "Player-" prefix, then class
   local isP = UnitIsPlayer(unit)
-  if GMF.isSecret(isP) or isP == nil then
+  if GMF.isSecret(isP) or isP ~= true then
     if UnitRace then
-      -- Secret UnitIsPlayer: players have a race, NPCs do not
       local r = UnitRace(unit)
       if not GMF.isSecret(r) and r then isP = true end
     end
   end
-  if (GMF.isSecret(isP) or isP == nil) and UnitGUID then
-    -- still unreadable: on the Mainline-family client a player's GUID starts
-    -- with "Player-" (NPC GUIDs do not)
+  if (GMF.isSecret(isP) or isP ~= true) and UnitGUID then
     local g = UnitGUID(unit)
     if type(g) == "string" and not GMF.isSecret(g) and g:sub(1, 7) == "Player-" then isP = true end
+  end
+  if (GMF.isSecret(isP) or isP ~= true) and UnitClass then
+    local c = UnitClass(unit)
+    if not GMF.isSecret(c) and c then isP = true end
   end
   if GMF.isSecret(isP) or not isP then return end
   local myFaction = UnitFactionGroup("player")

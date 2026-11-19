@@ -388,3 +388,25 @@ local nbNames = {}
 for _, h in ipairs(dNb.hitters or {}) do nbNames[h] = true end
 ok(nbNames["Unreadable Ganker"] == true, "unreadable-target nameplate counted as hitter")
 ok(nbNames["Innocent Bystander"] == nil, "readable not-targeting nameplate excluded")
+
+-- v0.2.7: UnitIsPlayer wrongly returning FALSE for a player is recovered via
+-- the GUID "Player-" prefix, and a kill whose live name is Secret at the death
+-- moment still gets its name+class from the GUID-keyed identity memory (the
+-- unit was seen readable on another token earlier)
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.attackers = {}
+GMF.ChatCombat.damaged = {}
+WOW.units = {}
+-- readable sighting on nameplate1 (remembers identity under the GUID)
+WOW.units["nameplate1"] = { name = "Kill Target", class = "Druid", race = "Night Elf", faction = "Horde", level = 33, isPlayer = true, guid = "Player-0KK", dead = false }
+GMF.EnemyCache.snapshot("nameplate1")
+-- at the kill moment the name moved to nameplate2 and is Secret there, and
+-- UnitIsPlayer lies (false): GUID prefix + GUID memory must recover it
+WOW.units["nameplate1"] = nil
+WOW.units["nameplate9"] = { name = { __secret = true }, class = "Druid", race = { __secret = true }, faction = "Horde", level = 33, isPlayer = false, guid = "Player-0KK", dead = true }
+GMF.UnitEvents.onUnitHealth("nameplate9", GMF.now())
+local k9 = GMF.Store.events()[#GMF.Store.events()]
+eq(k9.type, "kill", "kill recorded despite UnitIsPlayer=false (GUID fallback)")
+eq(k9.name, "Kill Target", "kill name recovered from the GUID identity memory")
+eq(k9.class, "Druid", "kill class from the GUID identity memory")
+eq(k9.level, 33, "kill level from the GUID identity memory")
