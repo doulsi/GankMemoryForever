@@ -71,7 +71,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Decision:** explicit lifecycle with `Schema.migrate` as the single entry point and caps enforced in exactly two places (`addEvent`, `prune`).
 - **Risk:** low. **Tests:** `tests/test_store.lua` (cap, LRU prune of players, migration of a corrupt DB via `Store.init` on fresh globals, reset).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.6)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.7)
+
+- v0.2.7: the player check falls back race → GUID `Player-` prefix → class even when `UnitIsPlayer` returns plain `false` (it can lie on this client); a Secret live `UnitName` at the kill/death moment is recovered from the GUID-keyed identity memory (`identityOf`), so kills get name+class+level from the unit token alone — chat parsing is a bonus, not the only name source.
 
 - v0.2.6: tooltip widgets are excluded from `AddLine` hooks; the debug buffer filter requires "you"/death/honor keywords; Secret chat lines are counted per frame + `lastSecret`, and a death within 30 s of secret activity is kept (`secretCombat`). **File export**: `/gmf export file` / `/gmf debug file` (or the Save-to-file buttons) write `GMF_EXPORT`/`GMF_DEBUG` into `GankMemoryDB` → the on-disk `WTF\SavedVariables\GankMemoryForever.lua` is the shareable file. Combat-log lines on this client can arrive as **Secret** strings (unreadable) — names then come from unit tokens (targeting scan, GUID identity, /who), not chat.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.7]
+
+### Fixed
+- Reported: kills recorded (via the honor lines) but with no name/level/class. The combat damage lines never reach any hooked widget on this client, so the victim name must come from the dying unit token — two gaps fixed: `UnitIsPlayer` can be Secret **or wrongly false** for players here, and the GUID `Player-` fallback only ran for Secret/nil; the player check (`UnitEvents.unitIsPlayer`, `EnemyCache.snapshot`) now falls back to race → GUID `Player-` prefix → class regardless of the original value. And when the live `UnitName` is Secret at the kill moment, the name is now recovered from the GUID-keyed identity memory (`EnemyCache.unitName` via `identityOf`, kill path reads `identityOf` directly), carrying class/level along
+
 ## [0.2.6]
 
 ### Added
