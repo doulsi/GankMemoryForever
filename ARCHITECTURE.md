@@ -71,7 +71,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Decision:** explicit lifecycle with `Schema.migrate` as the single entry point and caps enforced in exactly two places (`addEvent`, `prune`).
 - **Risk:** low. **Tests:** `tests/test_store.lua` (cap, LRU prune of players, migration of a corrupt DB via `Store.init` on fresh globals, reset).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.7)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.8)
+
+- v0.2.8: `/gmf path` prints the SavedVariables locations (the addon can't read the install dir — no io/os); file exports are only flushed to disk on /reload or logout, so the confirmation says so.
 
 - v0.2.7: the player check falls back race → GUID `Player-` prefix → class even when `UnitIsPlayer` returns plain `false` (it can lie on this client); a Secret live `UnitName` at the kill/death moment is recovered from the GUID-keyed identity memory (`identityOf`), so kills get name+class+level from the unit token alone — chat parsing is a bonus, not the only name source.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.8]
+
+### Added
+- `/gmf path` prints exactly where the SavedVariables files live (global `WTF\SavedVariables\GankMemoryForever.lua` holding `GMF_EXPORT`/`GMF_DEBUG`, and the per-character `WTF\Account\<ACCOUNT>\<REALM>\<CHAR>\SavedVariables\...`), including your realm and character name to navigate with. The addon cannot read the install dir (no io/os on this client), so find `<WoW folder>` by right-clicking the game shortcut → "Open file location", or press the Windows key and search `GankMemoryForever.lua`
+- The `/gmf export file` / `/gmf debug file` confirmation now reminds: run `/reload` (or log out) — variables are only flushed to disk on reload/logout
+
 ## [0.2.7]
 
 ### Fixed
