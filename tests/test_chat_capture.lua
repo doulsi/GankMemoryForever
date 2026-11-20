@@ -410,3 +410,23 @@ eq(k9.type, "kill", "kill recorded despite UnitIsPlayer=false (GUID fallback)")
 eq(k9.name, "Kill Target", "kill name recovered from the GUID identity memory")
 eq(k9.class, "Druid", "kill class from the GUID identity memory")
 eq(k9.level, 33, "kill level from the GUID identity memory")
+
+-- v0.2.8: /gmf path prints where the SavedVariables files live (realm+char)
+WOW.chat = {}
+GMF.Slash.handle("path")
+local sawPath = false
+for _, m in ipairs(WOW.chat) do
+  local s = tostring(m)
+  if s:find("SavedVariables\\GankMemoryForever.lua", 1, true) and s:find("ForeverRealm", 1, true) and s:find("Testplayer", 1, true) then
+    sawPath = true
+  end
+end
+ok(sawPath, "/gmf path prints the SavedVariables paths with realm and character")
+-- and the file-export message reminds about /reload
+WOW.chat = {}
+GMF.Slash.handle("export file")
+local sawReload = false
+for _, m in ipairs(WOW.chat) do
+  if tostring(m):find("/reload", 1, true) then sawReload = true end
+end
+ok(sawReload, "/gmf export file reminds to /reload so the file hits disk")

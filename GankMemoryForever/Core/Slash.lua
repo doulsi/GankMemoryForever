@@ -101,6 +101,16 @@ function GMF.Slash.handle(msg)
     end
   elseif cmd == "version" then
     GMF.print(string.format(GMF.L.VERSION_LINE, GMF.VERSION, tostring(tocVersion() or "?")))
+  elseif cmd == "path" then
+    -- where the SavedVariables files live (the addon cannot read the install
+    -- dir - no io/os on this client - so print realm/character to navigate)
+    local realm = nil
+    if type(GetRealmName) == "function" then
+      local ok, r = pcall(GetRealmName)
+      if ok and not GMF.isSecret(r) then realm = r end
+    end
+    local char = GMF.safeName(UnitName and UnitName("player"))
+    GMF.print(string.format(GMF.L.PATH_HINT, tostring(realm or "<REALM>"), tostring(char or "<CHAR>"), tostring(realm or "?"), tostring(char or "?")))
   elseif cmd == "status" then
     GMF.print(string.format(GMF.L.VERSION_LINE, GMF.VERSION, tostring(tocVersion() or "?")))
     local missing = {}

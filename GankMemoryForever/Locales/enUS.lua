@@ -74,7 +74,7 @@ end
 GMF.L = {
   LOADED = "GankMemoryForever v%s loaded. Type /gmf to open the window.",
   VERSION_LINE = "GankMemoryForever v%s (toc: %s). /gmf status for capture state, /gmf chatlog for raw combat lines.",
-  USAGE = "Usage: /gmf [show|hide|stats|list|export [file]|status|errors|chatlog [n]|debug [all on|off|clear|file]|version|reset|test kill|death <name> [class]]",
+  USAGE = "Usage: /gmf [show|hide|stats|list|export [file]|status|errors|chatlog [n]|debug [all on|off|clear|file]|path|version|reset|test kill|death <name> [class]]",
   CHATLOG_HEADER = "Last %d chat lines seen by the AddMessage hooks (oldest first):",
   CHATLOG_EMPTY = "No chat lines captured by the hooks yet.",
   TAB_DEBUG = "Debug",
@@ -106,7 +106,8 @@ GMF.L = {
   EMPTY = "No records yet. Go get some PvP action!",
   HELP_EXPORT = "Export the log: /gmf export prints it to chat, or /gmf export file writes it into the SavedVariables file (WTF\\SavedVariables\\GankMemoryForever.lua) - attach that file.",
   HELP_DEBUG = "Share capture data: /gmf debug all on, fight, then /gmf debug file (SavedVariables) or copy the Debug tab.",
-  FILE_SAVED = "Written to the SavedVariables file as %s. Open <WoW folder>\\WTF\\SavedVariables\\GankMemoryForever.lua (maybe under _classic_/_retail_ etc.), copy the %s = \"...\" line - or attach the whole file.",
+  FILE_SAVED = "Written to the SavedVariables file as %s. Run /reload (or log out) NOW so the file is written to disk, then open it - see /gmf path.",
+  PATH_HINT = "Where the files are: global (holds GMF_EXPORT/GMF_DEBUG): <WoW folder>\\WTF\\SavedVariables\\GankMemoryForever.lua, or under a flavor folder <WoW folder>\\_classic_\\WTF\\SavedVariables\\... (also _retail_/_era_/_ptr_). Find <WoW folder>: right-click the game shortcut -> 'Open file location'. Per-character data: <WoW folder>\\...\\WTF\\Account\\<ACCOUNT>\\%s\\%s\\SavedVariables\\GankMemoryForever.lua. Realm: %s - character: %s. Tip: Windows key, type 'GankMemoryForever.lua' to search for it.",
   HELP_TABS = "Tabs: Kills/Deaths = your events (click a row for details). Players/Zones/Classes = stats. Search + Faction/Class/Where filters above.",
   UNKNOWN = "Unknown",
   DETAIL_PLAYER = "%s - %s %s L%s - K:%d D:%d K/D:%s",
