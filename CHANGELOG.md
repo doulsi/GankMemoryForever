@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.9]
+
+### Fixed
+- Reported: deaths to mobs (Dustbelcher Wyrmhunters etc.) were recorded as PvP deaths. Cause: v0.2.6 let secret-chat-activity alone keep a world death, but Secret lines arrive constantly — too weak. Since v0.2.7 a real gank always has a visible attacker unit (GUID/class player detection), so a world death again requires a hostile-player unit at the death moment (targeting-proven or unreadable-target nearby) or a parsed chat attacker; `secretCombat` is no longer a keep-condition
+- The debug buffer was ~90% system noise (loot/xp/create/skill/durability/Questie/Polestar lines all contain "you"): those are now excluded from the capture buffer
+
 ## [0.2.8]
 
 ### Added
