@@ -209,11 +209,7 @@ local function recordDeath(t)
     if not killer then killer = targeting[#targeting] end
   end
   local name = killer or (hitters and hitters[1]) or nil
-  -- combat-log lines can arrive as Secret values (unreadable): recent secret
-  -- chat activity within the attribution window still proves the death is PvP
-  local cs = GMF.ChatCombat and GMF.ChatCombat.stats
-  local secretCombat = cs and cs.lastSecret and cs.lastSecret > 0 and (t - cs.lastSecret <= 30) and true or nil
-  GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters, secretCombat = secretCombat })
+  GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
 end
 
 function GMF.UnitEvents.onUnitHealth(unit, t)

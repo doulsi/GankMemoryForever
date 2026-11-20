@@ -196,12 +196,23 @@ end
 local RAWLOG_MAX = 100
 
 -- combat-looking = mentions you (the combat log addresses the player) or a
--- death/honor keyword; tooltip/system text without "you" stays out of the
--- debug buffer
+-- death/honor keyword, MINUS the system noise (loot/xp/create/skill/durability
+-- lines all contain "you" and would flood the debug buffer)
+local NOISE = {
+  "you gain", "you loot", "you receive", "you create", "appearance collection",
+  "your skill", "durability loss", "you are dead", "no target", "too far away",
+  "can't do that", "run back to your corpse", "questie", "polestar:",
+}
 local function looksCombatish(lower)
-  return lower:find("you") or lower:find("died") or lower:find("slain")
+  if not (lower:find("you") or lower:find("died") or lower:find("slain")
       or lower:find("killed") or lower:find("honor") or lower:find("awarded")
-      or lower:find("suffer")
+      or lower:find("suffer")) then
+    return false
+  end
+  for _, p in ipairs(NOISE) do
+    if lower:find(p, 1, true) then return false end
+  end
+  return true
 end
 
 function GMF.ChatCombat.onChatText(text, label)

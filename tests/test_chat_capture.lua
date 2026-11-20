@@ -358,17 +358,29 @@ eq(GMF.ChatCombat.stats.secret, 1, "secret line counted")
 eq(GMF.ChatCombat.stats.framesSecret["hook ChatFrame2:AddMessage"], 1, "secret counted per frame")
 ok(GMF.ChatCombat.stats.lastSecret > 0, "lastSecret timestamp set")
 
--- a death during recent secret chat activity is kept even with no named
--- evidence (combat lines arrive as Secret on this client)
+-- v0.2.9: a death with ONLY secret-chat evidence (no hostile player unit, no
+-- chat attackers) is dropped again - secret lines arrive constantly, so they
+-- must not record mob deaths (reported: deaths to Dustbelcher Wyrmhunters)
 GankMemoryCharDB.events = {}
 GMF.ChatCombat.attackers = {}
 WOW.units = {}
 WOW.playerDead = false
 GMF.UnitEvents.onUnitHealth("player", GMF.now())
+GMF.ChatCombat.stats.lastSecret = GMF.now() -- secret combat lines just seen
 WOW.playerDead = true
 GMF.UnitEvents.onUnitHealth("player", GMF.now())
-local dSec = GMF.Store.events()[#GMF.Store.events()]
-eq(dSec.type, "death", "death kept on secret-combat evidence alone")
+eq(#GMF.Store.events(), 0, "mob death (secret chat alone, no hostile player unit) dropped as non-PvP")
+eq(GMF.Recorder.stats.dropped >= 1, true, "drop counted in /gmf status")
+GMF.ChatCombat.stats.lastSecret = 0
+
+-- loot/xp/create system lines no longer flood the debug buffer
+local logBefore = #GMF.ChatCombat.rawLog
+ChatFrame2:AddMessage("Dustbelcher Wyrmhunter dies, you gain 263 experience.", 1, 0.82, 0)
+ChatFrame2:AddMessage("You loot 78 Copper", 1, 1, 0.8)
+ChatFrame2:AddMessage("You create: [Soul Shard].", 1, 1, 0.8)
+eq(#GMF.ChatCombat.rawLog, logBefore, "loot/xp/create lines stay out of the debug buffer")
+ChatFrame2:AddMessage("Arthuur Feral Charge hit You 120 Physical.", 1, 0.82, 0)
+ok(#GMF.ChatCombat.rawLog > logBefore, "a real combat line is still captured")
 
 -- nearby hostile players with UNREADABLE targeting are last-resort evidence;
 -- a readable 'not targeting you' is not
