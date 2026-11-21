@@ -154,7 +154,7 @@ function GMF.EnemyCache.snapshot(unit)
   end
   if GMF.isSecret(isP) or not isP then return end
   local myFaction = UnitFactionGroup("player")
-  if GMF.isSecret(myFaction) then return end
+  if GMF.isSecret(myFaction) then myFaction = nil end
   -- merge live reads with the identity remembered for this token: unit API
   -- values can be Secret at the death moment even though they were readable
   -- while the unit was alive
@@ -163,7 +163,23 @@ function GMF.EnemyCache.snapshot(unit)
   local me = GMF.safeName(UnitName("player"))
   if not name or name == "" or (me and name == me) then return end
   local f = id and id.faction or nil
-  if GMF.isSecret(f) or not f or f == myFaction then return end
+  -- enemy proof: a readable opposing faction, OR (faction unreadable on this
+  -- client) can-attack / hostile reaction
+  local enemy = false
+  if not GMF.isSecret(f) and f and myFaction and f ~= myFaction then
+    enemy = true
+  elseif GMF.isSecret(f) or not f then
+    if UnitCanAttack then
+      local c = UnitCanAttack("player", unit)
+      if not GMF.isSecret(c) and c then enemy = true end
+    end
+    if not enemy and type(UnitReaction) == "function" then
+      local ok, r = pcall(UnitReaction, unit, "player")
+      if ok and not GMF.isSecret(r) and type(r) == "number" and r <= 4 then enemy = true end
+    end
+  end
+  if not enemy then return end
+  if GMF.isSecret(f) then f = nil end
   local e = GMF.EnemyCache.entries[name]
   if not e then
     if GMF.EnemyCache.count() >= GMF.Schema.MAX_CACHE then GMF.EnemyCache.prune() end

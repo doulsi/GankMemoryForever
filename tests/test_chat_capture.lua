@@ -402,6 +402,31 @@ local kMob = GMF.Store.events()[#GMF.Store.events()]
 eq(kMob.type, "kill", "player kill still recorded")
 eq(kMob.name, "Real Player", "player kill named")
 
+-- v0.2.11: honor kill with no parsed victim names the DEAD hostile player on a
+-- unit token (reported: kill of "brother Nutz" recorded with no name/level/class)
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.damaged = {}
+WOW.units = {}
+WOW.playerDead = false
+WOW.units.target = { name = "Brother Nutz", class = "Priest", race = "Human", faction = { __secret = true }, level = 44, isPlayer = true, guid = "Player-0BN", dead = true, reaction = 2, attackPlayer = false }
+GMF.UnitEvents.onUnitHealth("target", GMF.now()) -- dead transition, but isHostilePlayer must still pass via reaction
+local evs = GMF.Store.events()
+-- (the UNIT_HEALTH kill may or may not have fired depending on hostility; force the honor path)
+GankMemoryCharDB.events = {}
+ChatFrame2:AddMessage("You have been awarded 5 Honor.", 1, 0.82, 0)
+local hk4 = GMF.Store.events()[#GMF.Store.events()]
+eq(hk4.type, "kill", "honor line records the kill")
+eq(hk4.name, "Brother Nutz", "honor kill falls back to the dead hostile player's name")
+eq(hk4.class, "Priest", "kill class from the death-time snapshot (faction Secret, reaction-proven)")
+eq(hk4.level, 44, "kill level from the death-time snapshot")
+
+-- UnitReaction fallback: hostile via reaction when faction Secret and can-attack ignores players
+GMF.ChatCombat.attackers = {}
+WOW.units = {}
+WOW.units["nameplate4"] = { name = "Reactive Rogue", class = "Rogue", faction = { __secret = true }, level = 20, isPlayer = true, guid = "Player-0RX", dead = false, target = "player", reaction = 3, attackPlayer = false }
+for _, fr in ipairs(WOW.frames) do fr:Fire("UNIT_TARGET", "nameplate4") end
+ok(GMF.ChatCombat.attackers["Reactive Rogue"] ~= nil, "hostile player detected via UnitReaction despite Secret faction")
+
 -- nearby hostile players with UNREADABLE targeting are last-resort evidence;
 -- a readable 'not targeting you' is not
 GankMemoryCharDB.events = {}

@@ -376,7 +376,14 @@ function GMF.ChatCombat.onHonor(t)
   local evs = GMF.Store.events()
   local last = evs[#evs]
   if last and last.type == "kill" and t - last.t <= 3 then return end
-  GMF.recordEvent({ type = "kill", name = GMF.ChatCombat.lastDamaged(DAMAGE_WINDOW) or "", t = t })
+  local name = GMF.ChatCombat.lastDamaged(DAMAGE_WINDOW)
+  -- no parsed victim (combat chat unreadable on Forever): a dead hostile player
+  -- on a visible unit token right now is the victim (reported: honor kill of
+  -- "brother Nutz" recorded with no name)
+  if (not name or name == "") and GMF.UnitEvents and GMF.UnitEvents.deadHostilePlayerName then
+    name = GMF.UnitEvents.deadHostilePlayerName()
+  end
+  GMF.recordEvent({ type = "kill", name = name or "", t = t })
 end
 
 function GMF.ChatCombat.prune()

@@ -140,6 +140,11 @@ function UnitTarget(u)
   return e and e.target or nil
 end
 
+function UnitReaction(a, b)
+  local e = WOW.units[a]
+  return e and e.reaction or nil
+end
+
 function UnitGUID(u)
   if u == "player" then return "Player-0001" end
   local e = WOW.units[u]

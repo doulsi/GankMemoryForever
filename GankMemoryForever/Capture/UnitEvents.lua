@@ -76,6 +76,12 @@ local function isHostilePlayer(unit)
       return f ~= myF
     end
   end
+  -- last resort: UnitReaction (1-4 = hostile) when faction/can-attack are
+  -- unreadable or ignore players on this client
+  if type(UnitReaction) == "function" then
+    local ok, r = pcall(UnitReaction, unit, "player")
+    if ok and not GMF.isSecret(r) and type(r) == "number" and r <= 4 then return true end
+  end
   return false
 end
 
@@ -179,6 +185,24 @@ function GMF.UnitEvents.nearbyHostilePlayers(limit)
     end
   end
   return out
+end
+
+-- a dead hostile player on any visible unit token right now (used by the
+-- honor-gain kill fallback when no victim name was parsed from chat)
+function GMF.UnitEvents.deadHostilePlayerName()
+  if not (UnitExists and UnitName) then return nil end
+  for _, u in ipairs(TARGET_UNITS) do
+    if UnitExists(u) and isDead(u) and isHostilePlayer(u) then
+      -- refresh the cache with the identity readable right now, so the
+      -- recorder's stageEnrich can put class/level/race on the kill event
+      -- even when the death-time UNIT_HEALTH snapshot never ran (e.g. the
+      -- dead transition was already consumed or hostility only provable now)
+      if GMF.EnemyCache and GMF.EnemyCache.snapshot then GMF.EnemyCache.snapshot(u) end
+      local name = unitNameOf(u)
+      if name and name ~= "" then return name end
+    end
+  end
+  return nil
 end
 
 -- combat-log attribution is impossible on Forever, but the combat chat
