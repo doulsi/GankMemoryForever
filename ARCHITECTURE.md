@@ -71,7 +71,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Decision:** explicit lifecycle with `Schema.migrate` as the single entry point and caps enforced in exactly two places (`addEvent`, `prune`).
 - **Risk:** low. **Tests:** `tests/test_store.lua` (cap, LRU prune of players, migration of a corrupt DB via `Store.init` on fresh globals, reset).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.9)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.10)
+
+- v0.2.10: the player check is `UnitIsPlayer` → race → GUID, where a readable `Player-` GUID = player and any other readable GUID = NOT a player (no class fallback — NPCs can have a class; that misdetected mobs like "Hatefury Trickster" as players and recorded mob kills). The debug buffer keeps only real combat shapes.
 
 - v0.2.9: a world death requires hostile-player UNIT evidence (or a parsed chat attacker) — secret chat lines alone no longer keep it (they arrive constantly and recorded mob deaths). The debug buffer excludes system noise (loot/xp/create/...), keeping only "you"-addressed combat/death/honor lines.
 

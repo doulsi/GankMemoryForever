@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.10]
+
+### Fixed
+- Reported: "Hatefury Trickster" (a mob) was recorded as a kill. Cause: the v0.2.7 class fallback in the player check — NPCs can carry a `UnitClass`, so mobs were misdetected as players. The player check now falls back `UnitIsPlayer` → race → GUID, where a readable `Player-` GUID means player and any other readable GUID (`Creature-...`) means **not** a player; the class fallback is removed (`UnitEvents.unitIsPlayer`, `EnemyCache.snapshot`)
+- The debug buffer filter now requires a real combat shape (verb+you / death / kill / honor keywords) instead of any "you", so loot/xp/chat/says lines no longer flood it
+
 ## [0.2.9]
 
 ### Fixed
