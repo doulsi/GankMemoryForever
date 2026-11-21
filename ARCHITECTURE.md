@@ -71,7 +71,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Decision:** explicit lifecycle with `Schema.migrate` as the single entry point and caps enforced in exactly two places (`addEvent`, `prune`).
 - **Risk:** low. **Tests:** `tests/test_store.lua` (cap, LRU prune of players, migration of a corrupt DB via `Store.init` on fresh globals, reset).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.10)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.11)
+
+- v0.2.11: hostility can also be proven by `UnitReaction(unit,"player") <= 4` when the faction is Secret and `UnitCanAttack` ignores players; the honor-kill fallback `deadHostilePlayerName()` snapshots the enemy cache at honor time so class/level/race land on the kill even without a death-time UNIT_HEALTH snapshot.
 
 - v0.2.10: the player check is `UnitIsPlayer` → race → GUID, where a readable `Player-` GUID = player and any other readable GUID = NOT a player (no class fallback — NPCs can have a class; that misdetected mobs like "Hatefury Trickster" as players and recorded mob kills). The debug buffer keeps only real combat shapes.
 

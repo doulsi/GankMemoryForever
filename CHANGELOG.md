@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.11]
+
+### Fixed
+- Hostility proof no longer depends only on `UnitCanAttack`, which can ignore players on this client: when the faction is Secret/unreadable, `UnitReaction(unit, "player") <= 4` also proves a hostile player (`UnitEvents.isHostilePlayer`, `EnemyCache.snapshot`)
+- Reported: an honor-line kill of "Brother Nutz" was recorded with the name but no class/level. The honor fallback (`ChatCombat.onHonor` → `UnitEvents.deadHostilePlayerName`) now refreshes the enemy cache with the identity readable at honor time, so the recorder's stage-enrich puts class/level/race on the kill event even when the death-time UNIT_HEALTH snapshot never ran
+
 ## [0.2.10]
 
 ### Fixed
