@@ -195,24 +195,20 @@ end
 -- ever misses; raw text is kept pre-sanitization for diagnosis
 local RAWLOG_MAX = 100
 
--- combat-looking = mentions you (the combat log addresses the player) or a
--- death/honor keyword, MINUS the system noise (loot/xp/create/skill/durability
--- lines all contain "you" and would flood the debug buffer)
-local NOISE = {
-  "you gain", "you loot", "you receive", "you create", "appearance collection",
-  "your skill", "durability loss", "you are dead", "no target", "too far away",
-  "can't do that", "run back to your corpse", "questie", "polestar:",
+-- combat-looking = a real combat shape (verb + you, death, kill, honor), so
+-- system noise (loot/xp/create/chat/says - many contain "you") stays out of
+-- the debug buffer
+local COMBATISH = {
+  "hit you", "hits you", "hitting you", "damaged you", "damages you",
+  "crit you", "crits you", "missed you", "you died", "you killed",
+  "slain", "killed by", "honor", "awarded", "you suffer", "dodged", "parried",
+  "blocked", "evaded",
 }
 local function looksCombatish(lower)
-  if not (lower:find("you") or lower:find("died") or lower:find("slain")
-      or lower:find("killed") or lower:find("honor") or lower:find("awarded")
-      or lower:find("suffer")) then
-    return false
+  for _, p in ipairs(COMBATISH) do
+    if lower:find(p, 1, true) then return true end
   end
-  for _, p in ipairs(NOISE) do
-    if lower:find(p, 1, true) then return false end
-  end
-  return true
+  return false
 end
 
 function GMF.ChatCombat.onChatText(text, label)

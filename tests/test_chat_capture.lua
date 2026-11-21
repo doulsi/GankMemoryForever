@@ -68,7 +68,7 @@ ok(tagged, "raw log keeps the sanitized line with its parse tag")
 
 -- a combat-looking line that parses to nothing is counted as unparsed
 local unparsedBefore = st.unparsed or 0
-ChatFrame2:AddMessage("Something weird you should not see hit happened.", 1, 1, 1)
+ChatFrame2:AddMessage("The wyrmhunter's attack was dodged.", 1, 1, 1)
 eq(st.unparsed, unparsedBefore + 1, "unparsed combat-like line counted")
 eq(GMF.ChatCombat.rawLog[#GMF.ChatCombat.rawLog].tag, "-", "unparsed line stored with tag '-'")
 
@@ -381,6 +381,26 @@ ChatFrame2:AddMessage("You create: [Soul Shard].", 1, 1, 0.8)
 eq(#GMF.ChatCombat.rawLog, logBefore, "loot/xp/create lines stay out of the debug buffer")
 ChatFrame2:AddMessage("Arthuur Feral Charge hit You 120 Physical.", 1, 0.82, 0)
 ok(#GMF.ChatCombat.rawLog > logBefore, "a real combat line is still captured")
+
+-- v0.2.9: a mob kill is NOT recorded - NPCs can carry a class, so the player
+-- check must rely on race/GUID, not class (reported: "Hatefury Trickster",
+-- a mob, appeared as a kill)
+GankMemoryCharDB.events = {}
+WOW.units = {}
+WOW.playerDead = false
+WOW.units.target = { name = "Hatefury Trickster", class = "Warrior", race = nil, faction = "Horde", level = 10, isPlayer = false, guid = "Creature-0-3-123", dead = false }
+GMF.UnitEvents.onUnitHealth("target", GMF.now()) -- alive transition
+WOW.units.target.dead = true
+GMF.UnitEvents.onUnitHealth("target", GMF.now())
+eq(#GMF.Store.events(), 0, "mob (Creature GUID, class present) death is not a PvP kill")
+-- same mob but with a readable player GUID would be a player... sanity: player kill still works
+WOW.units.target = { name = "Real Player", class = "Warrior", race = "Orc", faction = "Horde", level = 60, isPlayer = true, guid = "Player-0RR", dead = false }
+GMF.UnitEvents.onUnitHealth("target", GMF.now())
+WOW.units.target.dead = true
+GMF.UnitEvents.onUnitHealth("target", GMF.now())
+local kMob = GMF.Store.events()[#GMF.Store.events()]
+eq(kMob.type, "kill", "player kill still recorded")
+eq(kMob.name, "Real Player", "player kill named")
 
 -- nearby hostile players with UNREADABLE targeting are last-resort evidence;
 -- a readable 'not targeting you' is not

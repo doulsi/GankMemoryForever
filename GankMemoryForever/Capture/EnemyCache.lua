@@ -137,7 +137,8 @@ function GMF.EnemyCache.snapshot(unit)
   local exists = UnitExists(unit)
   if GMF.isSecret(exists) or not exists then return end
   -- UnitIsPlayer can be Secret OR wrongly false for players on this client:
-  -- fall back to race, then the GUID "Player-" prefix, then class
+  -- fall back to race, then the GUID ("Player-" prefix = player, any other
+  -- readable GUID = NOT a player; no class fallback - NPCs can have a class)
   local isP = UnitIsPlayer(unit)
   if GMF.isSecret(isP) or isP ~= true then
     if UnitRace then
@@ -147,11 +148,9 @@ function GMF.EnemyCache.snapshot(unit)
   end
   if (GMF.isSecret(isP) or isP ~= true) and UnitGUID then
     local g = UnitGUID(unit)
-    if type(g) == "string" and not GMF.isSecret(g) and g:sub(1, 7) == "Player-" then isP = true end
-  end
-  if (GMF.isSecret(isP) or isP ~= true) and UnitClass then
-    local c = UnitClass(unit)
-    if not GMF.isSecret(c) and c then isP = true end
+    if type(g) == "string" and not GMF.isSecret(g) then
+      isP = (g:sub(1, 7) == "Player-") and true or false
+    end
   end
   if GMF.isSecret(isP) or not isP then return end
   local myFaction = UnitFactionGroup("player")
