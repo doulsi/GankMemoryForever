@@ -1,13 +1,12 @@
--- ChatCombat.lua — PvP combat awareness from combat chat messages (the
--- combat log itself is Blizzard-UI-only on the Forever client): tracks who
--- damaged us / whom we damaged, attributes deaths, honor-gain kill fallback.
--- PvP combat awareness from chat messages.
--- The combat log EVENT is Blizzard-UI-only on the Forever client, but the
--- combat CHAT MESSAGES still reach addons through CHAT_MSG_* events. They tell
--- us which enemy player damaged us (sender name in arg 2) and which enemy we
--- damaged (parsed from the message text), and honor gains signal PvP kills.
--- Used for: killer attribution on deaths, a kill fallback when the victim's
--- nameplate is gone (honor gain), and name enrichment when UnitName is secret.
+-- ChatCombat.lua — PvP combat awareness from chat text. The combat log EVENT
+-- (COMBAT_LOG_EVENT_UNFILTERED) is Blizzard-UI-only on the Forever client and
+-- every CHAT_MSG_* registration is refused there, so the working source is
+-- the AddMessage hooks on the chat frames (see Core/Events.lua): the combat
+-- lines still reach the client's own chat widgets. Parsed here: who damaged
+-- us (attackers), whom we damaged (victims), deaths ("You died."), honor gains
+-- (kill fallback), and a ring buffer of raw combat-looking lines for /gmf
+-- debug. Used for killer attribution on deaths, the honor-gain kill fallback,
+-- and /who enrichment of names first seen in chat.
 GMF.ChatCombat = { attackers = {}, damaged = {}, stats = { msgs = 0, secret = 0, attackers = 0, victims = 0, deaths = 0, unparsed = 0, frames = {}, framesSecret = {}, lastSecret = 0 }, rawLog = {}, captureAll = false }
 
 -- strip WoW text formatting so the parsers see plain text: combat log lines
@@ -211,6 +210,10 @@ local function looksCombatish(lower)
   return false
 end
 
+-- entry point for chat TEXT observed via a chat-frame AddMessage hook (and the
+-- CHAT_MSG_* events where the client still fires them): classify the line
+-- (attacker/victim/death/honor), update the attacker/damaged maps, and append
+-- combat-looking lines to the rawLog debug buffer. Returns the tag or nil.
 function GMF.ChatCombat.onChatText(text, label)
   local st = GMF.ChatCombat.stats
   if GMF.isSecret(text) then
@@ -284,6 +287,7 @@ function GMF.ChatCombat.onChatText(text, label)
   return tag
 end
 
+-- empty the raw capture buffer (/gmf debug clear)
 function GMF.ChatCombat.clearLog()
   GMF.ChatCombat.rawLog = {}
 end
@@ -342,6 +346,7 @@ function GMF.ChatCombat.chatlog(n)
   return out
 end
 
+-- most recently touched name in a map within `within` seconds (nil if none)
 local function latest(map, within)
   local best, bt = nil, -math.huge
   local now = GMF.now()
@@ -351,6 +356,8 @@ local function latest(map, within)
   return best
 end
 
+-- last enemy that damaged us (death killer candidate) / last enemy we damaged
+-- (honor-kill victim candidate) within the window
 function GMF.ChatCombat.lastAttacker(within) return latest(GMF.ChatCombat.attackers, within) end
 function GMF.ChatCombat.lastDamaged(within) return latest(GMF.ChatCombat.damaged, within) end
 

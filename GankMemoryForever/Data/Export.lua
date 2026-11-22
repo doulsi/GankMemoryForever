@@ -52,6 +52,7 @@ local function headerLines()
   }
 end
 
+-- players aggregate sorted by a field (kills/deaths) desc, capped at `limit`
 local function sortedPlayers(db, field, limit)
   local list = {}
   for name, p in pairs(db.players) do

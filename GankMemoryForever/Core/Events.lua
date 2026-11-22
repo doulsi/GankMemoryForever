@@ -145,6 +145,12 @@ local function hookFrame(f, label, method)
   end
 end
 
+-- hook AddMessage on every chat-frame-like widget (DEFAULT_CHAT_FRAME,
+-- ChatFrame1..10, any EnumerateFrames widget with AddMessage, plus global
+-- *AddMessage* functions) so combat lines are captured even though the
+-- CHAT_MSG_* events are refused on Forever; re-run on login and every 15 s
+-- (OnUpdate) to catch widgets created later. Tooltip widgets are excluded
+-- for AddLine (they flood the buffer with item descriptions).
 function GMF.Events.hookChatFrames()
   local frames, seen = {}, {}
   local function add(f, label, method)
@@ -223,6 +229,10 @@ function GMF.Events.hookChatFrames()
   end
 end
 
+-- create the event frame, register all events (unit events via
+-- RegisterUnitEvent with per-unit fallback, plain events via RegisterEvent —
+-- each pcall'd and recorded for /gmf status), wire OnEvent/OnUpdate and run
+-- the first chat-frame hook scan
 function GMF.Events.init()
   local frame = CreateFrame("Frame")
   GMF.Events.frame = frame

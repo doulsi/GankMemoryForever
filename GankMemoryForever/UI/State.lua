@@ -46,6 +46,7 @@ local DEFAULTS = {
   contexts = {},
 }
 
+-- deep-ish copy of DEFAULTS (the filter sets are tables and must not be shared)
 local function copyState()
   local s = {}
   for k, v in pairs(DEFAULTS) do
@@ -62,6 +63,9 @@ end
 
 GMF.UI.state = copyState()
 
+-- the single mutator for window state: validates every key/value against
+-- VALID (unknown keys and bad values are silently rejected, so a broken UI
+-- can never put the state machine in an invalid state), then re-applies
 function GMF.UI.set(patch)
   local s = GMF.UI.state
   for k, v in pairs(patch) do
@@ -86,6 +90,7 @@ function GMF.UI.setAllows(set, v)
   return set[v or "?"] == true
 end
 
+-- back to DEFAULTS (used by tests and after /gmf reset-style flows)
 function GMF.UI.resetState()
   GMF.UI.state = copyState()
 end

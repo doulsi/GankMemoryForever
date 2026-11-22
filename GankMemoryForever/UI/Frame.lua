@@ -91,6 +91,8 @@ local function cellText(e, key, tab)
 end
 GMF.UI.cellText = cellText
 
+-- sort key for a row of `tab` under column `col` (numbers for numeric columns,
+-- strings otherwise; K/D is computed for aggregate tabs)
 function GMF.UI.sortValue(e, col, tab)
   if tab == "kills" or tab == "deaths" then
     if col == "t" then return e.t or 0 end
@@ -103,6 +105,7 @@ function GMF.UI.sortValue(e, col, tab)
   return tostring(e[col] ~= nil and e[col] or e.name or "")
 end
 
+-- does an event row pass the current search + faction/class/where filters?
 function GMF.UI.matchesEvent(e)
   local s = GMF.UI.state
   if not GMF.UI.setAllows(s.factions, e.faction) then return false end
@@ -114,6 +117,7 @@ function GMF.UI.matchesEvent(e)
   return true
 end
 
+-- does a player row pass the current search + faction/class filters?
 function GMF.UI.matchesPlayer(p)
   local s = GMF.UI.state
   if not GMF.UI.setAllows(s.factions, p.faction) then return false end
@@ -124,6 +128,8 @@ function GMF.UI.matchesPlayer(p)
   return true
 end
 
+-- rows shown on a list tab: the matching events/players/zones/classes,
+-- sorted by the current sort column/direction
 function GMF.UI.collect(tab)
   local s = GMF.UI.state
   local out = {}
@@ -155,6 +161,7 @@ function GMF.UI.collect(tab)
   return out
 end
 
+-- Overview tab text: totals line, help hints and the 8 most recent events
 local function overviewText()
   local t = GMF.Store.totals()
   local lines = {
@@ -349,6 +356,7 @@ local function fillRow(row, cols, e, tab)
   for i = #cols + 1, MAX_COLS do row.texts[i]:SetText("") end
 end
 
+-- paint a list tab: headers + the pooled rows for the current scroll offset
 local function renderList(tab)
   local cols = COLUMNS[tab]
   layoutHeaders(cols)
@@ -376,6 +384,8 @@ local function renderList(tab)
   els.footer:SetText(string.format(GMF.L.SHOWING, shown, total))
 end
 
+-- repaint the whole window for the current tab (tab highlight, dropdown
+-- labels, and the tab-specific content: overview / list / export / debug)
 function GMF.UI.refresh()
   if not frame then return end
   local s = GMF.UI.state
@@ -587,6 +597,8 @@ local function makeFilterButton(x, w, key)
   return b
 end
 
+-- build the /gmf window (lazily on first open via GMF.UI.apply): title bar,
+-- tabs, filter dropdowns, pooled list rows, overview/export/debug panes
 function GMF.UI.init()
   if frame then return end
   frame = CreateFrame("Frame", "GankMemoryForeverFrame", UIParent, "BackdropTemplate")

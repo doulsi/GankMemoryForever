@@ -1,49 +1,60 @@
--- Schema.lua — data shapes and limits: event/character-DB schema, version,
--- caps (events/players/cache), migration.
+-- Schema.lua — data shapes and limits: the event record, the per-character DB
+-- (GankMemoryCharDB), the schema version, the growth caps, and migration.
+-- Saved variables are the ONLY persistent storage (no io/os on the client),
+-- so every field here lands verbatim in WTF\...\SavedVariables.
 GMF.Schema = {}
 
-GMF.Schema.VERSION = 2
-GMF.Schema.MAX_EVENTS = 5000
-GMF.Schema.MAX_PLAYERS = 2000
-GMF.Schema.MAX_CACHE = 500
-GMF.Schema.DEDUPE_WINDOW = 2
-GMF.Schema.CACHE_TTL = 3600
+GMF.Schema.VERSION = 2        -- bump when the DB shape changes; migrate() adapts old DBs
+GMF.Schema.MAX_EVENTS = 5000  -- event log cap (oldest dropped first)
+GMF.Schema.MAX_PLAYERS = 2000 -- players-map cap (LRU-pruned by lastSeen in Store.prune)
+GMF.Schema.MAX_CACHE = 500    -- enemy-cache cap (identity snapshots per name)
+GMF.Schema.DEDUPE_WINDOW = 2  -- seconds: same (type,name) within this window = one event
+GMF.Schema.CACHE_TTL = 3600   -- seconds: enemy-cache entry expiry
 
+-- one recorded kill/death. `type` is "kill" (name = victim) or "death"
+-- (name/killer = the player who killed us, hitters = all attackers seen).
+-- Identity fields (class/race/faction/level) stay nil when unknown and are
+-- filled later by cache / /who enrichment (Store.enrichRecent).
 function GMF.Schema.newEvent(o)
   return {
-    t = o.t or GMF.now(),
-    type = o.type,
-    name = o.name or "",
+    t = o.t or GMF.now(),   -- epoch seconds of the event
+    type = o.type,          -- "kill" | "death"
+    name = o.name or "",    -- victim (kill) / killer (death)
     class = o.class,
     race = o.race,
     faction = o.faction,
     level = o.level,
     zone = o.zone,
     subzone = o.subzone,
-    x = o.x,
+    x = o.x,                -- map coordinates 0..1
     y = o.y,
-    context = o.context or "world",
-    killer = o.killer,
-    hitters = o.hitters,
+    context = o.context or "world", -- "world" | "bg" | "arena" ("instance" is dropped as PvE)
+    killer = o.killer,      -- death only: the killing player's name
+    hitters = o.hitters,    -- death only: array of all attacker names seen
   }
 end
 
+-- a fresh per-character DB: the raw event log plus the aggregates the
+-- Players/Zones/Classes tabs and the export statistics are computed from
 function GMF.Schema.newCharDB()
   return {
     version = GMF.Schema.VERSION,
-    events = {},
-    players = {},
-    zones = {},
-    classes = {},
+    events = {},     -- array of event records, oldest first
+    players = {},    -- name -> { name, kills, deaths, class, race, faction, level, firstSeen, lastSeen, zones }
+    zones = {},      -- zone  -> { kills, deaths }
+    classes = {},    -- class -> { kills, deaths }
     totals = { kills = 0, deaths = 0, streak = 0, bestStreak = 0 },
   }
 end
 
+-- force db[key] to be a table (corrupt/legacy saved vars must not crash pairs)
 local function ensureTable(db, key)
   if type(db[key]) ~= "table" then db[key] = {} end
   return db[key]
 end
 
+-- adapt whatever is in the saved variable to the current schema; a nil or
+-- non-table DB (first login) becomes a fresh one. Called once at ADDON_LOADED.
 function GMF.Schema.migrate(db)
   if type(db) ~= "table" then return GMF.Schema.newCharDB() end
   db.version = GMF.Schema.VERSION

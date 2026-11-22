@@ -1,6 +1,6 @@
--- enUS.lua — loaded first: GMF core helpers (secret guards, safe clock
--- GMF.now/GMF.date, the GMF.recordEvent entry point, error ring buffer)
--- and the enUS locale strings.
+-- enUS.lua — loaded first: the GMF global, the version, and the core helpers
+-- (Secret guards, safe clock GMF.now/GMF.date, the GMF.recordEvent entry
+-- point, the error ring buffer, GMF.print), then the enUS locale strings.
 GMF = GMF or {}
 GMF.VERSION = "0.2.13"
 GMF.ADDON_NAME = "GankMemoryForever"
@@ -14,6 +14,8 @@ function GMF.isSecret(v)
   return type(issecretvalue) == "function" and issecretvalue(v) or false
 end
 
+-- nil-safe name read: a Secret or nil UnitName becomes nil (never compare or
+-- print it directly)
 function GMF.safeName(n)
   if n == nil or GMF.isSecret(n) then return nil end
   return n
@@ -45,13 +47,13 @@ function GMF.now()
   return 0
 end
 
+-- same safe-clock rules as GMF.now for formatting (event times, export header)
 function GMF.date(fmt, t)
   if type(date) == "function" then return date(fmt, t) end
   if os and type(os.date) == "function" then return os.date(fmt, t) end
   return tostring(t)
 end
 
--- Write a text into the addon's SavedVariables so it lands in the on-disk file
 -- file export lives in Data\Export.lua (GMF.Export.save): chunked, written to
 -- BOTH SavedVariables files (global + per-character), with a KEY_META record
 

@@ -63,6 +63,8 @@ local function mergeInto(db, dup, ev)
   return changed
 end
 
+-- repaint the window when it is open; pcall'd so a broken UI can never break
+-- recording
 local function refreshUI()
   if GMF.UI and GMF.UI.state and GMF.UI.state.visible and GMF.UI.refresh then
     pcall(GMF.UI.refresh)
@@ -98,6 +100,7 @@ function GMF.Store.enrichRecent(name, fields)
   return changed
 end
 
+-- increment t[key].kills or .deaths (zones/classes aggregates)
 local function bump(t, key, field)
   local e = t[key]
   if not e then
@@ -111,6 +114,8 @@ local function bump(t, key, field)
   end
 end
 
+-- fold one event into totals (kills/deaths/streak) and the players/zones/
+-- classes aggregates; also used to rebuild them after a prune
 local function aggregate(db, ev)
   local tot = db.totals
   if ev.type == "kill" then
@@ -143,6 +148,10 @@ local function aggregate(db, ev)
   if ev.class then bump(db.classes, ev.class, ev.type) end
 end
 
+-- append one event: when it duplicates a recent (type,name) event, merge the
+-- fields the stored copy lacks instead of dropping the richer capture;
+-- otherwise insert (capped), fold into the aggregates and refresh the open UI.
+-- Returns true when a new event was actually stored.
 function GMF.Store.addEvent(ev)
   local db = GMF.Store.db()
   local dup = recentDuplicate(db, ev)
@@ -203,6 +212,8 @@ function GMF.Store.prune()
   end
 end
 
+-- wipe all recorded data (/gmf reset): replace the per-character DB with a
+-- fresh schema DB (aggregates included)
 function GMF.Store.reset()
   GankMemoryCharDB = GMF.Schema.newCharDB()
 end

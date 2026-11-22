@@ -282,6 +282,10 @@ local function recordDeath(t)
   GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
 end
 
+-- UNIT_HEALTH handler: on the dead/alive TRANSITION of a watched unit, record
+-- a kill (hostile player died on this token) or a death (the player died);
+-- repeated health events while dead do not double-count. Alive core units also
+-- feed the hostile-sighting memory used by the honor-kill fallback.
 function GMF.UnitEvents.onUnitHealth(unit, t)
   if unit == nil or GMF.isSecret(unit) then return end
   t = t or GMF.now()

@@ -1,11 +1,11 @@
 -- Launcher.lua — addon icon, draggable minimap button and addon-compartment
--- entry; all toggle the /gmf window.
--- Launcher: addon icon, minimap button and addon-compartment entry.
--- On the Forever client (Mainline-family UI) the compartment lives in the
--- dropdown above the minimap (escape-menu area); the client looks the
--- callbacks up by name from the .toc, so they must be real globals.
+-- entry; all toggle the /gmf window. On the Forever client (Mainline-family
+-- UI) the compartment lives in the dropdown above the minimap (escape-menu
+-- area); the client looks the callbacks up by name from the .toc
+-- (AddonCompartmentFunc...), so they must be real globals.
 GMF.Launcher = {}
 
+-- toc AddonCompartmentFunc: click toggles the window
 function GankMemoryForever_OnCompartmentClick(button, menuDescription)
   GMF.UI.toggle()
 end
@@ -63,11 +63,12 @@ local function cursorAngle()
 end
 
 function GMF.Launcher.init()
-  if button then return end
+  if button then return end -- already built
+  -- restore the dragged angle from the global saved variable
   if type(GankMemoryDB) == "table" and tonumber(GankMemoryDB.minimapAngle) then
     GMF.Launcher.angle = tonumber(GankMemoryDB.minimapAngle)
   end
-  GMF.Launcher.angle = GMF.Launcher.angle or 225
+  GMF.Launcher.angle = GMF.Launcher.angle or 225 -- default: bottom-left of the minimap
   local minimap = Minimap or (MinimapCluster and MinimapCluster.Minimap)
   if not minimap then return end
   button = CreateFrame("Button", "GankMemoryForeverMinimapButton", minimap)

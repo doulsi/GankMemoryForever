@@ -1,5 +1,6 @@
--- Slash.lua — /gmf and /gankmemory slash commands: show/hide/stats/list/
--- export/status/errors/reset/test.
+-- Slash.lua — the /gmf (and /gankmemory) slash commands: show/hide, stats,
+-- list, export [file|stats|where], path, status, errors, chatlog, debug, test,
+-- reset, version.
 GMF.Slash = {}
 
 -- toc version via the client metadata API (may be missing/Secret on some
@@ -86,6 +87,8 @@ local function printPath()
   GMF.print(string.format(GMF.L.PATH_HINT, tostring(realm or "<REALM>"), tostring(char or "<CHAR>"), tostring(realm or "?"), tostring(char or "?")))
 end
 
+-- dispatch one /gmf command line ("export file", "debug all on", ...);
+-- unknown commands print the usage line
 function GMF.Slash.handle(msg)
   local cmd, rest = string.match(msg or "", "^%s*(%S*)%s*(.-)%s*$")
   cmd = string.lower(cmd)
@@ -128,7 +131,7 @@ function GMF.Slash.handle(msg)
   elseif cmd == "status" then
     GMF.print(string.format(GMF.L.VERSION_LINE, GMF.VERSION, tostring(tocVersion() or "?")))
     local missing = {}
-    local mods = { "Store", "Recorder", "EnemyCache", "ChatCombat", "UnitEvents", "Events", "UI", "Slash", "Launcher", "Options" }
+    local mods = { "Store", "Export", "Recorder", "EnemyCache", "ChatCombat", "UnitEvents", "Events", "UI", "Slash", "Launcher", "Options" }
     for _, m in ipairs(mods) do
       if GMF[m] == nil then missing[#missing + 1] = m end
     end
@@ -256,6 +259,7 @@ function GMF.Slash.handle(msg)
   end
 end
 
+-- register the /gmf and /gankmemory slash commands (runs at ADDON_LOADED)
 function GMF.Slash.init()
   SLASH_GMF1 = "/gmf"
   SLASH_GMF2 = "/gankmemory"

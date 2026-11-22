@@ -223,6 +223,8 @@ local RACE_NAMES = {
   Orc = true, Troll = true, Undead = true, Tauren = true,
 }
 
+-- ask /who for a name (rate-limited, aged out); the answer arrives via
+-- WHO_LIST_UPDATE -> onWhoList
 function GMF.EnemyCache.requestWho(name)
   name = GMF.safeName(name)
   if not name or name == "" then return end
@@ -243,6 +245,8 @@ function GMF.EnemyCache.requestWho(name)
   end
 end
 
+-- WHO_LIST_UPDATE handler: fold each /who answer (name/class/race/level/zone)
+-- into the cache and retro-enrich that name's recent events (Store.enrichRecent)
 function GMF.EnemyCache.onWhoList()
   local whoPending = GMF.EnemyCache.whoPending
   if next(whoPending) == nil then return end
@@ -294,12 +298,14 @@ function GMF.EnemyCache.lookup(name)
   return e
 end
 
+-- number of cached enemy names (cap is Schema.MAX_CACHE)
 function GMF.EnemyCache.count()
   local n = 0
   for _ in pairs(GMF.EnemyCache.entries) do n = n + 1 end
   return n
 end
 
+-- drop expired (CACHE_TTL) and over-cap cache entries; runs at PLAYER_LOGIN
 function GMF.EnemyCache.prune()
   local cutoff = GMF.now() - GMF.Schema.CACHE_TTL
   for name, e in pairs(GMF.EnemyCache.entries) do
