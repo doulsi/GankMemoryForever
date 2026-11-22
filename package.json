@@ -6,7 +6,8 @@
   "license": "MIT",
   "scripts": {
     "test": "node tools/run-tests.js",
-    "validate": "node tools/validate.js"
+    "validate": "node tools/validate.js",
+    "check": "npm test && npm run validate"
   },
   "devDependencies": {
     "wasmoon": "^1.16.0"

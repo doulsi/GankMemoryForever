@@ -1,0 +1,10 @@
+#!/bin/sh
+# GankMemoryForever pre-commit gate: no commit with failing tests or an
+# invalid manifest. Enable once per clone:
+#   git config core.hooksPath hooks
+# (npm run check runs the same two steps by hand.)
+cd "$(git rev-parse --show-toplevel)" || exit 1
+echo "== pre-commit: npm test ==" >&2
+npm test || { echo "pre-commit: tests FAILED, commit blocked" >&2; exit 1; }
+echo "== pre-commit: npm run validate ==" >&2
+npm run validate || { echo "pre-commit: validate FAILED, commit blocked" >&2; exit 1; }
