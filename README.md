@@ -4,14 +4,16 @@ A [World of Warcraft: Forever](https://www.wowforever.com/) addon (Lua, `Interfa
 
 ## Features
 
-- Automatic capture of **PvP only** kills and deaths from `UNIT_HEALTH` unit events (world PvP, battlegrounds, arenas) — the Forever client does not expose the combat log to addons. Kills are watched on target/mouseover/focus **and all nameplates**, so an untargeted victim with a nameplate still shows up. PvE instances (dungeons/raids) are ignored entirely, and a world death is only counted when a hostile player damaged you recently or is targeting you at the death moment (mob/environment deaths are not PvP). A hostile player is detected via `UnitCanAttack` or — when that API does not answer for players on the client — the enemy faction (`UnitFactionGroup`); mobs are always excluded via `UnitIsPlayer`
-- Kills are fully identified at the death moment: pseudo, class, race, faction and level are read from the dying unit token even if the enemy was never targeted before
-- Enemy class/race/level/faction snapshotted from nameplates, target and mouseover into a cache; in the world, names with no cache entry (e.g. honor-gain kill victims) are resolved through the `/who` interface (`SendWho`/`GetWhoInfo`, rate-limited)
-- Deaths carry the killer's pseudo as the event name (most recent attacker tracked from combat chat messages: `CHAT_MSG_SPELL_HOSTILEPLAYER_DAMAGE`, `CHAT_MSG_COMBAT_HOSTILEPLAYER_HIT`, ... or from `UNIT_TARGET`: a hostile player targeting you), with all recent attackers listed on the death — so a gank by several players is fully accounted even when their damage never reached the combat chat (pets, refused events); kills are additionally caught via honor-gain messages when the victim had no nameplate
+- Automatic capture of **PvP only** kills and deaths from `UNIT_HEALTH` unit events (world PvP, battlegrounds, arenas) — the Forever client does not expose the combat log to addons. Kills are watched on target/mouseover/focus **and all nameplates**, so an untargeted victim with a nameplate still shows up. PvE instances (dungeons/raids) are ignored entirely, and a world death is only counted when a hostile player damaged you recently or is targeting you at the death moment (mob/environment deaths are not PvP). A hostile player is detected via `UnitCanAttack`, the enemy faction (`UnitFactionGroup`), or a hostile `UnitReaction` — whichever answers on this client; mobs are always excluded via a GUID-based player check (`UnitIsPlayer` can be Secret or wrongly false, so race → `Player-` GUID is the fallback; NPCs can have a class and are never used as player proof)
+- Kills are fully identified at the death moment: pseudo, class, race, faction and level are read from the dying unit token even if the enemy was never targeted before; values that are Secret at that moment are recovered from the per-token / GUID-keyed identity memory
+- Honor-gain messages (`You have been awarded N Honor.`) are a kill fallback when no victim name was parsed: the victim is resolved from the last enemy damaged in combat chat, else the dead hostile player on a visible unit token, else the last hostile player seen on target/mouseover/focus while alive (their token can be gone by honor time) — the sighting snapshot supplies class/level/race
+- Enemy class/race/level/faction snapshotted from nameplates, target and mouseover into a cache; in the world, names with no cache entry are resolved through the `/who` interface (`SendWho`/`GetWhoInfo`, rate-limited) and retro-filled onto recent events
+- Deaths carry the killer's pseudo as the event name (most recent attacker tracked from hooked chat-frame `AddMessage` lines — the `CHAT_MSG_*` events are refused on this client — or from `UNIT_TARGET`: a hostile player targeting you), with all recent attackers listed on the death — so a gank by several players is fully accounted even when their damage never reached the chat hooks (pets, Secret lines)
 - Addon icon in the AddOn list; launch the window from the draggable minimap button, the addon-compartment dropdown (next to the minimap / escape menu), or the GankMemoryForever entry in Options -> AddOns
 - Aggregates: totals, K/D, streaks, per-player record, per-zone and per-class stats
 - Window UI (`/gmf`, also from the minimap button / addon compartment / Options -> AddOns): blood-red PvP-themed, draggable title bar, resizable via the bottom-right grip; Overview, Kills, Deaths, Players, Zones, Classes, Export tabs with sortable columns, name search and multi-select dropdown filters (faction / class / where), click a row for details
-- Export tab: copy the full event log as text
+- **Export = a full report**: header (version/realm/character/time), statistics (totals, K/D, best streak, top victims & killers, per-zone / per-class) and the raw event log — see "Exporting your data" below
+- Export tab: copy the report as text, or **Save to file** (writes it into the on-disk SavedVariables file, with a status line showing when/where it was saved)
 - Data persisted in saved variables (capped and pruned automatically, versioned with migrations)
 
 ## Install
@@ -35,12 +37,32 @@ Releases are published as `GankMemoryForever-<version>.zip` + `SHA256SUMS` on th
 | `/gmf hide` | close the window |
 | `/gmf stats` | print totals to chat |
 | `/gmf list` | print the last 10 events to chat |
-| `/gmf export` | open the Export tab |
+| `/gmf export` | print the full report (statistics + events) to chat and open the Export tab |
+| `/gmf export stats` | print only the statistics section to chat |
+| `/gmf export file` | save the report into the on-disk SavedVariables file (see below) |
+| `/gmf export where` | print the exact file locations + last-save status |
+| `/gmf path` | print where the SavedVariables files live (with your realm/character) |
+| `/gmf chatlog [n]` | print the last raw combat-chat lines the hooks captured |
+| `/gmf debug [all on\|off\|clear\|file]` | diagnostic dump to chat / capture-everything mode / save dump to file |
+| `/gmf version` | print addon + toc versions |
 | `/gmf reset` | wipe all recorded data |
 | `/gmf test kill <name> [class]` | inject a synthetic kill (recorder smoke test) |
 | `/gmf test death <name[, name2, ...]> [class]` | inject a synthetic death (several names = one death, all killers listed) |
 | `/gmf errors` | print the last 20 addon errors caught by the circuit breaker |
 | `/gmf status` | diagnostic: modules loaded, event registrations ok/FAILED, error count |
+
+## Exporting your data (to share it or back it up)
+
+The game gives addons no file picker, so **Save to file** / `/gmf export file` writes the report into the addon's own SavedVariables — real on-disk Lua files — in **both** of these places:
+
+```
+<WoW folder>\WTF\SavedVariables\GankMemoryForever.lua                                   (global)
+<WoW folder>\...\WTF\Account\<ACCOUNT>\<REALM>\<CHARACTER>\SavedVariables\GankMemoryForever.lua   (per character)
+```
+
+Inside the file look for `GMF_EXPORT = "..."` (large exports are split into `GMF_EXPORT_2`, `GMF_EXPORT_3`, … chunks of 100 KB; `GMF_EXPORT_META` records the chunk count — concatenate them in order). `/gmf debug file` writes the diagnostic dump the same way as `GMF_DEBUG`.
+
+**Important:** SavedVariables are only written to disk on `/reload` or logout — run `/reload` right after saving. Then find the file instantly: press the Windows key and type `GankMemoryForever.lua`. `/gmf path` / `/gmf export where` print the exact folders for your account/realm/character.
 
 ## Troubleshooting Lua errors
 
@@ -57,11 +79,14 @@ Requires Node.js (tests run the Lua code through [wasmoon](https://github.com/et
 
 ```sh
 npm ci
-npm run validate   # toc + XML manifest consistency check
+npm run check      # = npm test + npm run validate (the pre-commit gate runs this too)
+npm run validate   # toc + XML manifest consistency check (toc ## Version == GMF.VERSION)
 npm test           # Lua test suite (WoW API stubbed in tests/wow_stub.lua)
 ```
 
-`luacheck GankMemoryForever tests` also works locally if installed (WoW API globals whitelisted in `.luacheckrc`). The GitHub Actions CI workflow was removed (it was failing); the checks above run locally. See [PLAN.md](PLAN.md) for the roadmap and [ARCHITECTURE.md](ARCHITECTURE.md) for the module map, data model and state machines.
+`hooks/pre-commit` blocks any commit with failing tests or an invalid manifest — enable it once per clone with `git config core.hooksPath hooks`. Working rules (regression-test-first for bug reports, version-bump-first, one logical commit pushed at a time, docs with every change) live in the project skill `.vibe/skills/gmf-workflow/SKILL.md` and are summarized in [PLAN.md](PLAN.md).
+
+`luacheck GankMemoryForever tests` also works locally if installed (WoW API globals whitelisted in `.luacheckrc`). The GitHub Actions CI workflow was removed (it was failing); the checks above run locally. See [PLAN.md](PLAN.md) for the roadmap and working rules, and [ARCHITECTURE.md](ARCHITECTURE.md) for the module map, data model, state machines and export storage layout.
 
 ## Local deploy tool (never pushed)
 
