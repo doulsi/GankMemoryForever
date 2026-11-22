@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.13]
+
+### Added — export rework (data + statistics out of the addon)
+- The export is now a full **report**: header (version/realm/character/time), a **statistics section** (totals kills/deaths/K-D/best streak, top-25 victims and killers, per-zone and per-class aggregates — the same data as the Players/Zones/Classes tabs) and the raw event log in pipe format
+- **Where the export is stored**: the client offers addons no file picker (no io/os), so "Save to file" writes the report into the addon's own SavedVariables — real on-disk Lua files — in **both** places: the global `<WoW folder>\\WTF\\SavedVariables\\GankMemoryForever.lua` **and** your per-character `<WoW folder>\\...\\WTF\\Account\\<ACCOUNT>\\<REALM>\\<CHAR>\\SavedVariables\\GankMemoryForever.lua`. Large exports are split into chunks (`GMF_EXPORT`, `GMF_EXPORT_2`, … at 100 KB on line boundaries) with a `GMF_EXPORT_META` record (time/size/chunks); to read it back, concatenate the chunks in order
+- New commands: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save to both files), `/gmf export stats` (statistics only, to chat), `/gmf export where` (exact file locations + last-save status). The Export tab now has a status line showing when/where the last save went. Every save reminds: **/reload (or logout) flushes SavedVariables to disk** — then press the Windows key and type `GankMemoryForever.lua` to find the file, or use `/gmf path` for the exact folders
+- `/gmf debug file` uses the same chunked dual-file save (`GMF_DEBUG`)
+
 ## [0.2.12]
 
 ### Fixed

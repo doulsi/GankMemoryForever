@@ -11,7 +11,8 @@ GankMemoryForever/
 ├── Locales/enUS.lua             loaded first: GMF core helpers (secret guards, safe clock, recordEvent) + enUS strings (GMF.L)
 ├── Data/
 │   ├── Schema.lua               record format, DB version, caps, migrate()
-│   └── Store.lua                saved variables, dedupe, aggregates, prune (incl. legacy PvE-instance cleanup), reset
+│   ├── Store.lua                saved variables, dedupe, aggregates, prune (incl. legacy PvE-instance cleanup), reset
+│   └── Export.lua               export report builder + chunked SavedVariables writer (GMF.Export)
 ├── Capture/
 │   ├── EnemyCache.lua           enemy identification: class/race/level/faction snapshots from unit tokens (nameplates/target/mouseover) + /who fallback; also remembers the last readable identity per unit token (unit API values can be Secret at the death moment; the snapshot merges live reads over the remembered values and never clobbers a known field with an unreadable read)
 │   ├── UnitEvents.lua           kill/death classification from UNIT_HEALTH unit events on target/mouseover/focus/nameplate1..40 + PLAYER_DEAD (no combat log on Forever)
@@ -71,7 +72,19 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Decision:** explicit lifecycle with `Schema.migrate` as the single entry point and caps enforced in exactly two places (`addEvent`, `prune`).
 - **Risk:** low. **Tests:** `tests/test_store.lua` (cap, LRU prune of players, migration of a corrupt DB via `Store.init` on fresh globals, reset).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.12)
+## Export — what it contains and where it is stored (v0.2.13)
+
+- **Report** (`GMF.Export.build()`): header (addon version, realm, character, time) + a **statistics section** (totals kills/deaths/K-D/best streak, top-25 victims and killers from `db.players`, per-zone and per-class aggregates from `db.zones`/`db.classes` — the same data as the Players/Zones/Classes tabs) + the **raw event log** in pipe format (`t|type|name|class|race|faction|level|zone|subzone|x|y|context|killer`). `GMF.Export.statsText()` is the statistics-only variant.
+- **Storage**: the client gives addons no file picker and no io/os, so "save to file" = write into the addon's own SavedVariables, which ARE on-disk Lua files. `GMF.Export.save(key, text)` writes the text **chunked at 100 KB on line boundaries** as `KEY`, `KEY_2`, … plus a `KEY_META` record (time/size/chunks/version) into **BOTH** `GankMemoryDB` (global) and `GankMemoryCharDB` (per character), clearing stale chunks from previous larger exports:
+  - global: `<WoW folder>\WTF\SavedVariables\GankMemoryForever.lua`
+  - per character: `<WoW folder>\...\WTF\Account\<ACCOUNT>\<REALM>\<CHAR>\SavedVariables\GankMemoryForever.lua`
+  - SavedVariables flush to disk only on /reload or logout — every save message says so. To read an export from the file, concatenate `GMF_EXPORT .. GMF_EXPORT_2 .. ...` (chunk count in `GMF_EXPORT_META`).
+- **Surfaces**: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save), `/gmf export stats` (statistics to chat), `/gmf export where` (exact file locations + last-save status), Export tab text box (select-all-copy) + "Save to file" button + status line (`GMF.Export.statusText`). `/gmf debug file` uses the same chunked save with `GMF_DEBUG`.
+- **Tests:** `tests/test_export.lua` (report contents, chunk round-trip on line boundaries, dual-DB save + META + stale-chunk clearing, slash variants).
+
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.13)
+
+- v0.2.13: export rework — `Data/Export.lua` builds a statistics + raw-events report and saves it chunked into BOTH SavedVariables files (global + per-character) with a `KEY_META` record; `/gmf export [file|stats|where]`, Export tab status line.
 
 - v0.2.12: hostile players seen on target/mouseover/focus while alive are remembered (`UnitEvents.hostileSightings`, fed by PLAYER_TARGET_CHANGED / UPDATE_MOUSEOVER_UNIT / UNIT_TARGET / alive UNIT_HEALTH on core units); the honor-kill fallback uses the most recent sighting (30 s window) when the victim's token is already gone at honor time, so kills get a name + class/level even then.
 
