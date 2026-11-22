@@ -71,7 +71,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Decision:** explicit lifecycle with `Schema.migrate` as the single entry point and caps enforced in exactly two places (`addEvent`, `prune`).
 - **Risk:** low. **Tests:** `tests/test_store.lua` (cap, LRU prune of players, migration of a corrupt DB via `Store.init` on fresh globals, reset).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.11)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.12)
+
+- v0.2.12: hostile players seen on target/mouseover/focus while alive are remembered (`UnitEvents.hostileSightings`, fed by PLAYER_TARGET_CHANGED / UPDATE_MOUSEOVER_UNIT / UNIT_TARGET / alive UNIT_HEALTH on core units); the honor-kill fallback uses the most recent sighting (30 s window) when the victim's token is already gone at honor time, so kills get a name + class/level even then.
 
 - v0.2.11: hostility can also be proven by `UnitReaction(unit,"player") <= 4` when the faction is Secret and `UnitCanAttack` ignores players; the honor-kill fallback `deadHostilePlayerName()` snapshots the enemy cache at honor time so class/level/race land on the kill even without a death-time UNIT_HEALTH snapshot.
 

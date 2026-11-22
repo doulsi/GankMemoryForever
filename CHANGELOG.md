@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.12]
+
+### Fixed
+- Reported: honor kills recorded with **no name at all**. By the time the honor line arrives, the victim's unit token can be gone (target cleared on death, nameplate removed, `UnitIsDeadOrGhost` Secret), so the dead-unit fallback found nothing. The addon now notes every hostile player seen on target/mouseover/focus **while alive** (`PLAYER_TARGET_CHANGED`, `UPDATE_MOUSEOVER_UNIT`, `UNIT_TARGET`, and every alive `UNIT_HEALTH` on core units — some events are refused on this client) and the honor-kill fallback names the victim from the most recent sighting within 30 s; the sighting snapshot also supplies class/level/race on the kill (`UnitEvents.hostileSightings`, `recentHostileName`, `ChatCombat.onHonor`)
+
 ## [0.2.11]
 
 ### Fixed
