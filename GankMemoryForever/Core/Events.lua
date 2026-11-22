@@ -33,8 +33,14 @@ local handlers = {
   PLAYER_DEAD = function() GMF.UnitEvents.onPlayerDead() end,
   NAME_PLATE_UNIT_ADDED = function(unit) GMF.EnemyCache.refreshUnit(unit) GMF.EnemyCache.snapshot(unit) end,
   NAME_PLATE_UNIT_REMOVED = function(unit) GMF.UnitEvents.clearUnit(unit) end,
-  PLAYER_TARGET_CHANGED = function() GMF.EnemyCache.refreshUnit("target") GMF.EnemyCache.snapshot("target") end,
-  UPDATE_MOUSEOVER_UNIT = function() GMF.EnemyCache.refreshUnit("mouseover") GMF.EnemyCache.snapshot("mouseover") end,
+  PLAYER_TARGET_CHANGED = function()
+    GMF.EnemyCache.refreshUnit("target") GMF.EnemyCache.snapshot("target")
+    if GMF.UnitEvents.onPlayerTargetChanged then GMF.UnitEvents.onPlayerTargetChanged() end
+  end,
+  UPDATE_MOUSEOVER_UNIT = function()
+    GMF.EnemyCache.refreshUnit("mouseover") GMF.EnemyCache.snapshot("mouseover")
+    if GMF.UnitEvents.onMouseoverChanged then GMF.UnitEvents.onMouseoverChanged() end
+  end,
   -- fired when the client resolves a unit's name: UnitName can be a Secret
   -- value earlier and become readable here, so remember it for the unit token
   UNIT_NAME_UPDATE = function(unit) GMF.EnemyCache.rememberUnit(unit) end,

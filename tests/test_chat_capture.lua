@@ -420,6 +420,35 @@ eq(hk4.name, "Brother Nutz", "honor kill falls back to the dead hostile player's
 eq(hk4.class, "Priest", "kill class from the death-time snapshot (faction Secret, reaction-proven)")
 eq(hk4.level, 44, "kill level from the death-time snapshot")
 
+-- v0.2.12: honor kill with no dead unit token at honor time falls back to the
+-- last hostile player SEEN on target/mouseover/focus while alive (reported:
+-- honor kills recorded with no name because the victim's token was already
+-- gone when the honor line arrived)
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.damaged = {}
+GMF.ChatCombat.attackers = {}
+GMF.UnitEvents.hostileSightings = {}
+WOW.units = {}
+WOW.playerDead = false
+WOW.units.target = { name = "Sighted Rogue", class = "Rogue", race = "Undead", faction = "Horde", level = 31, isPlayer = true, guid = "Player-0SR", dead = false, attackPlayer = true }
+for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_TARGET_CHANGED") end -- snapshot + sighting
+GMF.UnitEvents.onUnitHealth("target", GMF.now()) -- alive UNIT_HEALTH also notes the sighting
+-- victim dies and the token is gone before the honor line arrives
+WOW.units.target = nil
+ChatFrame2:AddMessage("You have been awarded 5 Honor.", 1, 0.82, 0)
+local hk5 = GMF.Store.events()[#GMF.Store.events()]
+eq(hk5.type, "kill", "honor line still records the kill with the token gone")
+eq(hk5.name, "Sighted Rogue", "honor kill named from the last hostile target sighting")
+eq(hk5.class, "Rogue", "kill class from the sighting-time snapshot")
+eq(hk5.level, 31, "kill level from the sighting-time snapshot")
+-- an old sighting outside the window is not used
+GMF.UnitEvents.hostileSightings = { ["Old Timer"] = GMF.now() - 120 }
+GankMemoryCharDB.events = {}
+GMF.ChatCombat.damaged = {}
+ChatFrame2:AddMessage("You have been awarded 5 Honor.", 1, 0.82, 0)
+local hk6 = GMF.Store.events()[#GMF.Store.events()]
+ok(hk6.name == nil or hk6.name == "", "sighting older than the window is ignored")
+
 -- UnitReaction fallback: hostile via reaction when faction Secret and can-attack ignores players
 GMF.ChatCombat.attackers = {}
 WOW.units = {}

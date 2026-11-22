@@ -125,12 +125,58 @@ local function isCoreUnit(u)
   return u == "target" or u == "mouseover" or u == "focus"
 end
 
+-- Recent hostile players seen on CORE unit tokens (target/mouseover/focus)
+-- while alive: name -> last sighting time. The victim is almost always the
+-- target during a fight, but by honor time their token can be gone (target
+-- cleared on death, nameplate removed, UnitIsDeadOrGhost Secret...), so the
+-- honor-line kill fallback still names the victim from this memory.
+-- Nameplates are deliberately excluded here: a nearby hostile nameplate is
+-- not necessarily the victim (deadHostilePlayerName covers the dead case).
+-- Module-level so tests and /gmf status can inspect/reset it.
+GMF.UnitEvents.hostileSightings = {}
+GMF.UnitEvents.SIGHTING_WINDOW = 30
+
+local function noteHostileSighting(unit, t)
+  if not isCoreUnit(unit) then return end
+  if not (UnitExists and UnitExists(unit)) then return end
+  if not isHostilePlayer(unit) then return end
+  local name = unitNameOf(unit)
+  if not name or name == "" then return end
+  -- refresh the cache: class/level/race readable now land on the kill event
+  -- later via the recorder's stageEnrich
+  if GMF.EnemyCache and GMF.EnemyCache.snapshot then GMF.EnemyCache.snapshot(unit) end
+  GMF.UnitEvents.hostileSightings[name] = t or GMF.now()
+end
+
+-- most recent hostile core-unit sighting within the window (nil if none);
+-- entries older than the window are aged out
+function GMF.UnitEvents.recentHostileName(window)
+  window = window or GMF.UnitEvents.SIGHTING_WINDOW
+  local now = GMF.now()
+  local best, bestT = nil, -1
+  for name, t in pairs(GMF.UnitEvents.hostileSightings) do
+    if type(t) ~= "number" or now - t > window then
+      GMF.UnitEvents.hostileSightings[name] = nil
+    elseif t > bestT then
+      best, bestT = name, t
+    end
+  end
+  return best
+end
+
+-- PLAYER_TARGET_CHANGED / UPDATE_MOUSEOVER_UNIT: note a hostile sighting on
+-- the new target/mouseover (some events are refused on Forever, so the
+-- UNIT_HEALTH path below notes sightings too)
+function GMF.UnitEvents.onPlayerTargetChanged(t) noteHostileSighting("target", t) end
+function GMF.UnitEvents.onMouseoverChanged(t) noteHostileSighting("mouseover", t) end
+
 -- UNIT_TARGET: a hostile player targeting us is an attacker
 function GMF.UnitEvents.onUnitTarget(unit)
   if unit == nil or GMF.isSecret(unit) then return end
   if unit == "player" then return end
   if not (UnitExists and UnitExists(unit)) then return end
   if not isHostilePlayer(unit) then return end
+  noteHostileSighting(unit)
   if targetsPlayer(unit) ~= true then return end -- explicit proof only here
   local name = unitNameOf(unit)
   if not name or name == "" then return end
@@ -242,6 +288,10 @@ function GMF.UnitEvents.onUnitHealth(unit, t)
   local dead = isDead(unit)
   local wasDead = unitDead[unit] == true
   unitDead[unit] = dead
+  -- alive hostile player on a core unit (usually the victim we are fighting):
+  -- note the sighting even when PLAYER_TARGET_CHANGED is refused on this
+  -- client, so the honor-line fallback can name the kill later
+  if not dead and isCoreUnit(unit) then noteHostileSighting(unit, t) end
   if not dead or wasDead then return end
   if unit == "player" then
     recordDeath(t)
