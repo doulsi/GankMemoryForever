@@ -59,6 +59,7 @@ WOW.addonFiles = {
   "Locales/enUS.lua",
   "Data/Schema.lua",
   "Data/Store.lua",
+  "Data/Export.lua",
   "Capture/EnemyCache.lua",
   "Capture/ChatCombat.lua",
   "Capture/UnitEvents.lua",

@@ -178,24 +178,10 @@ local function overviewText()
   return table.concat(lines, "\n")
 end
 
-local function exportText()
-  local lines = {
-    "# GankMemoryForever export " .. GMF.date("%Y-%m-%d %H:%M"),
-    "# t|type|name|class|race|faction|level|zone|subzone|x|y|context|killer",
-  }
-  for _, e in ipairs(GMF.Store.events()) do
-    table.insert(lines, table.concat({
-      e.t, e.type, eventDisplayName(e) or "", e.class or "", e.race or "",
-      e.faction or "", e.level or "", e.zone or "", e.subzone or "",
-      string.format("%.3f", e.x or 0), string.format("%.3f", e.y or 0),
-      e.context or "", e.killer or "",
-    }, "|"))
-  end
-  return table.concat(lines, "\n")
-end
--- exposed for /gmf export (prints the same text to chat so it can be copied
--- straight from the chat log)
-GMF.UI.exportText = exportText
+-- the export report (statistics + raw events) is built by GMF.Export
+-- (Data/Export.lua); exposed here so /gmf export can print the same text to
+-- chat so it can be copied straight from the chat log
+GMF.UI.exportText = function() return GMF.Export.build() end
 
 function GMF.UI.showDetail(e)
   if not els.detail or not e then return end
@@ -407,6 +393,7 @@ function GMF.UI.refresh()
     els.exportBox:Hide()
     els.debugBox:Hide()
     els.exportHint:Hide()
+    els.exportStatus:Hide()
     els.debugHint:Hide()
     els.exportSaveBtn:Hide()
     els.debugSaveBtn:Hide()
@@ -421,13 +408,16 @@ function GMF.UI.refresh()
     els.exportBox:Show()
     els.exportHint:Show()
     els.exportSaveBtn:Show()
-    els.exportBox:SetText(exportText())
+    els.exportStatus:Show()
+    els.exportBox:SetText(GMF.Export.build())
+    els.exportStatus:SetText(GMF.Export.statusText("GMF_EXPORT"))
     if els.exportBox.SetCursorPosition then els.exportBox:SetCursorPosition(0) end
   elseif s.tab == "debug" then
     els.overview:Hide()
     scrollFrame:Hide()
     els.exportBox:Hide()
     els.exportHint:Hide()
+    els.exportStatus:Hide()
     els.exportSaveBtn:Hide()
     for i = 1, MAX_COLS do headerButtons[i]:Hide() end
     els.debugBox:Show()
@@ -439,6 +429,7 @@ function GMF.UI.refresh()
     els.exportBox:Hide()
     els.debugBox:Hide()
     els.exportHint:Hide()
+    els.exportStatus:Hide()
     els.debugHint:Hide()
     els.exportSaveBtn:Hide()
     els.debugSaveBtn:Hide()
@@ -710,6 +701,11 @@ function GMF.UI.init()
   els.exportHint:SetPoint("BOTTOMLEFT", els.exportBox, "TOPLEFT", 0, 4)
   els.exportHint:SetText(GMF.L.EXPORT_HINT)
   els.exportHint:SetTextColor(unpack(THEME.dim))
+  -- where the last "Save to file" wrote the export (both SavedVariables files)
+  els.exportStatus = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  els.exportStatus:SetPoint("BOTTOMRIGHT", els.exportBox, "TOPRIGHT", 0, 4)
+  els.exportStatus:SetText(GMF.Export.statusText("GMF_EXPORT"))
+  els.exportStatus:SetTextColor(unpack(THEME.dim))
 
   -- Debug tab: copyable diagnostic dump (same box pattern as Export)
   els.debugBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
@@ -734,16 +730,18 @@ function GMF.UI.init()
   els.exportSaveBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -(TITLE_H + 34))
   els.exportSaveBtn:SetText("Save to file")
   els.exportSaveBtn:SetScript("OnClick", function()
-    GMF.saveToFile("GMF_EXPORT", exportText())
+    GMF.Export.save("GMF_EXPORT", GMF.Export.build())
+    if frame then GMF.UI.refresh() end
   end)
   els.debugSaveBtn = themedButton(frame, 130, 20)
   els.debugSaveBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -(TITLE_H + 34))
   els.debugSaveBtn:SetText("Save to file")
   els.debugSaveBtn:SetScript("OnClick", function()
-    GMF.saveToFile("GMF_DEBUG", GMF.UI.debugText())
+    GMF.Export.save("GMF_DEBUG", GMF.UI.debugText())
   end)
   els.exportSaveBtn:Hide()
   els.debugSaveBtn:Hide()
+  els.exportStatus:Hide()
 
   els.detail = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   els.detail:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 22)

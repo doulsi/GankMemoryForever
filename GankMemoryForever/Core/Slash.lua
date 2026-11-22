@@ -74,6 +74,18 @@ function GMF.Slash.test(rest)
   GMF.print(string.format(GMF.L.TEST_ADDED, kind, table.concat(names, ", ")))
 end
 
+-- where the SavedVariables files live (the addon cannot read the install
+-- dir - no io/os on this client - so print realm/character to navigate)
+local function printPath()
+  local realm = nil
+  if type(GetRealmName) == "function" then
+    local ok, r = pcall(GetRealmName)
+    if ok and not GMF.isSecret(r) then realm = r end
+  end
+  local char = GMF.safeName(UnitName and UnitName("player"))
+  GMF.print(string.format(GMF.L.PATH_HINT, tostring(realm or "<REALM>"), tostring(char or "<CHAR>"), tostring(realm or "?"), tostring(char or "?")))
+end
+
 function GMF.Slash.handle(msg)
   local cmd, rest = string.match(msg or "", "^%s*(%S*)%s*(.-)%s*$")
   cmd = string.lower(cmd)
@@ -86,31 +98,33 @@ function GMF.Slash.handle(msg)
   elseif cmd == "list" then
     GMF.UI.printList(10)
   elseif cmd == "export" then
-    if (rest or ""):match("^%s*file") then
-      -- file export: write into SavedVariables (the on-disk file the user shares)
-      GMF.saveToFile("GMF_EXPORT", GMF.UI.exportText and GMF.UI.exportText() or "")
+    local sub = (rest or ""):match("^%s*(%S*)") or ""
+    if sub == "file" then
+      -- file export: chunked into BOTH SavedVariables files (the on-disk Lua
+      -- files the user opens/shares) + a GMF_EXPORT_META record; /reload flushes
+      GMF.Export.save("GMF_EXPORT", GMF.Export.build())
+    elseif sub == "stats" then
+      -- statistics only (totals, top victims/killers, zones, classes) to chat
+      for line in (GMF.Export.statsText() .. "\n"):gmatch("(.-)\n") do
+        GMF.print(line)
+      end
+    elseif sub == "where" then
+      -- exact locations of the SavedVariables files + last file-save status
+      printPath()
+      GMF.print(GMF.Export.statusText("GMF_EXPORT"))
     else
       GMF.UI.set({ visible = true, tab = "export" })
-      -- also print the export to chat, where it can be selected and copied
-      -- straight from the chat log (the window's Export tab shows the same text)
-      if GMF.UI.exportText then
-        for line in (GMF.UI.exportText() .. "\n"):gmatch("(.-)\n") do
-          GMF.print(line)
-        end
+      -- also print the full report (statistics + events) to chat, where it can
+      -- be selected and copied straight from the chat log; the window's Export
+      -- tab shows the same text, and 'Save to file' writes it to disk
+      for line in (GMF.Export.build() .. "\n"):gmatch("(.-)\n") do
+        GMF.print(line)
       end
     end
   elseif cmd == "version" then
     GMF.print(string.format(GMF.L.VERSION_LINE, GMF.VERSION, tostring(tocVersion() or "?")))
   elseif cmd == "path" then
-    -- where the SavedVariables files live (the addon cannot read the install
-    -- dir - no io/os on this client - so print realm/character to navigate)
-    local realm = nil
-    if type(GetRealmName) == "function" then
-      local ok, r = pcall(GetRealmName)
-      if ok and not GMF.isSecret(r) then realm = r end
-    end
-    local char = GMF.safeName(UnitName and UnitName("player"))
-    GMF.print(string.format(GMF.L.PATH_HINT, tostring(realm or "<REALM>"), tostring(char or "<CHAR>"), tostring(realm or "?"), tostring(char or "?")))
+    printPath()
   elseif cmd == "status" then
     GMF.print(string.format(GMF.L.VERSION_LINE, GMF.VERSION, tostring(tocVersion() or "?")))
     local missing = {}
@@ -206,7 +220,7 @@ function GMF.Slash.handle(msg)
       GMF.ChatCombat.captureAll = (b == "on")
       GMF.print(b == "on" and GMF.L.DEBUG_ON or GMF.L.DEBUG_OFF)
     elseif a == "file" then
-      GMF.saveToFile("GMF_DEBUG", table.concat(GMF.ChatCombat.debugText and GMF.ChatCombat.debugText() or { "GMF.ChatCombat missing" }, "\n"))
+      GMF.Export.save("GMF_DEBUG", table.concat(GMF.ChatCombat.debugText and GMF.ChatCombat.debugText() or { "GMF.ChatCombat missing" }, "\n"))
     elseif a == "clear" then
       if GMF.ChatCombat.clearLog then GMF.ChatCombat.clearLog() end
       GMF.print(GMF.L.DEBUG_CLEARED)

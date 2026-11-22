@@ -2,6 +2,7 @@
   <Script file="Locales\enUS.lua"/>
   <Script file="Data\Schema.lua"/>
   <Script file="Data\Store.lua"/>
+  <Script file="Data\Export.lua"/>
   <Script file="Capture\EnemyCache.lua"/>
   <Script file="Capture\ChatCombat.lua"/>
   <Script file="Capture\UnitEvents.lua"/>
