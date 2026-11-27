@@ -11,6 +11,7 @@ A [World of Warcraft: Forever](https://www.wowforever.com/) addon (Lua, `Interfa
 - Deaths carry the killer's pseudo as the event name (most recent attacker tracked from hooked chat-frame `AddMessage` lines — the `CHAT_MSG_*` events are refused on this client — or from `UNIT_TARGET`: a hostile player targeting you), with all recent attackers listed on the death — so a gank by several players is fully accounted even when their damage never reached the chat hooks (pets, Secret lines)
 - Addon icon in the AddOn list; launch the window from the draggable minimap button, the addon-compartment dropdown (next to the minimap / escape menu), or the GankMemoryForever entry in Options -> AddOns
 - Aggregates: totals, K/D, streaks, per-player record, per-zone and per-class stats
+- **Nemesis radar** (automatic, no manual list): a player who killed you 2+ times (configurable) is flagged as a nemesis — when one shows up on a nameplate, your target or the mouseover you get a raid-warning notice + sound (60 s re-alert throttle), a **skull over their nameplate** and a tooltip line when hovering them. `/gmf alert on|off`, `/gmf threshold <n>`, or the checkbox in Options -> AddOns
 - Window UI (`/gmf`, also from the minimap button / addon compartment / Options -> AddOns): blood-red PvP-themed, draggable title bar, resizable via the bottom-right grip; Overview, Kills, Deaths, Players, Zones, Classes, Export tabs with sortable columns, name search and multi-select dropdown filters (faction / class / where), click a row for details
 - **Export = a full report**: header (version/realm/character/time), statistics (totals, K/D, best streak, top victims & killers, per-zone / per-class) and the raw event log — see "Exporting your data" below
 - Export tab: copy the report as text, or **Save to file** (writes it into the on-disk SavedVariables file, with a status line showing when/where it was saved)
@@ -49,7 +50,9 @@ Releases are published as `GankMemoryForever-<version>.zip` + `SHA256SUMS` on th
 | `/gmf test kill <name> [class]` | inject a synthetic kill (recorder smoke test) |
 | `/gmf test death <name[, name2, ...]> [class]` | inject a synthetic death (several names = one death, all killers listed) |
 | `/gmf errors` | print the last 20 addon errors caught by the circuit breaker |
-| `/gmf status` | diagnostic: modules loaded, event registrations ok/FAILED, error count |
+| `/gmf status` | diagnostic: modules loaded, event registrations ok/FAILED, error count, nemesis radar state |
+| `/gmf alert [on\|off]` | nemesis radar on/off (no arg prints the state) |
+| `/gmf threshold <n>` | deaths on you before a player is flagged as a nemesis (1-20, default 2) |
 
 ## Exporting your data (to share it or back it up)
 

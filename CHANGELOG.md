@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.14]
+
+### Added — nemesis radar (automatic, no manual list)
+- A player who killed you **2+ times** (configurable) in your recorded PvP deaths becomes a **nemesis**. When a nemesis appears on a **nameplate, your target or the mouseover**, you get a raid-warning on-screen notice + warning sound (re-alert throttled to once per 60 s per name), a **skull marker over their nameplate**, and a tooltip line "NEMESIS - killed you Nx" when hovering them
+- Settings live in the per-character DB (`settings` table, schema v3 with migration filling defaults): `nemesisAlert` (default on), `nemesisThreshold` (default 2). Set them in **Options -> AddOns** (checkbox + threshold box) or via `/gmf alert on|off` and `/gmf threshold <n>`; `/gmf status` shows radar state, nemesis count and alerts
+- All alert APIs (`RaidNotice_AddMessage`, `PlaySound`, nameplate textures, `TooltipDataProcessor`/`GameTooltip` hooks) are pcall'd and degrade silently on the Forever client; Secret unit names never trigger or crash
+
 ## [0.2.13]
 
 ### Added — export rework (data + statistics out of the addon)

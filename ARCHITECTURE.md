@@ -19,9 +19,11 @@ GankMemoryForever/
 │   ├── ChatCombat.lua           PvP combat awareness from CHAT_MSG_* combat chat messages (attackers/damaged, honor-gain kill fallback)
 │   └── Recorder.lua             record(): place → PvP-only filter → enrich → store
 ├── Core/
-│   ├── Events.lua               event frame + dispatcher
+│   ├─ Nemesis.lua              automatic nemesis radar: players with deaths >= threshold on you alert (raid warning + sound, 60 s throttle), skull over their nameplate, tooltip line; settings-aware
+│   ├─ Events.lua               event frame + dispatcher (wires Nemesis.checkUnit into nameplate/target/mouseover)
 │   ├── Slash.lua                /gmf commands incl. test injector
 │   ├── Launcher.lua             ## AddonCompartmentFunc global, draggable minimap button (icon in toc + window title)
+│   ├─ Options.lua              Options -> AddOns panel (open button + nemesis settings)
 │   └── Init.lua                 ADDON_LOADED bootstrap, GMF.print
 └── UI/
     ├── State.lua                single UI state object + GMF.UI.set() mutator (validated)
@@ -40,6 +42,7 @@ GankMemoryForever/
   zones   = { ["Zone"]   = { kills, deaths } },
   classes = { ["Class"]  = { kills, deaths } },
   totals  = { kills, deaths, streak, bestStreak },
+  settings = { nemesisAlert, nemesisThreshold, shareSightings, nameplateDistance }, -- defaults from Schema.SETTING_DEFAULTS
 }
 ```
 
@@ -82,7 +85,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Surfaces**: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save), `/gmf export stats` (statistics to chat), `/gmf export where` (exact file locations + last-save status), Export tab text box (select-all-copy) + "Save to file" button + status line (`GMF.Export.statusText`). `/gmf debug file` uses the same chunked save with `GMF_DEBUG`.
 - **Tests:** `tests/test_export.lua` (report contents, chunk round-trip on line boundaries, dual-DB save + META + stale-chunk clearing, slash variants).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.13)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.14)
+
+- v0.2.14: nemesis radar (`Core/Nemesis.lua`) — a player with `players[name].deaths >= nemesisThreshold` (default 2) is a nemesis; `NAME_PLATE_UNIT_ADDED` / `PLAYER_TARGET_CHANGED` / `UPDATE_MOUSEOVER_UNIT` run `Nemesis.checkUnit` (hostility proof reused from `UnitEvents.isHostilePlayerUnit`, name via the EnemyCache token/GUID memory), which fires a pcall'd raid-warning + sound (60 s per-name throttle), paints a skull texture on the nameplate (`C_NamePlate.GetNamePlateForUnit`, weak-keyed icon map, hidden on `NAME_PLATE_UNIT_REMOVED`) and adds a tooltip line (`TooltipDataProcessor.AddTooltipPostCall` else `GameTooltip:HookScript("OnTooltipSetUnit")`). Settings in the per-char DB (`settings` table, schema v3, `Schema.SETTING_DEFAULTS` filled by `migrate`): `/gmf alert on|off`, `/gmf threshold <n>`, Options panel checkbox + box. Tests: `tests/test_nemesis.lua`.
 
 - v0.2.13: export rework — `Data/Export.lua` builds a statistics + raw-events report and saves it chunked into BOTH SavedVariables files (global + per-character) with a `KEY_META` record; `/gmf export [file|stats|where]`, Export tab status line.
 
