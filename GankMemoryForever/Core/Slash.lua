@@ -131,7 +131,7 @@ function GMF.Slash.handle(msg)
   elseif cmd == "status" then
     GMF.print(string.format(GMF.L.VERSION_LINE, GMF.VERSION, tostring(tocVersion() or "?")))
     local missing = {}
-    local mods = { "Store", "Export", "Recorder", "EnemyCache", "ChatCombat", "UnitEvents", "Events", "Nemesis", "UI", "Slash", "Launcher", "Options" }
+    local mods = { "Store", "Export", "Recorder", "EnemyCache", "ChatCombat", "UnitEvents", "Events", "Nemesis", "Comms", "UI", "Slash", "Launcher", "Options" }
     for _, m in ipairs(mods) do
       if GMF[m] == nil then missing[#missing + 1] = m end
     end
@@ -215,6 +215,12 @@ function GMF.Slash.handle(msg)
         s.nemesisAlert ~= false and "ON" or "OFF", GMF.Nemesis.threshold(), nemeses, GMF.Nemesis.alerts or 0))
     end
     GMF.print("nameplate distance boost: " .. (GMF.Store.settings().nameplateDistance == true and "ON (nameplateMaxDistance=100)" or "OFF"))
+    if GMF.Comms then
+      GMF.print(string.format("comms: prefix %s, sent %d, received %d, queue %d - sharing %s",
+        GMF.Comms.registered and "registered" or "NOT registered (client refused it - sharing inert)",
+        GMF.Comms.sent or 0, GMF.Comms.received or 0, #GMF.Comms.queue,
+        GMF.Store.settings().shareSightings == true and "ON" or "OFF"))
+    end
     GMF.print(#GMF.errors .. " error(s) logged - /gmf errors for details")
     -- perf pass: addon memory footprint, guarded (missing API / secret value)
     if type(GetAddOnMemoryUsage) == "function" then
@@ -284,6 +290,17 @@ function GMF.Slash.handle(msg)
       GMF.print(string.format(GMF.L.THRESHOLD_SET, math.floor(n), math.floor(n)))
     else
       GMF.print(string.format(GMF.L.THRESHOLD_USAGE, GMF.Nemesis.threshold()))
+    end
+  elseif cmd == "share" then
+    -- /gmf share on|off: report nemesis sightings to guild/party via addon comms
+    local a = (rest or ""):lower()
+    local s = GMF.Store.settings()
+    if a == "on" or a == "off" then
+      s.shareSightings = (a == "on")
+      GMF.print(a == "on" and GMF.L.SHARE_ON or GMF.L.SHARE_OFF)
+    else
+      GMF.print(string.format(GMF.L.SHARE_STATE, s.shareSightings == true and "ON" or "OFF",
+        GMF.Comms and GMF.Comms.sent or 0, GMF.Comms and GMF.Comms.received or 0))
     end
   elseif cmd == "plates" then
     -- /gmf plates on|off: raise nameplateMaxDistance/nameplateShowEnemies so

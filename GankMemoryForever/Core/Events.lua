@@ -84,6 +84,14 @@ for _, e in ipairs(CHAT_EVENTS) do
   handlers[e] = function(msg, sender) GMF.ChatCombat.onChat(e, msg, sender) end
 end
 
+-- addon messages (nemesis sightings from guild/party members); on the Forever
+-- client this registration can be refused like the other CHAT_MSG_* events -
+-- then /gmf status shows it FAILED and sharing stays inert (Comms.registered
+-- is only set when the prefix registration succeeded)
+handlers.CHAT_MSG_ADDON = function(prefix, msg, channel, sender)
+  if GMF.Comms and GMF.Comms.onMessage then GMF.Comms.onMessage(prefix, msg, channel, sender) end
+end
+
 -- Circuit breaker: a throwing handler must never spam the client with Lua
 -- errors (the "large number of errors" popup). Each handler call is pcall'd;
 -- the first error is printed once, and after ERR_LIMIT failures the event is

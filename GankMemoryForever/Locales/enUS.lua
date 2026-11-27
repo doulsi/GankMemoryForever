@@ -117,4 +117,8 @@ GMF.L = {
   PLATES_ON = "Nameplate distance boost ON: nameplateMaxDistance=100, nameplateShowEnemies=1 (applied out of combat, re-applied on login).",
   PLATES_OFF = "Nameplate distance boost OFF.",
   PLATES_STATE = "Nameplate distance boost: %s.",
+  SHARE_ON = "Sighting sharing ON: when you spot one of your nemeses, guild/party members running GankMemoryForever get a chat line with zone + coords.",
+  SHARE_OFF = "Sighting sharing OFF.",
+  SHARE_STATE = "Sighting sharing: %s (sent %d, received %d).",
+  COMMS_SIGHTING = "%s spotted %s in %s%s - that player has killed %s %dx.",
 }

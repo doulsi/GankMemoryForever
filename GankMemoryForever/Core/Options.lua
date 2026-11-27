@@ -65,6 +65,24 @@ function GMF.Options.init()
     self:ClearFocus()
   end)
 
+  -- one checkbox per remaining toggle (plates boost, sighting sharing)
+  local function toggleRow(y, label, key, onChange)
+    local cb = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+    cb:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, y)
+    cb:SetChecked(GMF.Store.settings()[key] == true)
+    cb:SetScript("OnClick", function(self)
+      GMF.Store.settings()[key] = self:GetChecked() and true or false
+      if onChange then onChange() end
+    end)
+    local txt = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    txt:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+    txt:SetText(label)
+    return cb
+  end
+  toggleRow(-150, "Raise enemy nameplate distance (nameplateMaxDistance=100)", "nameplateDistance",
+    function() if GMF.Events.applyPlateCVars then GMF.Events.applyPlateCVars() end end)
+  toggleRow(-176, "Share nemesis sightings with guild/party members running GankMemoryForever", "shareSightings")
+
   -- RegisterCanvasLayoutCategory makes the panel a top-level category page;
   -- RegisterAddOnCategory actually lists it under Options -> AddOns
   local category = Settings.RegisterCanvasLayoutCategory(panel, GMF.ADDON_NAME)

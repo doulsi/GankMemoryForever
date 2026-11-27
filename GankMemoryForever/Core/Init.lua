@@ -23,13 +23,14 @@ initFrame:SetScript("OnEvent", function(self, event, addon)
   safe("Store", GMF.Store.init)
   safe("Events", GMF.Events.init)
   safe("Nemesis", GMF.Nemesis.init)
+  safe("Comms", GMF.Comms.init)
   safe("UI", GMF.UI.init)
   safe("Slash", GMF.Slash.init)
   safe("Launcher", GMF.Launcher.init)
   safe("Options", GMF.Options.init)
   -- if any file failed to load its GMF.* table is missing: log it so
   -- /gmf errors names the culprit
-  local expected = { "Store", "Export", "Recorder", "EnemyCache", "ChatCombat", "UnitEvents", "Events", "Nemesis", "UI", "Slash", "Launcher", "Options" }
+  local expected = { "Store", "Export", "Recorder", "EnemyCache", "ChatCombat", "UnitEvents", "Events", "Nemesis", "Comms", "UI", "Slash", "Launcher", "Options" }
   for _, m in ipairs(expected) do
     if GMF[m] == nil then GMF.logError("init", "module missing: GMF." .. m) end
   end

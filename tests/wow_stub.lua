@@ -112,6 +112,7 @@ WOW.addonFiles = {
   "Capture/Recorder.lua",
   "Core/Nemesis.lua",
   "Core/Events.lua",
+  "Core/Comms.lua",
   "UI/State.lua",
   "UI/Frame.lua",
   "Core/Slash.lua",
