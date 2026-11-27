@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.15]
+
+### Added — UI graphics pass
+- **Class-colored names** in every list tab (Kills/Deaths/Players) via `RAID_CLASS_COLORS`, resolved from the stored class whether it is the localized name ("Mage") or the classFile ("MAGE"); unknown classes render plain
+- **Faction banner icons** (`INV_BannerPVP_01/02`) in the Faction column and in the Faction filter dropdown options; the window **title bar shows your own faction banner**
+- **Skull marker on nemesis rows**: Players and Deaths tabs prefix a `|T` skull icon on any name flagged as a nemesis (deaths >= threshold)
+- **Class icons/colors in the Class filter dropdown** options
+- All lookups are nil-safe (missing `RAID_CLASS_COLORS`/`LOCALIZED_CLASS_NAMES_MALE` on the client just renders plain text)
+
 ## [0.2.14]
 
 ### Added — nemesis radar (automatic, no manual list)
