@@ -69,7 +69,7 @@ end
 GMF.L = {
   LOADED = "GankMemoryForever v%s loaded. Type /gmf to open the window.",
   VERSION_LINE = "GankMemoryForever v%s (toc: %s). /gmf status for capture state, /gmf chatlog for raw combat lines.",
-  USAGE = "Usage: /gmf [show|hide|stats|list|export [file|stats|where]|status|errors|chatlog [n]|debug [all on|off|clear|file]|path|version|reset|test kill|death <name> [class]|alert on|off|threshold <n>|nemesis [n]]",
+  USAGE = "Usage: /gmf [show|hide|stats|list|export [file|stats|where]|status|errors|chatlog [n]|debug [all on|off|clear|file]|path|version|reset|test kill|death <name> [class]|alert on|off|threshold <n>|plates on|off|share on|off|nemesis [n]]",
   CHATLOG_HEADER = "Last %d chat lines seen by the AddMessage hooks (oldest first):",
   CHATLOG_EMPTY = "No chat lines captured by the hooks yet.",
   TAB_DEBUG = "Debug",
@@ -114,4 +114,7 @@ GMF.L = {
   ALERT_STATE = "Nemesis radar: %s (threshold %d) - %d alert(s) so far.",
   THRESHOLD_SET = "Nemesis threshold set to %d (a player needs %d deaths on you to be flagged).",
   THRESHOLD_USAGE = "Usage: /gmf threshold <n>=1..20  (current: %d)",
+  PLATES_ON = "Nameplate distance boost ON: nameplateMaxDistance=100, nameplateShowEnemies=1 (applied out of combat, re-applied on login).",
+  PLATES_OFF = "Nameplate distance boost OFF.",
+  PLATES_STATE = "Nameplate distance boost: %s.",
 }

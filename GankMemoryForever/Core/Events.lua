@@ -62,8 +62,23 @@ local handlers = {
       GMF.ChatCombat.prune()
       GMF.Store.prune()
     end
+    GMF.Events.applyPlateCVars()
   end,
 }
+
+-- optional nameplate-distance boost (setting nameplateDistance): raise
+-- nameplateMaxDistance/nameplateShowEnemies so the nemesis radar and the kill
+-- capture see enemies as early as the game allows. Cvars can only be changed
+-- out of combat; every call pcall'd (the client can refuse SetCVar).
+function GMF.Events.applyPlateCVars()
+  local s = GMF.Store.settings and GMF.Store.settings() or {}
+  if s.nameplateDistance ~= true then return end
+  if type(InCombatLockdown) == "function" and InCombatLockdown() then return end
+  if type(SetCVar) == "function" then
+    pcall(SetCVar, "nameplateMaxDistance", 100)
+    pcall(SetCVar, "nameplateShowEnemies", 1)
+  end
+end
 
 for _, e in ipairs(CHAT_EVENTS) do
   handlers[e] = function(msg, sender) GMF.ChatCombat.onChat(e, msg, sender) end

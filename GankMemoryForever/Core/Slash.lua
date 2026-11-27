@@ -214,6 +214,7 @@ function GMF.Slash.handle(msg)
       GMF.print(string.format("nemesis radar: %s, threshold %d, %d nemesis(es), %d alert(s)",
         s.nemesisAlert ~= false and "ON" or "OFF", GMF.Nemesis.threshold(), nemeses, GMF.Nemesis.alerts or 0))
     end
+    GMF.print("nameplate distance boost: " .. (GMF.Store.settings().nameplateDistance == true and "ON (nameplateMaxDistance=100)" or "OFF"))
     GMF.print(#GMF.errors .. " error(s) logged - /gmf errors for details")
     -- perf pass: addon memory footprint, guarded (missing API / secret value)
     if type(GetAddOnMemoryUsage) == "function" then
@@ -283,6 +284,18 @@ function GMF.Slash.handle(msg)
       GMF.print(string.format(GMF.L.THRESHOLD_SET, math.floor(n), math.floor(n)))
     else
       GMF.print(string.format(GMF.L.THRESHOLD_USAGE, GMF.Nemesis.threshold()))
+    end
+  elseif cmd == "plates" then
+    -- /gmf plates on|off: raise nameplateMaxDistance/nameplateShowEnemies so
+    -- nemeses and kill victims are seen at max range (out of combat only)
+    local a = (rest or ""):lower()
+    local s = GMF.Store.settings()
+    if a == "on" or a == "off" then
+      s.nameplateDistance = (a == "on")
+      if a == "on" and GMF.Events.applyPlateCVars then GMF.Events.applyPlateCVars() end
+      GMF.print(a == "on" and GMF.L.PLATES_ON or GMF.L.PLATES_OFF)
+    else
+      GMF.print(string.format(GMF.L.PLATES_STATE, s.nameplateDistance == true and "ON" or "OFF"))
     end
   else
     GMF.print(GMF.L.USAGE)
