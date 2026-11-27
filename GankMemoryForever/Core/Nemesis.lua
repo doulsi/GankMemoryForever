@@ -50,6 +50,29 @@ local function lastZoneOf(p)
   for z in pairs(p.zones) do return z end
   return nil
 end
+GMF.Nemesis.lastZoneOf = lastZoneOf
+
+-- the nemesis list: players with deaths >= threshold, sorted by deaths desc,
+-- capped at `limit` (nil = all)
+function GMF.Nemesis.list(limit)
+  local thr = GMF.Nemesis.threshold()
+  local out = {}
+  for _, p in pairs(GMF.Store.players()) do
+    local d = p.deaths or 0
+    if d > 0 and d >= thr then out[#out + 1] = p end
+  end
+  table.sort(out, function(a, b)
+    local da, db = a.deaths or 0, b.deaths or 0
+    if da == db then return tostring(a.name or "") < tostring(b.name or "") end
+    return da > db
+  end)
+  if limit and #out > limit then
+    local trimmed = {}
+    for i = 1, limit do trimmed[i] = out[i] end
+    out = trimmed
+  end
+  return out
+end
 
 local function notify(msg)
   if type(RaidNotice_AddMessage) == "function" and RaidWarningFrame

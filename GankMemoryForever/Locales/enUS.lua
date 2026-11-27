@@ -121,4 +121,7 @@ GMF.L = {
   SHARE_OFF = "Sighting sharing OFF.",
   SHARE_STATE = "Sighting sharing: %s (sent %d, received %d).",
   COMMS_SIGHTING = "%s spotted %s in %s%s - that player has killed %s %dx.",
+  NEMESIS_HEADER = "Your nemeses (killed you %d+ times) - %d total:",
+  NEMESIS_LINE = "%s - %s - killed you %dx, you killed them %dx - last: %s %s",
+  NEMESIS_NONE = "No nemeses yet (threshold: %d deaths on you).",
 }

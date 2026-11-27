@@ -291,6 +291,21 @@ function GMF.Slash.handle(msg)
     else
       GMF.print(string.format(GMF.L.THRESHOLD_USAGE, GMF.Nemesis.threshold()))
     end
+  elseif cmd == "nemesis" then
+    -- /gmf nemesis [n]: your top nemeses (killed you >= threshold times) to chat
+    local n = tonumber(rest)
+    if not n or n < 1 then n = 10 end
+    local list = GMF.Nemesis.list(math.floor(n))
+    if #list == 0 then
+      GMF.print(string.format(GMF.L.NEMESIS_NONE, GMF.Nemesis.threshold()))
+    else
+      GMF.print(string.format(GMF.L.NEMESIS_HEADER, GMF.Nemesis.threshold(), #list))
+      for _, p in ipairs(list) do
+        GMF.print(string.format(GMF.L.NEMESIS_LINE, p.name or "?", p.class or GMF.L.UNKNOWN,
+          p.deaths or 0, p.kills or 0, GMF.Nemesis.lastZoneOf(p) or "?",
+          GMF.date("%Y-%m-%d %H:%M", p.lastSeen or 0)))
+      end
+    end
   elseif cmd == "share" then
     -- /gmf share on|off: report nemesis sightings to guild/party via addon comms
     local a = (rest or ""):lower()
