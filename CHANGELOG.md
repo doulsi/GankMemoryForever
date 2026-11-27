@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.17]
+
+### Added — nemesis-sighting sharing with guild/party (opt-in)
+- When you spot one of **your nemeses** and sharing is on (`/gmf share on`, also a checkbox in Options -> AddOns), a compact sighting message (`name + your record vs them + zone + coords`) goes to your **guild and group** through addon messages — throttled queue (one per 0.3 s, throttle results retried), 255-byte UTF-8-safe messages, queue capped
+- Receivers get a chat line ("Buddy spotted Ganker in Stranglethorn Vale 35.0, 72.0 - that player has killed Buddy 2x") and, when that player is a **nemesis for them too**, their own raid-warning alert ("spotted by Buddy"). Only guild/party members are trusted senders — strangers cannot inject sightings; received sightings are never re-shared
+- Differentiation vs Deathnote: compact sightings of ledger-derived nemeses, not full manual grudge-list sync (no B/E/R/Z list protocol, no hide/unhide machinery)
+- On the Forever client the `CHAT_MSG_ADDON` registration / `SendAddonMessage` can be refused: everything is pcall'd, and `/gmf status` shows `comms: prefix NOT registered ...` so sharing visibly stays inert instead of erroring
+- Options -> AddOns panel now also has the nameplate-distance and sharing checkboxes
+
 ## [0.2.16]
 
 ### Added — better killer attribution + detection range

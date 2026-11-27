@@ -21,6 +21,7 @@ GankMemoryForever/
 ├── Core/
 │   ├─ Nemesis.lua              automatic nemesis radar: players with deaths >= threshold on you alert (raid warning + sound, 60 s throttle), skull over their nameplate, tooltip line; settings-aware
 │   ├─ Events.lua               event frame + dispatcher (wires Nemesis.checkUnit into nameplate/target/mouseover)
+│   ├─ Comms.lua                opt-in nemesis-sighting sharing over addon comms (GUILD/PARTY/RAID, throttled queue, trusted senders)
 │   ├── Slash.lua                /gmf commands incl. test injector
 │   ├── Launcher.lua             ## AddonCompartmentFunc global, draggable minimap button (icon in toc + window title)
 │   ├─ Options.lua              Options -> AddOns panel (open button + nemesis settings)
@@ -85,7 +86,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Surfaces**: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save), `/gmf export stats` (statistics to chat), `/gmf export where` (exact file locations + last-save status), Export tab text box (select-all-copy) + "Save to file" button + status line (`GMF.Export.statusText`). `/gmf debug file` uses the same chunked save with `GMF_DEBUG`.
 - **Tests:** `tests/test_export.lua` (report contents, chunk round-trip on line boundaries, dual-DB save + META + stale-chunk clearing, slash variants).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.16)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.17)
+
+- v0.2.17: comms (`Core/Comms.lua`) — `C_ChatInfo.RegisterAddonMessagePrefix("GMFOREVER")` + `CHAT_MSG_ADDON` handler (both pcall'd; refusal shows in `/gmf status` and leaves sharing inert). Sightings are single-line `S	name	deathsOnSender	killsBySender	zone	map	x	y` messages to GUILD + PARTY/RAID via a queue pumped one-per-0.3 s ticker, retrying throttle results (Enum codes 3/8), capped at 255 bytes UTF-8-safe, queue cap 50. Sent from `Nemesis.checkUnit` only when `settings.shareSightings` is on. Receiving: `Comms.trusted(sender)` (guild roster via `GetGuildRosterInfo`/`Ambiguate`, `UnitInParty`/`UnitInRaid`, never self/strangers) -> chat line + `Nemesis.alert(name, "shared", author)` when the spotted player is also our nemesis. `/gmf share on|off`. Tests: `tests/test_comms.lua`.
 
 - v0.2.16: death-recap attribution (`UnitEvents.readRecap`/`scheduleRecap` + `Store.applyDeathRecap`) — after each recorded death, `C_DeathRecap` is read pcall'd with up to 4 retries (0.3 s then 0.5/1.0/1.5 s); `Player-` GUIDs only, `GetPlayerInfoByGUID` name/class with `sourceName` fallback; attackers go to the chat attacker map + enemy cache and are merged into the most recent death event (killer pseudo on unnamed BG/arena deaths, hitters merge, players aggregate updated without double-counting totals). `Events.applyPlateCVars` applies `nameplateMaxDistance=100`/`nameplateShowEnemies=1` when `settings.nameplateDistance` is on (out of combat, pcall'd, on `PLAYER_LOGIN`); `/gmf plates on|off`. Tests: `tests/test_recap.lua`.
 
