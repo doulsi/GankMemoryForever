@@ -38,7 +38,9 @@ GMF.UnitEvents.clearUnit("player")
 WOW.inInstance, WOW.instanceType = false, nil
 WOW.recapEvents = { { sourceGUID = "Player-5555", sourceName = "Petowner" } }
 WOW.guidInfo["Player-5555"] = { name = "Petowner", class = "Hunter", classFile = "HUNTER" }
-GMF.ChatCombat.addAttacker("Ganker")
+-- strictly-later timestamp so lastAttacker() deterministically picks Ganker
+-- even when the recap attackers from the first death landed in the same second
+GMF.ChatCombat.addAttacker("Ganker", GMF.now() + 10)
 GMF.UnitEvents.onPlayerDead(2000)
 WOW.runTimers()
 local ev2 = GMF.Store.events()[#GMF.Store.events()]

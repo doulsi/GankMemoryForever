@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.16]
+
+### Added — better killer attribution + detection range
+- **Death recap as an extra killer source**: after every recorded death the addon reads the client's death recap (`C_DeathRecap.GetRecapEvents`, pcall'd, retried up to 4x with growing delay since the recap populates just after the death). Only `Player-` GUIDs count (mobs and Secret GUIDs skipped); names/classes come from `GetPlayerInfoByGUID` with a `sourceName` fallback. Attackers are merged into the most recent death event — the **killer pseudo is filled on deaths recorded without one** (BG/arena deaths are kept even when no attacker was parsed), `hitters` gains everyone, and the `players` aggregate is updated without double-counting totals. Missing or refusing recap API degrades silently
+- **Nameplate distance boost** (opt-in, `/gmf plates on|off` or stored setting): raises `nameplateMaxDistance=100` and `nameplateShowEnemies=1` so nemeses and kill victims are detected at max range; applied out of combat only and re-applied on login
+
 ## [0.2.15]
 
 ### Added — UI graphics pass

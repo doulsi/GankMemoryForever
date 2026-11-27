@@ -85,7 +85,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Surfaces**: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save), `/gmf export stats` (statistics to chat), `/gmf export where` (exact file locations + last-save status), Export tab text box (select-all-copy) + "Save to file" button + status line (`GMF.Export.statusText`). `/gmf debug file` uses the same chunked save with `GMF_DEBUG`.
 - **Tests:** `tests/test_export.lua` (report contents, chunk round-trip on line boundaries, dual-DB save + META + stale-chunk clearing, slash variants).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.15)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.16)
+
+- v0.2.16: death-recap attribution (`UnitEvents.readRecap`/`scheduleRecap` + `Store.applyDeathRecap`) — after each recorded death, `C_DeathRecap` is read pcall'd with up to 4 retries (0.3 s then 0.5/1.0/1.5 s); `Player-` GUIDs only, `GetPlayerInfoByGUID` name/class with `sourceName` fallback; attackers go to the chat attacker map + enemy cache and are merged into the most recent death event (killer pseudo on unnamed BG/arena deaths, hitters merge, players aggregate updated without double-counting totals). `Events.applyPlateCVars` applies `nameplateMaxDistance=100`/`nameplateShowEnemies=1` when `settings.nameplateDistance` is on (out of combat, pcall'd, on `PLAYER_LOGIN`); `/gmf plates on|off`. Tests: `tests/test_recap.lua`.
 
 - v0.2.15: UI graphics pass (`UI/Frame.lua`) — `GMF.UI.classColor` maps the stored class (localized name or classFile, enUS fallback table) to `RAID_CLASS_COLORS[cf].colorStr`; `GMF.UI.cellDisplay` decorates the name column (skull `|T` tag for nemeses on the Players/Deaths tabs + class color) and the faction column (banner icon) of every list row via `fillRow`; filter dropdown options get icons/colors through `GMF.UI.optionLabel`; the title bar carries the player's faction banner texture, refreshed on every `GMF.UI.refresh` (faction can be Secret early at login). Tests: `tests/test_ui_graphics.lua`.
 
