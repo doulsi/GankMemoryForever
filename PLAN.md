@@ -16,7 +16,7 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 | 7 — UI graphics       | class-colored names + class/faction icons in rows and filter dropdowns, skull marker on nemesis rows, faction icon in the title bar                                                                                                                   | done   |
 X
 | 9 — Sharing           | opt-in guild/party nemesis-sighting reports over addon comms (`C_ChatInfo` prefix, throttled queue, trusted-sender check), `/gmf share on|off`                                                                                                          | done   |
-| 10 — Nemesis export   | export report gains a nemeses section + `/gmf nemesis [n]` chat command                                                                                                                                                                               | todo   |
+| 10 — Nemesis export   | export report gains a nemeses section + `/gmf nemesis [n]` chat command                                                                                                                                                                               | done   |
 
 ## Step-by-step (what was built, in order)
 

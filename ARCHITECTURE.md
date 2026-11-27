@@ -78,7 +78,7 @@ The repo started empty, so this analysis was run on the design and then verified
 
 ## Export — what it contains and where it is stored (v0.2.13)
 
-- **Report** (`GMF.Export.build()`): header (addon version, realm, character, time) + a **statistics section** (totals kills/deaths/K-D/best streak, top-25 victims and killers from `db.players`, per-zone and per-class aggregates from `db.zones`/`db.classes` — the same data as the Players/Zones/Classes tabs) + the **raw event log** in pipe format (`t|type|name|class|race|faction|level|zone|subzone|x|y|context|killer`). `GMF.Export.statsText()` is the statistics-only variant.
+- **Report** (`GMF.Export.build()`): header (addon version, realm, character, time) + a **statistics section** (totals kills/deaths/K-D/best streak, top-25 victims and killers from `db.players`, the **nemeses section** (players with deaths >= threshold), per-zone and per-class aggregates from `db.zones`/`db.classes` — the same data as the Players/Zones/Classes tabs) + the **raw event log** in pipe format (`t|type|name|class|race|faction|level|zone|subzone|x|y|context|killer`). `GMF.Export.statsText()` is the statistics-only variant.
 - **Storage**: the client gives addons no file picker and no io/os, so "save to file" = write into the addon's own SavedVariables, which ARE on-disk Lua files. `GMF.Export.save(key, text)` writes the text **chunked at 100 KB on line boundaries** as `KEY`, `KEY_2`, … plus a `KEY_META` record (time/size/chunks/version) into **BOTH** `GankMemoryDB` (global) and `GankMemoryCharDB` (per character), clearing stale chunks from previous larger exports:
   - global: `<WoW folder>\WTF\SavedVariables\GankMemoryForever.lua`
   - per character: `<WoW folder>\...\WTF\Account\<ACCOUNT>\<REALM>\<CHAR>\SavedVariables\GankMemoryForever.lua`
@@ -86,7 +86,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Surfaces**: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save), `/gmf export stats` (statistics to chat), `/gmf export where` (exact file locations + last-save status), Export tab text box (select-all-copy) + "Save to file" button + status line (`GMF.Export.statusText`). `/gmf debug file` uses the same chunked save with `GMF_DEBUG`.
 - **Tests:** `tests/test_export.lua` (report contents, chunk round-trip on line boundaries, dual-DB save + META + stale-chunk clearing, slash variants).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.17)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.18)
+
+- v0.2.18: nemeses in the export — `Nemesis.list(limit)` (players with `deaths >= threshold`, sorted desc) feeds a `# nemeses|...` section in `Export.statsLines` (so `/gmf export`, `export stats`, `export file` all carry it) and the new `/gmf nemesis [n]` slash command prints the top nemeses to chat. Tests: `tests/test_nemesis_export.lua`.
 
 - v0.2.17: comms (`Core/Comms.lua`) — `C_ChatInfo.RegisterAddonMessagePrefix("GMFOREVER")` + `CHAT_MSG_ADDON` handler (both pcall'd; refusal shows in `/gmf status` and leaves sharing inert). Sightings are single-line `S	name	deathsOnSender	killsBySender	zone	map	x	y` messages to GUILD + PARTY/RAID via a queue pumped one-per-0.3 s ticker, retrying throttle results (Enum codes 3/8), capped at 255 bytes UTF-8-safe, queue cap 50. Sent from `Nemesis.checkUnit` only when `settings.shareSightings` is on. Receiving: `Comms.trusted(sender)` (guild roster via `GetGuildRosterInfo`/`Ambiguate`, `UnitInParty`/`UnitInRaid`, never self/strangers) -> chat line + `Nemesis.alert(name, "shared", author)` when the spotted player is also our nemesis. `/gmf share on|off`. Tests: `tests/test_comms.lua`.
 

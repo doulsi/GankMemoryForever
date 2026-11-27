@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.18]
+
+### Added — nemeses in the export + chat
+- The export report (statistics section, `/gmf export` / `export stats` / `export file`) gains a **nemeses section**: `# nemeses|name|class|race|faction|level|deaths|kills|lastZone|lastSeen` — the players flagged by the nemesis radar (deaths >= threshold), top 25 by deaths
+- New command **`/gmf nemesis [n]`**: prints your top nemeses to chat (default 10, capped by the threshold setting)
+
 ## [0.2.17]
 
 ### Added — nemesis-sighting sharing with guild/party (opt-in)
