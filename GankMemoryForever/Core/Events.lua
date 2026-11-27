@@ -31,15 +31,23 @@ local handlers = {
   UNIT_TARGET = function(unit) GMF.UnitEvents.onUnitTarget(unit) end,
   CHAT_MSG_COMBAT_SELF_DEATH = function() GMF.UnitEvents.onPlayerDead() end,
   PLAYER_DEAD = function() GMF.UnitEvents.onPlayerDead() end,
-  NAME_PLATE_UNIT_ADDED = function(unit) GMF.EnemyCache.refreshUnit(unit) GMF.EnemyCache.snapshot(unit) end,
-  NAME_PLATE_UNIT_REMOVED = function(unit) GMF.UnitEvents.clearUnit(unit) end,
+  NAME_PLATE_UNIT_ADDED = function(unit)
+    GMF.EnemyCache.refreshUnit(unit) GMF.EnemyCache.snapshot(unit)
+    if GMF.Nemesis and GMF.Nemesis.checkUnit then GMF.Nemesis.checkUnit(unit, "nameplate") end
+  end,
+  NAME_PLATE_UNIT_REMOVED = function(unit)
+    GMF.UnitEvents.clearUnit(unit)
+    if GMF.Nemesis and GMF.Nemesis.unmarkPlate then GMF.Nemesis.unmarkPlate(unit) end
+  end,
   PLAYER_TARGET_CHANGED = function()
     GMF.EnemyCache.refreshUnit("target") GMF.EnemyCache.snapshot("target")
     if GMF.UnitEvents.onPlayerTargetChanged then GMF.UnitEvents.onPlayerTargetChanged() end
+    if GMF.Nemesis and GMF.Nemesis.checkUnit then GMF.Nemesis.checkUnit("target", "target") end
   end,
   UPDATE_MOUSEOVER_UNIT = function()
     GMF.EnemyCache.refreshUnit("mouseover") GMF.EnemyCache.snapshot("mouseover")
     if GMF.UnitEvents.onMouseoverChanged then GMF.UnitEvents.onMouseoverChanged() end
+    if GMF.Nemesis and GMF.Nemesis.checkUnit then GMF.Nemesis.checkUnit("mouseover", "mouseover") end
   end,
   -- fired when the client resolves a unit's name: UnitName can be a Secret
   -- value earlier and become readable here, so remember it for the unit token

@@ -26,6 +26,16 @@ function GMF.Store.players()
   return GMF.Store.db().players
 end
 
+-- the per-character settings table, with defaults filled for missing keys
+function GMF.Store.settings()
+  local db = GMF.Store.db()
+  if type(db.settings) ~= "table" then db.settings = {} end
+  for k, v in pairs(GMF.Schema.SETTING_DEFAULTS) do
+    if db.settings[k] == nil then db.settings[k] = v end
+  end
+  return db.settings
+end
+
 -- returns the earlier event when ev is a duplicate (same type+name within the
 -- dedupe window), so the caller can merge richer fields into it instead of
 -- dropping the newer capture (e.g. a chat "You killed X." kill recorded a

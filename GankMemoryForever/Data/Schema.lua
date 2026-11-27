@@ -4,12 +4,21 @@
 -- so every field here lands verbatim in WTF\...\SavedVariables.
 GMF.Schema = {}
 
-GMF.Schema.VERSION = 2        -- bump when the DB shape changes; migrate() adapts old DBs
+GMF.Schema.VERSION = 3        -- bump when the DB shape changes; migrate() adapts old DBs
 GMF.Schema.MAX_EVENTS = 5000  -- event log cap (oldest dropped first)
 GMF.Schema.MAX_PLAYERS = 2000 -- players-map cap (LRU-pruned by lastSeen in Store.prune)
 GMF.Schema.MAX_CACHE = 500    -- enemy-cache cap (identity snapshots per name)
 GMF.Schema.DEDUPE_WINDOW = 2  -- seconds: same (type,name) within this window = one event
 GMF.Schema.CACHE_TTL = 3600   -- seconds: enemy-cache entry expiry
+
+-- per-character settings (nemesis radar, sharing, nameplate distance);
+-- defaults are filled into the saved settings table on migrate
+GMF.Schema.SETTING_DEFAULTS = {
+  nemesisAlert = true,      -- raid warning + sound + nameplate skull for nemeses
+  nemesisThreshold = 2,     -- deaths by a player before they count as a nemesis
+  shareSightings = false,   -- report nemesis sightings to guild/party via addon comms
+  nameplateDistance = false,-- raise nameplateMaxDistance/nameplateShowEnemies cvars
+}
 
 -- one recorded kill/death. `type` is "kill" (name = victim) or "death"
 -- (name/killer = the player who killed us, hitters = all attackers seen).
@@ -44,6 +53,12 @@ function GMF.Schema.newCharDB()
     zones = {},      -- zone  -> { kills, deaths }
     classes = {},    -- class -> { kills, deaths }
     totals = { kills = 0, deaths = 0, streak = 0, bestStreak = 0 },
+    settings = {
+      nemesisAlert = GMF.Schema.SETTING_DEFAULTS.nemesisAlert,
+      nemesisThreshold = GMF.Schema.SETTING_DEFAULTS.nemesisThreshold,
+      shareSightings = GMF.Schema.SETTING_DEFAULTS.shareSightings,
+      nameplateDistance = GMF.Schema.SETTING_DEFAULTS.nameplateDistance,
+    },
   }
 end
 
@@ -64,6 +79,10 @@ function GMF.Schema.migrate(db)
   ensureTable(db, "classes")
   if type(db.totals) ~= "table" then
     db.totals = { kills = 0, deaths = 0, streak = 0, bestStreak = 0 }
+  end
+  ensureTable(db, "settings")
+  for k, v in pairs(GMF.Schema.SETTING_DEFAULTS) do
+    if db.settings[k] == nil then db.settings[k] = v end
   end
   return db
 end

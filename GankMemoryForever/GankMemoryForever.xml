@@ -7,6 +7,7 @@
   <Script file="Capture\ChatCombat.lua"/>
   <Script file="Capture\UnitEvents.lua"/>
   <Script file="Capture\Recorder.lua"/>
+  <Script file="Core\Nemesis.lua"/>
   <Script file="Core\Events.lua"/>
   <Script file="UI\State.lua"/>
   <Script file="UI\Frame.lua"/>

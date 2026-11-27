@@ -121,6 +121,10 @@ local function targetsPlayer(unit)
   return t == "player"
 end
 
+-- exposed for the nemesis radar (Core/Nemesis.lua), which reuses the same
+-- hostile-player proof chain for its nameplate/target/mouseover checks
+GMF.UnitEvents.isHostilePlayerUnit = isHostilePlayer
+
 local function isCoreUnit(u)
   return u == "target" or u == "mouseover" or u == "focus"
 end

@@ -67,7 +67,12 @@ if WOW.settingsCategories and WOW.settingsCategories[1] then
   local panel = WOW.settingsCategories[1].frame
   local openBtn
   for _, f in ipairs(WOW.frames) do
-    if f.parent == panel and f.scripts.OnClick then openBtn = f end
+    if f.name == "GankMemoryForeverOptionsOpenButton" then openBtn = f end
+  end
+  if not openBtn then -- fallback: last clickable child of the panel
+    for _, f in ipairs(WOW.frames) do
+      if f.parent == panel and f.scripts.OnClick then openBtn = f end
+    end
   end
   ok(openBtn ~= nil, "options panel has an open-window button")
   if openBtn then

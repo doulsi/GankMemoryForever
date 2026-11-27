@@ -131,7 +131,7 @@ function GMF.Slash.handle(msg)
   elseif cmd == "status" then
     GMF.print(string.format(GMF.L.VERSION_LINE, GMF.VERSION, tostring(tocVersion() or "?")))
     local missing = {}
-    local mods = { "Store", "Export", "Recorder", "EnemyCache", "ChatCombat", "UnitEvents", "Events", "UI", "Slash", "Launcher", "Options" }
+    local mods = { "Store", "Export", "Recorder", "EnemyCache", "ChatCombat", "UnitEvents", "Events", "Nemesis", "UI", "Slash", "Launcher", "Options" }
     for _, m in ipairs(mods) do
       if GMF[m] == nil then missing[#missing + 1] = m end
     end
@@ -205,6 +205,15 @@ function GMF.Slash.handle(msg)
     local rst = GMF.Recorder.stats or {}
     GMF.print(string.format("events: %d kills, %d deaths seen (%d world deaths dropped as non-PvP)",
       rst.kills or 0, rst.deaths or 0, rst.dropped or 0))
+    if GMF.Nemesis then
+      local s = GMF.Store.settings()
+      local nemeses = 0
+      for _, p in pairs(GMF.Store.players()) do
+        if (p.deaths or 0) >= GMF.Nemesis.threshold() and (p.deaths or 0) > 0 then nemeses = nemeses + 1 end
+      end
+      GMF.print(string.format("nemesis radar: %s, threshold %d, %d nemesis(es), %d alert(s)",
+        s.nemesisAlert ~= false and "ON" or "OFF", GMF.Nemesis.threshold(), nemeses, GMF.Nemesis.alerts or 0))
+    end
     GMF.print(#GMF.errors .. " error(s) logged - /gmf errors for details")
     -- perf pass: addon memory footprint, guarded (missing API / secret value)
     if type(GetAddOnMemoryUsage) == "function" then
@@ -254,6 +263,27 @@ function GMF.Slash.handle(msg)
     GMF.UI.refresh()
   elseif cmd == "test" then
     GMF.Slash.test(rest)
+  elseif cmd == "alert" then
+    -- nemesis radar on/off: /gmf alert on|off (state shown when no arg)
+    local a = (rest or ""):lower()
+    local s = GMF.Store.settings()
+    if a == "on" or a == "off" then
+      s.nemesisAlert = (a == "on")
+      GMF.print(a == "on" and string.format(GMF.L.ALERT_ON, GMF.Nemesis.threshold())
+        or GMF.L.ALERT_OFF)
+    else
+      GMF.print(string.format(GMF.L.ALERT_STATE, s.nemesisAlert ~= false and "ON" or "OFF",
+        GMF.Nemesis.threshold(), GMF.Nemesis.alerts or 0))
+    end
+  elseif cmd == "threshold" then
+    -- /gmf threshold <n>: deaths on you before a player is flagged as a nemesis
+    local n = tonumber(rest)
+    if n and n >= 1 and n <= 20 then
+      GMF.Store.settings().nemesisThreshold = math.floor(n)
+      GMF.print(string.format(GMF.L.THRESHOLD_SET, math.floor(n), math.floor(n)))
+    else
+      GMF.print(string.format(GMF.L.THRESHOLD_USAGE, GMF.Nemesis.threshold()))
+    end
   else
     GMF.print(GMF.L.USAGE)
   end
