@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.2.18]
+
+### Added — nemeses in the export + chat
+- The export report (statistics section, `/gmf export` / `export stats` / `export file`) gains a **nemeses section**: `# nemeses|name|class|race|faction|level|deaths|kills|lastZone|lastSeen` — the players flagged by the nemesis radar (deaths >= threshold), top 25 by deaths
+- New command **`/gmf nemesis [n]`**: prints your top nemeses to chat (default 10, capped by the threshold setting)
+
+## [0.2.17]
+
+### Added — nemesis-sighting sharing with guild/party (opt-in)
+- When you spot one of **your nemeses** and sharing is on (`/gmf share on`, also a checkbox in Options -> AddOns), a compact sighting message (`name + your record vs them + zone + coords`) goes to your **guild and group** through addon messages — throttled queue (one per 0.3 s, throttle results retried), 255-byte UTF-8-safe messages, queue capped
+- Receivers get a chat line ("Buddy spotted Ganker in Stranglethorn Vale 35.0, 72.0 - that player has killed Buddy 2x") and, when that player is a **nemesis for them too**, their own raid-warning alert ("spotted by Buddy"). Only guild/party members are trusted senders — strangers cannot inject sightings; received sightings are never re-shared
+- Differentiation vs Deathnote: compact sightings of ledger-derived nemeses, not full manual grudge-list sync (no B/E/R/Z list protocol, no hide/unhide machinery)
+- On the Forever client the `CHAT_MSG_ADDON` registration / `SendAddonMessage` can be refused: everything is pcall'd, and `/gmf status` shows `comms: prefix NOT registered ...` so sharing visibly stays inert instead of erroring
+- Options -> AddOns panel now also has the nameplate-distance and sharing checkboxes
+
+## [0.2.16]
+
+### Added — better killer attribution + detection range
+- **Death recap as an extra killer source**: after every recorded death the addon reads the client's death recap (`C_DeathRecap.GetRecapEvents`, pcall'd, retried up to 4x with growing delay since the recap populates just after the death). Only `Player-` GUIDs count (mobs and Secret GUIDs skipped); names/classes come from `GetPlayerInfoByGUID` with a `sourceName` fallback. Attackers are merged into the most recent death event — the **killer pseudo is filled on deaths recorded without one** (BG/arena deaths are kept even when no attacker was parsed), `hitters` gains everyone, and the `players` aggregate is updated without double-counting totals. Missing or refusing recap API degrades silently
+- **Nameplate distance boost** (opt-in, `/gmf plates on|off` or stored setting): raises `nameplateMaxDistance=100` and `nameplateShowEnemies=1` so nemeses and kill victims are detected at max range; applied out of combat only and re-applied on login
+
+## [0.2.15]
+
+### Added — UI graphics pass
+- **Class-colored names** in every list tab (Kills/Deaths/Players) via `RAID_CLASS_COLORS`, resolved from the stored class whether it is the localized name ("Mage") or the classFile ("MAGE"); unknown classes render plain
+- **Faction banner icons** (`INV_BannerPVP_01/02`) in the Faction column and in the Faction filter dropdown options; the window **title bar shows your own faction banner**
+- **Skull marker on nemesis rows**: Players and Deaths tabs prefix a `|T` skull icon on any name flagged as a nemesis (deaths >= threshold)
+- **Class icons/colors in the Class filter dropdown** options
+- All lookups are nil-safe (missing `RAID_CLASS_COLORS`/`LOCALIZED_CLASS_NAMES_MALE` on the client just renders plain text)
+
+## [0.2.14]
+
+### Added — nemesis radar (automatic, no manual list)
+- A player who killed you **2+ times** (configurable) in your recorded PvP deaths becomes a **nemesis**. When a nemesis appears on a **nameplate, your target or the mouseover**, you get a raid-warning on-screen notice + warning sound (re-alert throttled to once per 60 s per name), a **skull marker over their nameplate**, and a tooltip line "NEMESIS - killed you Nx" when hovering them
+- Settings live in the per-character DB (`settings` table, schema v3 with migration filling defaults): `nemesisAlert` (default on), `nemesisThreshold` (default 2). Set them in **Options -> AddOns** (checkbox + threshold box) or via `/gmf alert on|off` and `/gmf threshold <n>`; `/gmf status` shows radar state, nemesis count and alerts
+- All alert APIs (`RaidNotice_AddMessage`, `PlaySound`, nameplate textures, `TooltipDataProcessor`/`GameTooltip` hooks) are pcall'd and degrade silently on the Forever client; Secret unit names never trigger or crash
+
 ## [0.2.13]
 
 ### Added — export rework (data + statistics out of the addon)

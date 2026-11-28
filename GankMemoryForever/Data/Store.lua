@@ -26,6 +26,16 @@ function GMF.Store.players()
   return GMF.Store.db().players
 end
 
+-- the per-character settings table, with defaults filled for missing keys
+function GMF.Store.settings()
+  local db = GMF.Store.db()
+  if type(db.settings) ~= "table" then db.settings = {} end
+  for k, v in pairs(GMF.Schema.SETTING_DEFAULTS) do
+    if db.settings[k] == nil then db.settings[k] = v end
+  end
+  return db.settings
+end
+
 -- returns the earlier event when ev is a duplicate (same type+name within the
 -- dedupe window), so the caller can merge richer fields into it instead of
 -- dropping the newer capture (e.g. a chat "You killed X." kill recorded a
@@ -210,6 +220,61 @@ function GMF.Store.prune()
     table.sort(list, function(a, b) return a.lastSeen < b.lastSeen end)
     for i = 1, n - GMF.Schema.MAX_PLAYERS do db.players[list[i].name] = nil end
   end
+end
+
+-- merge the death-recap attackers (array of { name, class }) into the most
+-- recent death event: fills the killer pseudo when the death was recorded
+-- without one (BG/arena deaths are kept even with no parsed attacker), merges
+-- hitters, and folds a newly-named killer into the players aggregate without
+-- double-counting the totals (the death itself was already counted).
+function GMF.Store.applyDeathRecap(names)
+  if type(names) ~= "table" or #names == 0 then return false end
+  local db = GMF.Store.db()
+  local ev
+  for i = #db.events, math.max(1, #db.events - 20), -1 do
+    if db.events[i].type == "death" then ev = db.events[i] break end
+  end
+  if not ev then return false end
+  local changed = false
+  local hadName = ev.name ~= nil and ev.name ~= ""
+  ev.hitters = type(ev.hitters) == "table" and ev.hitters or {}
+  local seen = {}
+  for _, h in ipairs(ev.hitters) do seen[h] = true end
+  for _, n in ipairs(names) do
+    if type(n.name) == "string" and n.name ~= "" and not seen[n.name] then
+      seen[n.name] = true
+      ev.hitters[#ev.hitters + 1] = n.name
+      changed = true
+    end
+  end
+  if not hadName and names[1] and names[1].name and names[1].name ~= "" then
+    ev.name = names[1].name
+    ev.killer = ev.killer or names[1].name
+    changed = true
+  end
+  if not ev.killer and names[1] and names[1].name and names[1].name ~= "" then
+    ev.killer = names[1].name
+    changed = true
+  end
+  local kname = ev.killer or ev.name
+  if kname and kname ~= "" then
+    local p = db.players[kname]
+    if not p then
+      p = { name = kname, kills = 0, deaths = 0, firstSeen = ev.t, lastSeen = ev.t, zones = {} }
+      db.players[kname] = p
+    end
+    if not hadName then p.deaths = p.deaths + 1 end -- the death was counted under an empty name
+    p.lastSeen = ev.t
+    if ev.zone then p.zones[ev.zone] = (p.zones[ev.zone] or 0) + 1 end
+    for _, n in ipairs(names) do
+      if n.name == kname then
+        if n.class and p.class == nil then p.class = n.class end
+        if ev.class == nil and n.class then ev.class = n.class changed = true end
+      end
+    end
+  end
+  if changed then refreshUI() end
+  return changed
 end
 
 -- wipe all recorded data (/gmf reset): replace the per-character DB with a

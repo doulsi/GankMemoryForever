@@ -24,7 +24,7 @@ local FRAME_W, FRAME_H = 620, 480
 local TITLE_H = 28
 local ROW_H, MAX_ROWS, MAX_COLS = 18, 20, 8
 
-local frame, titleBar, scrollFrame, scrollChild, popup
+local frame, titleBar, scrollFrame, scrollChild, popup, factionIconTex
 local tabButtons = {}
 local headerButtons = {}
 local dropdowns = {}
@@ -90,6 +90,102 @@ local function cellText(e, key, tab)
   return tostring(e[key] ~= nil and e[key] ~= "" and e[key] or "-")
 end
 GMF.UI.cellText = cellText
+
+-------------------------------------------------------------------------------
+-- graphics helpers: class colors, faction banner icons, skull marker for
+-- nemeses. Icons are embedded as |T texture tags in the text (FontStrings
+-- honor them); every lookup is nil-safe so an unknown class/faction or a
+-- missing RAID_CLASS_COLORS table just renders plain text.
+-------------------------------------------------------------------------------
+
+local SKULL_ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
+local FACTION_ICON = {
+  Alliance = "Interface\\Icons\\INV_BannerPVP_02",
+  Horde = "Interface\\Icons\\INV_BannerPVP_01",
+}
+
+local CLASS_FILES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID", "DEATHKNIGHT" }
+local CLASS_FILE_BY_NAME = {}
+for _, cf in ipairs(CLASS_FILES) do
+  CLASS_FILE_BY_NAME[cf] = cf
+  local loc = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[cf] or cf
+  CLASS_FILE_BY_NAME[loc] = cf
+end
+-- enUS fallback names (the localized tables can be missing on the client)
+CLASS_FILE_BY_NAME.Warrior = "WARRIOR"
+CLASS_FILE_BY_NAME.Paladin = "PALADIN"
+CLASS_FILE_BY_NAME.Hunter = "HUNTER"
+CLASS_FILE_BY_NAME.Rogue = "ROGUE"
+CLASS_FILE_BY_NAME.Priest = "PRIEST"
+CLASS_FILE_BY_NAME.Shaman = "SHAMAN"
+CLASS_FILE_BY_NAME.Mage = "MAGE"
+CLASS_FILE_BY_NAME.Warlock = "WARLOCK"
+CLASS_FILE_BY_NAME.Druid = "DRUID"
+CLASS_FILE_BY_NAME["Death Knight"] = "DEATHKNIGHT"
+
+-- class colorStr for a stored class name (localized or classFile), nil when unknown
+function GMF.UI.classColor(className)
+  if type(className) ~= "string" or className == "" or GMF.isSecret(className) then return nil end
+  local cf = CLASS_FILE_BY_NAME[className] or CLASS_FILE_BY_NAME[className:upper()]
+  local rc = cf and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cf] or nil
+  if rc and type(rc.colorStr) == "string" then return rc.colorStr end
+  return nil
+end
+
+-- banner icon path for a faction, nil when unknown/secret
+function GMF.UI.factionIcon(faction)
+  if type(faction) ~= "string" or GMF.isSecret(faction) then return nil end
+  return FACTION_ICON[faction]
+end
+
+local function iconTag(path, size)
+  return "|T" .. path .. ":" .. size .. ":" .. size .. ":0:0:64:64:0:0:64:64|t"
+end
+
+-- decorated name cell: skull for nemeses + class color
+function GMF.UI.nameDisplay(name, class, isNemesis)
+  local s = tostring(name or "-")
+  if isNemesis then s = iconTag(SKULL_ICON, 14) .. " " .. s end
+  local c = GMF.UI.classColor(class)
+  if c then s = "|c" .. c .. s .. "|r" end
+  return s
+end
+
+-- cell text with icon/color decorations for the name and faction columns
+function GMF.UI.cellDisplay(e, key, tab)
+  local base = cellText(e, key, tab)
+  if key == "name" then
+    local dispName = (tab == "kills" or tab == "deaths") and eventDisplayName(e) or e.name
+    if dispName and dispName ~= "" and dispName ~= "-" then
+      local cls = (tab == "classes") and e.name or e.class
+      local nem = false
+      if GMF.Nemesis and (tab == "players" or tab == "deaths") then
+        nem = GMF.Nemesis.isNemesis(dispName)
+      end
+      return GMF.UI.nameDisplay(dispName, cls, nem)
+    end
+    return base
+  end
+  if key == "faction" then
+    local ic = GMF.UI.factionIcon(e.faction)
+    if ic and base ~= "-" then return iconTag(ic, 14) .. " " .. base end
+  end
+  return base
+end
+
+-- filter dropdown option label: faction banner icon / class color
+function GMF.UI.optionLabel(key, opt)
+  if key == "factions" then
+    local ic = GMF.UI.factionIcon(opt)
+    if ic then return iconTag(ic, 14) .. " " .. opt end
+  elseif key == "classes" then
+    local c = GMF.UI.classColor(opt)
+    if c then return "|c" .. c .. opt .. "|r" end
+  end
+  local f = GMF.UI.FILTERS[key]
+  if f and f.labels and f.labels[opt] then return f.labels[opt] end
+  return opt
+end
 
 -- sort key for a row of `tab` under column `col` (numbers for numeric columns,
 -- strings otherwise; K/D is computed for aggregate tabs)
@@ -313,7 +409,7 @@ openPopup = function(key, anchor, options)
     row:Show()
     row.key = key
     row.opt = opt
-    row.label:SetText(displayLabel(key, opt))
+    row.label:SetText(GMF.UI.optionLabel(key, opt))
     local allowed = GMF.UI.setAllows(GMF.UI.state[key], opt)
     row.checked = allowed
     row.cb:SetNormalTexture(allowed and CHECK_ON or CHECK_UP)
@@ -350,7 +446,7 @@ local function fillRow(row, cols, e, tab)
     local fs = row.texts[i]
     fs:SetPoint("TOPLEFT", row, "TOPLEFT", x, -3)
     fs:SetWidth(col[3])
-    fs:SetText(cellText(e, col[1], tab))
+    fs:SetText(GMF.UI.cellDisplay(e, col[1], tab))
     x = x + col[3] + 4
   end
   for i = #cols + 1, MAX_COLS do row.texts[i]:SetText("") end
@@ -389,6 +485,18 @@ end
 function GMF.UI.refresh()
   if not frame then return end
   local s = GMF.UI.state
+  -- title-bar faction banner (re-read: the faction can be Secret early at login)
+  if factionIconTex then
+    local f = UnitFactionGroup and UnitFactionGroup("player") or nil
+    if GMF.isSecret(f) then f = nil end
+    local ic = GMF.UI.factionIcon(f)
+    if ic then
+      factionIconTex:SetTexture(ic)
+      factionIconTex:Show()
+    else
+      factionIconTex:Hide()
+    end
+  end
   for id, b in pairs(tabButtons) do
     if id == s.tab then b:LockHighlight() else b:UnlockHighlight() end
   end
@@ -639,6 +747,10 @@ function GMF.UI.init()
   title:SetPoint("LEFT", titleIcon, "RIGHT", 6, 0)
   title:SetText("GankMemoryForever")
   title:SetTextColor(unpack(THEME.text))
+  -- the player's own faction banner next to the title
+  factionIconTex = titleBar:CreateTexture(nil, "ARTWORK")
+  factionIconTex:SetSize(16, 16)
+  factionIconTex:SetPoint("LEFT", title, "RIGHT", 6, 0)
   local close = CreateFrame("Button", nil, titleBar, "UIPanelCloseButton")
   close:SetPoint("RIGHT", titleBar, "RIGHT", -2, -2)
   close:SetScript("OnClick", function() GMF.UI.toggle(false) end)

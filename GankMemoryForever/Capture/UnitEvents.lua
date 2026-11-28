@@ -121,6 +121,10 @@ local function targetsPlayer(unit)
   return t == "player"
 end
 
+-- exposed for the nemesis radar (Core/Nemesis.lua), which reuses the same
+-- hostile-player proof chain for its nameplate/target/mouseover checks
+GMF.UnitEvents.isHostilePlayerUnit = isHostilePlayer
+
 local function isCoreUnit(u)
   return u == "target" or u == "mouseover" or u == "focus"
 end
@@ -255,6 +259,8 @@ end
 -- messages tell us who damaged us last; the killer pseudo goes into name so
 -- the death row, search, players and export all show who killed us. Class/
 -- level/race of the killer are filled from the enemy cache in the recorder.
+local scheduleRecap -- forward declaration: recordDeath schedules the recap read
+
 local function recordDeath(t)
   local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
   local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
@@ -280,6 +286,65 @@ local function recordDeath(t)
   end
   local name = killer or (hitters and hitters[1]) or nil
   GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
+  scheduleRecap()
+end
+
+-- The combat log is closed on Forever, but the client's death recap
+-- (C_DeathRecap) lists who hit us: read it (pcall'd, retried a few times with
+-- growing delay because the recap populates a moment after the death) and
+-- merge the attacker names into the last death event (killer pseudo + hitters
+-- + players aggregate) via Store.applyDeathRecap. Only Player- GUIDs count;
+-- Secret GUIDs/names are skipped. Everything degrades silently when the API
+-- is missing or refuses.
+function GMF.UnitEvents.readRecap()
+  if not (C_DeathRecap and C_DeathRecap.HasRecapEvents and C_DeathRecap.GetRecapEvents) then return false end
+  local ok, has = pcall(C_DeathRecap.HasRecapEvents)
+  if not (ok and has) then return false end
+  local ok2, events = pcall(C_DeathRecap.GetRecapEvents)
+  if not ok2 or type(events) ~= "table" then return false end
+  local names, done = {}, {}
+  for _, ev in ipairs(events) do
+    local guid = ev and ev.sourceGUID
+    if type(guid) == "string" and not GMF.isSecret(guid) and guid:sub(1, 7) == "Player-" and not done[guid] then
+      done[guid] = true
+      local name, class
+      if type(GetPlayerInfoByGUID) == "function" then
+        local ok3, n, c = pcall(GetPlayerInfoByGUID, guid)
+        if ok3 then name, class = n, c end
+      end
+      if GMF.isSecret(name) then name = nil end
+      if (not name or name == "") and ev.sourceName then name = GMF.safeName(ev.sourceName) end
+      if name and name ~= "" then
+        if GMF.isSecret(class) then class = nil end
+        names[#names + 1] = { name = name, class = class }
+        -- also feed the chat attacker map and the enemy cache, so later events
+        -- and the nemesis radar know this player
+        if GMF.ChatCombat and GMF.ChatCombat.addAttacker then pcall(GMF.ChatCombat.addAttacker, name) end
+        if GMF.EnemyCache and class then
+          local e = GMF.EnemyCache.entries[name]
+          if not e then e = {} GMF.EnemyCache.entries[name] = e end
+          if not e.class then e.class = class end
+          e.t = GMF.now()
+        end
+      end
+    end
+  end
+  if #names > 0 and GMF.Store and GMF.Store.applyDeathRecap then
+    pcall(GMF.Store.applyDeathRecap, names)
+  end
+  return true
+end
+
+scheduleRecap = function()
+  if not (C_Timer and C_Timer.After) then return end
+  local tries = 0
+  local function try()
+    tries = tries + 1
+    if not GMF.UnitEvents.readRecap() and tries < 4 then
+      pcall(C_Timer.After, 0.5 * tries, try)
+    end
+  end
+  pcall(C_Timer.After, 0.3, try)
 end
 
 -- UNIT_HEALTH handler: on the dead/alive TRANSITION of a watched unit, record

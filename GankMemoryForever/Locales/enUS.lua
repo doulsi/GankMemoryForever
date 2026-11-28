@@ -2,7 +2,7 @@
 -- (Secret guards, safe clock GMF.now/GMF.date, the GMF.recordEvent entry
 -- point, the error ring buffer, GMF.print), then the enUS locale strings.
 GMF = GMF or {}
-GMF.VERSION = "0.2.13"
+GMF.VERSION = "0.2.18"
 GMF.ADDON_NAME = "GankMemoryForever"
 GMF.ICON = "Interface\\Icons\\INV_Sword_04"
 
@@ -69,7 +69,7 @@ end
 GMF.L = {
   LOADED = "GankMemoryForever v%s loaded. Type /gmf to open the window.",
   VERSION_LINE = "GankMemoryForever v%s (toc: %s). /gmf status for capture state, /gmf chatlog for raw combat lines.",
-  USAGE = "Usage: /gmf [show|hide|stats|list|export [file|stats|where]|status|errors|chatlog [n]|debug [all on|off|clear|file]|path|version|reset|test kill|death <name> [class]]",
+  USAGE = "Usage: /gmf [show|hide|stats|list|export [file|stats|where]|status|errors|chatlog [n]|debug [all on|off|clear|file]|path|version|reset|test kill|death <name> [class]|alert on|off|threshold <n>|plates on|off|share on|off|nemesis [n]]",
   CHATLOG_HEADER = "Last %d chat lines seen by the AddMessage hooks (oldest first):",
   CHATLOG_EMPTY = "No chat lines captured by the hooks yet.",
   TAB_DEBUG = "Debug",
@@ -109,4 +109,19 @@ GMF.L = {
   HELP_TABS = "Tabs: Kills/Deaths = your events (click a row for details). Players/Zones/Classes = stats. Search + Faction/Class/Where filters above.",
   UNKNOWN = "Unknown",
   DETAIL_PLAYER = "%s - %s %s L%s - K:%d D:%d K/D:%s",
+  ALERT_ON = "Nemesis radar ON: players who killed you %d+ times will warn you when nearby.",
+  ALERT_OFF = "Nemesis radar OFF.",
+  ALERT_STATE = "Nemesis radar: %s (threshold %d) - %d alert(s) so far.",
+  THRESHOLD_SET = "Nemesis threshold set to %d (a player needs %d deaths on you to be flagged).",
+  THRESHOLD_USAGE = "Usage: /gmf threshold <n>=1..20  (current: %d)",
+  PLATES_ON = "Nameplate distance boost ON: nameplateMaxDistance=100, nameplateShowEnemies=1 (applied out of combat, re-applied on login).",
+  PLATES_OFF = "Nameplate distance boost OFF.",
+  PLATES_STATE = "Nameplate distance boost: %s.",
+  SHARE_ON = "Sighting sharing ON: when you spot one of your nemeses, guild/party members running GankMemoryForever get a chat line with zone + coords.",
+  SHARE_OFF = "Sighting sharing OFF.",
+  SHARE_STATE = "Sighting sharing: %s (sent %d, received %d).",
+  COMMS_SIGHTING = "%s spotted %s in %s%s - that player has killed %s %dx.",
+  NEMESIS_HEADER = "Your nemeses (killed you %d+ times) - %d total:",
+  NEMESIS_LINE = "%s - %s - killed you %dx, you killed them %dx - last: %s %s",
+  NEMESIS_NONE = "No nemeses yet (threshold: %d deaths on you).",
 }

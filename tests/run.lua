@@ -24,6 +24,11 @@ local tests = {
   "tests/test_launcher.lua",
   "tests/test_chat_capture.lua",
   "tests/test_export.lua",
+  "tests/test_nemesis.lua",
+  "tests/test_ui_graphics.lua",
+  "tests/test_recap.lua",
+  "tests/test_comms.lua",
+  "tests/test_nemesis_export.lua",
 }
 
 for _, t in ipairs(tests) do dofile(t) end

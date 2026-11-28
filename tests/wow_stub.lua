@@ -15,6 +15,24 @@ WOW = {
   units = {},
   frames = {},
   chat = {},
+  raidNotices = {},
+  sounds = {},
+  tooltipLines = {},
+  tooltipPostCalls = {},
+  plates = {},
+  timers = {},
+  tickers = {},
+  sentMessages = {},
+  prefixes = {},
+  cvars = {},
+  recapEvents = nil,
+  guidInfo = {},
+  guildMembers = {},
+  partyMembers = {},
+  raidMembers = {},
+  inGuild = false,
+  inGroup = false,
+  inRaid = false,
 }
 
 function WOW.reset()
@@ -32,6 +50,24 @@ function WOW.reset()
   WOW.units = {}
   WOW.frames = {}
   WOW.chat = {}
+  WOW.raidNotices = {}
+  WOW.sounds = {}
+  WOW.tooltipLines = {}
+  WOW.tooltipPostCalls = {}
+  WOW.plates = {}
+  WOW.timers = {}
+  WOW.tickers = {}
+  WOW.sentMessages = {}
+  WOW.prefixes = {}
+  WOW.cvars = {}
+  WOW.recapEvents = nil
+  WOW.guidInfo = {}
+  WOW.guildMembers = {}
+  WOW.partyMembers = {}
+  WOW.raidMembers = {}
+  WOW.inGuild = false
+  WOW.inGroup = false
+  WOW.inRaid = false
   WOW.settingsCategories = nil
   GankMemoryDB = nil
   GankMemoryCharDB = nil
@@ -52,6 +88,16 @@ function WOW.reset()
     GMF.ChatCombat.captureAll = false
   end
   if GMF and GMF.UI and GMF.UI.resetState then GMF.UI.resetState() end
+  if GMF and GMF.Nemesis then
+    GMF.Nemesis.lastAlert = {}
+    GMF.Nemesis.alerts = 0
+  end
+  if GMF and GMF.Comms then
+    GMF.Comms.queue = {}
+    GMF.Comms.received = 0
+    GMF.Comms.sent = 0
+    GMF.Comms.registered = false
+  end
   WOW.makeChatFrames() -- fresh chat-frame widgets (and WOW.frames entries)
 end
 
@@ -64,7 +110,9 @@ WOW.addonFiles = {
   "Capture/ChatCombat.lua",
   "Capture/UnitEvents.lua",
   "Capture/Recorder.lua",
+  "Core/Nemesis.lua",
   "Core/Events.lua",
+  "Core/Comms.lua",
   "UI/State.lua",
   "UI/Frame.lua",
   "Core/Slash.lua",
@@ -205,6 +253,8 @@ local function newText(parent)
   function t:GetText() return self.text or "" end
   function t:Show() self.shown = true end
   function t:Hide() self.shown = false end
+  function t:SetShown(v) self.shown = v end
+  function t:IsShown() return self.shown end
   return t
 end
 
@@ -251,6 +301,8 @@ local function newFrame(kind, name, parent, template)
   function f:GetEffectiveScale() return 1 end
   function f:UnregisterEvent(e) self.events[e] = nil end
   function f:SetScript(n, fn) self.scripts[n] = fn end
+  function f:SetChecked(v) self.checked = v end
+  function f:GetChecked() return self.checked end
   function f:Fire(e, ...)
     if self.events[e] and self.scripts.OnEvent then self.scripts.OnEvent(self, e, ...) end
   end
@@ -342,4 +394,99 @@ function hooksecurefunc(tbl, name, fn)
 end
 
 SlashCmdList = {}
+
+-- alert / notice / sound stubs (nemesis radar)
+RaidWarningFrame = {}
+ChatTypeInfo = { RAID_WARNING = { r = 1, g = 0.2, b = 0.2 } }
+SOUNDKIT = { RAID_WARNING = 8959, TELL_MESSAGE = 8960 }
+function RaidNotice_AddMessage(frame, msg, chatType) table.insert(WOW.raidNotices, tostring(msg)) end
+function PlaySound(sound, channel) table.insert(WOW.sounds, tostring(sound)) end
+
+-- nameplate stubs: one plate frame per unit token, created on demand
+function WOW.makePlate(unit)
+  local p = CreateFrame("Frame", "NamePlate_" .. tostring(unit), UIParent)
+  WOW.plates[unit] = p
+  return p
+end
+C_NamePlate = {
+  GetNamePlateForUnit = function(unit)
+    return WOW.plates[unit] or WOW.makePlate(unit)
+  end,
+  GetNamePlates = function()
+    local out = {}
+    for _, p in pairs(WOW.plates) do table.insert(out, p) end
+    return out
+  end,
+}
+
+-- tooltip hook stubs: modern TooltipDataProcessor preferred, GameTooltip hook else
+Enum = { TooltipDataType = { Unit = 1 } }
+TooltipDataProcessor = {
+  AddTooltipPostCall = function(dataType, fn) table.insert(WOW.tooltipPostCalls, fn) end,
+}
+GameTooltip.HookScript = function(self, name, fn)
+  self.hooks = self.hooks or {}
+  self.hooks[name] = fn
+end
+
+-- timer stubs: queued, executed on demand by tests
+C_Timer = {}
+function C_Timer.After(delay, fn) table.insert(WOW.timers, { delay = delay, fn = fn }) end
+function C_Timer.NewTicker(t, fn) table.insert(WOW.tickers, { interval = t, fn = fn }) end
+function WOW.runTimers()
+  local pending = WOW.timers
+  WOW.timers = {}
+  for _, t in ipairs(pending) do t.fn() end
+end
+
+-- addon-message (comms) stubs
+C_ChatInfo = {
+  RegisterAddonMessagePrefix = function(prefix)
+    WOW.prefixes[prefix] = true
+    return true
+  end,
+  SendAddonMessage = function(prefix, msg, channel, target)
+    table.insert(WOW.sentMessages, { prefix = prefix, msg = msg, channel = channel, target = target })
+    return 0 -- Enum.SendAddonMessageResult.Ok
+  end,
+}
+function Ambiguate(name, style) return name end
+function IsInGuild() return WOW.inGuild end
+function IsInGroup() return WOW.inGroup end
+function IsInRaid() return WOW.inRaid end
+function GetNumGuildMembers() return #WOW.guildMembers end
+function GetGuildRosterInfo(i) return WOW.guildMembers[i] end
+function UnitInParty(name) return WOW.partyMembers[name] == true end
+function UnitInRaid(name) return WOW.raidMembers[name] == true end
+function SendChatMessage(msg, channel) table.insert(WOW.chat, tostring(msg)) end
+
+-- death recap + player-info stubs (killer attribution)
+C_DeathRecap = {
+  HasRecapEvents = function() return WOW.recapEvents ~= nil end,
+  GetRecapEvents = function() return WOW.recapEvents or {} end,
+}
+function GetPlayerInfoByGUID(guid)
+  local r = WOW.guidInfo[guid]
+  if r then return r.name, r.class, r.classFile, r.race end
+  return nil
+end
+
+-- cvar stubs (nameplate distance setting)
+function SetCVar(k, v) WOW.cvars[k] = v end
+function InCombatLockdown() return false end
+
+-- class colors / icons (UI graphics pass)
+RAID_CLASS_COLORS = {
+  WARRIOR = { colorStr = "ffc79c6e" }, PALADIN = { colorStr = "fff58cba" }, HUNTER = { colorStr = "ffabd473" },
+  ROGUE = { colorStr = "fffff569" }, PRIEST = { colorStr = "ffffffff" }, SHAMAN = { colorStr = "ff0070de" },
+  MAGE = { colorStr = "ff69ccf0" }, WARLOCK = { colorStr = "ff9482c9" }, DRUID = { colorStr = "ffff7d0a" },
+  DEATHKNIGHT = { colorStr = "ffc41f3b" },
+}
+LOCALIZED_CLASS_NAMES_MALE = {
+  WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue", PRIEST = "Priest",
+  SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid", DEATHKNIGHT = "Death Knight",
+}
+CLASS_ICON_TCOORDS = {
+  WARRIOR = { 0, 0.25, 0, 0.25 }, MAGE = { 0.25, 0.5, 0, 0.25 }, ROGUE = { 0.5, 0.75, 0, 0.25 },
+}
 

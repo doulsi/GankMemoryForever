@@ -31,15 +31,23 @@ local handlers = {
   UNIT_TARGET = function(unit) GMF.UnitEvents.onUnitTarget(unit) end,
   CHAT_MSG_COMBAT_SELF_DEATH = function() GMF.UnitEvents.onPlayerDead() end,
   PLAYER_DEAD = function() GMF.UnitEvents.onPlayerDead() end,
-  NAME_PLATE_UNIT_ADDED = function(unit) GMF.EnemyCache.refreshUnit(unit) GMF.EnemyCache.snapshot(unit) end,
-  NAME_PLATE_UNIT_REMOVED = function(unit) GMF.UnitEvents.clearUnit(unit) end,
+  NAME_PLATE_UNIT_ADDED = function(unit)
+    GMF.EnemyCache.refreshUnit(unit) GMF.EnemyCache.snapshot(unit)
+    if GMF.Nemesis and GMF.Nemesis.checkUnit then GMF.Nemesis.checkUnit(unit, "nameplate") end
+  end,
+  NAME_PLATE_UNIT_REMOVED = function(unit)
+    GMF.UnitEvents.clearUnit(unit)
+    if GMF.Nemesis and GMF.Nemesis.unmarkPlate then GMF.Nemesis.unmarkPlate(unit) end
+  end,
   PLAYER_TARGET_CHANGED = function()
     GMF.EnemyCache.refreshUnit("target") GMF.EnemyCache.snapshot("target")
     if GMF.UnitEvents.onPlayerTargetChanged then GMF.UnitEvents.onPlayerTargetChanged() end
+    if GMF.Nemesis and GMF.Nemesis.checkUnit then GMF.Nemesis.checkUnit("target", "target") end
   end,
   UPDATE_MOUSEOVER_UNIT = function()
     GMF.EnemyCache.refreshUnit("mouseover") GMF.EnemyCache.snapshot("mouseover")
     if GMF.UnitEvents.onMouseoverChanged then GMF.UnitEvents.onMouseoverChanged() end
+    if GMF.Nemesis and GMF.Nemesis.checkUnit then GMF.Nemesis.checkUnit("mouseover", "mouseover") end
   end,
   -- fired when the client resolves a unit's name: UnitName can be a Secret
   -- value earlier and become readable here, so remember it for the unit token
@@ -54,11 +62,34 @@ local handlers = {
       GMF.ChatCombat.prune()
       GMF.Store.prune()
     end
+    GMF.Events.applyPlateCVars()
   end,
 }
 
+-- optional nameplate-distance boost (setting nameplateDistance): raise
+-- nameplateMaxDistance/nameplateShowEnemies so the nemesis radar and the kill
+-- capture see enemies as early as the game allows. Cvars can only be changed
+-- out of combat; every call pcall'd (the client can refuse SetCVar).
+function GMF.Events.applyPlateCVars()
+  local s = GMF.Store.settings and GMF.Store.settings() or {}
+  if s.nameplateDistance ~= true then return end
+  if type(InCombatLockdown) == "function" and InCombatLockdown() then return end
+  if type(SetCVar) == "function" then
+    pcall(SetCVar, "nameplateMaxDistance", 100)
+    pcall(SetCVar, "nameplateShowEnemies", 1)
+  end
+end
+
 for _, e in ipairs(CHAT_EVENTS) do
   handlers[e] = function(msg, sender) GMF.ChatCombat.onChat(e, msg, sender) end
+end
+
+-- addon messages (nemesis sightings from guild/party members); on the Forever
+-- client this registration can be refused like the other CHAT_MSG_* events -
+-- then /gmf status shows it FAILED and sharing stays inert (Comms.registered
+-- is only set when the prefix registration succeeded)
+handlers.CHAT_MSG_ADDON = function(prefix, msg, channel, sender)
+  if GMF.Comms and GMF.Comms.onMessage then GMF.Comms.onMessage(prefix, msg, channel, sender) end
 end
 
 -- Circuit breaker: a throwing handler must never spam the client with Lua

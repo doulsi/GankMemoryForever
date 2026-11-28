@@ -11,6 +11,12 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 | 2 — Aggregations & UI | `/gmf` window with Overview/Kills/Deaths/Players/Zones/Classes/Export tabs, sort/search/filters, death recap, chat summaries                                                                                                                         | done   |
 | 3 — Polish | minimap button + addon-compartment launcher + icon done; perf pass: `/gmf status` prints the addon memory (`GetAddOnMemoryUsage`); in-game smoke checklist below. frFR locale skipped (enUS only) | done |
 | 4 — Distribution      | CurseForge project + API upload (`CURSEFORGE_API_TOKEN` secret) or CurseForge app; keep GitHub releases as fallback                                                                                                                                  | todo   |
+| 5 — Nemesis radar     | automatic nemesis alerts (raid warning + sound + nameplate skull + tooltip), threshold setting, `/gmf alert`/`/gmf threshold`, Options panel controls — differentiated from Deathnote: derived from the kill/death ledger, no manual list | done   |
+| 6 — Waypoints         | skipped by owner decision (event coords stay recorded, no map pin feature)                                                                                                                                                                             | skipped |
+| 7 — UI graphics       | class-colored names + class/faction icons in rows and filter dropdowns, skull marker on nemesis rows, faction icon in the title bar                                                                                                                   | done   |
+X
+| 9 — Sharing           | opt-in guild/party nemesis-sighting reports over addon comms (`C_ChatInfo` prefix, throttled queue, trusted-sender check), `/gmf share on|off`                                                                                                          | done   |
+| 10 — Nemesis export   | export report gains a nemeses section + `/gmf nemesis [n]` chat command                                                                                                                                                                               | done   |
 
 ## Step-by-step (what was built, in order)
 

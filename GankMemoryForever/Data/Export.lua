@@ -94,6 +94,20 @@ local function statsLines()
       GMF.date("%Y-%m-%d %H:%M", p.lastSeen or 0),
     }, "|"))
   end
+  -- nemeses: the players flagged by the radar (deaths >= threshold)
+  table.insert(lines, "# nemeses|name|class|race|faction|level|deaths|kills|lastZone|lastSeen")
+  local thr = GMF.Nemesis and GMF.Nemesis.threshold and GMF.Nemesis.threshold() or 2
+  for _, p in ipairs(sortedPlayers(db, "deaths", 25)) do
+    if (p.deaths or 0) >= thr and (p.deaths or 0) > 0 then
+      local zone = nil
+      if type(p.zones) == "table" then for z in pairs(p.zones) do zone = z break end end
+      table.insert(lines, table.concat({
+        "nemesis", p.name or "?", p.class or "", p.race or "", p.faction or "",
+        p.level or "", p.deaths or 0, p.kills or 0, zone or "",
+        GMF.date("%Y-%m-%d %H:%M", p.lastSeen or 0),
+      }, "|"))
+    end
+  end
   table.insert(lines, "# zones|zone|kills|deaths|kd")
   local zones = {}
   for z, e in pairs(db.zones) do table.insert(zones, { name = z, kills = e.kills or 0, deaths = e.deaths or 0 }) end

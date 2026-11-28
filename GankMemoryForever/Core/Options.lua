@@ -21,7 +21,7 @@ function GMF.Options.init()
   title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
   title:SetText("GankMemoryForever")
 
-  local btn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  local btn = CreateFrame("Button", "GankMemoryForeverOptionsOpenButton", panel, "UIPanelButtonTemplate")
   btn:SetSize(220, 22)
   btn:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -16)
   btn:SetText("Open the PvP kill/death window")
@@ -35,6 +35,53 @@ function GMF.Options.init()
   local hint = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
   hint:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -10)
   hint:SetText("Same window as /gmf, the minimap button and the addon compartment.")
+
+  -- nemesis radar settings (stored in the per-character DB settings table)
+  local s = GMF.Store.settings()
+  local alertCb = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+  alertCb:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -40)
+  alertCb:SetChecked(s.nemesisAlert ~= false)
+  alertCb:SetScript("OnClick", function(self)
+    GMF.Store.settings().nemesisAlert = self:GetChecked() and true or false
+  end)
+  local alertText = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+  alertText:SetPoint("LEFT", alertCb, "RIGHT", 4, 0)
+  alertText:SetText("Warn (raid warning + sound + nameplate skull) when a nemesis is nearby")
+
+  local thLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+  thLabel:SetPoint("TOPLEFT", alertCb, "BOTTOMLEFT", 0, -12)
+  thLabel:SetText("Nemesis threshold (deaths on you before a player is flagged):")
+  local thBox = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
+  thBox:SetSize(50, 20)
+  thBox:SetPoint("LEFT", thLabel, "RIGHT", 8, 0)
+  thBox:SetAutoFocus(false)
+  thBox:SetText(tostring(GMF.Nemesis.threshold()))
+  thBox:SetScript("OnEnterPressed", function(self)
+    local n = tonumber(self:GetText())
+    if n and n >= 1 and n <= 20 then
+      GMF.Store.settings().nemesisThreshold = math.floor(n)
+      self:SetText(tostring(math.floor(n)))
+    end
+    self:ClearFocus()
+  end)
+
+  -- one checkbox per remaining toggle (plates boost, sighting sharing)
+  local function toggleRow(y, label, key, onChange)
+    local cb = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+    cb:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, y)
+    cb:SetChecked(GMF.Store.settings()[key] == true)
+    cb:SetScript("OnClick", function(self)
+      GMF.Store.settings()[key] = self:GetChecked() and true or false
+      if onChange then onChange() end
+    end)
+    local txt = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    txt:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+    txt:SetText(label)
+    return cb
+  end
+  toggleRow(-150, "Raise enemy nameplate distance (nameplateMaxDistance=100)", "nameplateDistance",
+    function() if GMF.Events.applyPlateCVars then GMF.Events.applyPlateCVars() end end)
+  toggleRow(-176, "Share nemesis sightings with guild/party members running GankMemoryForever", "shareSightings")
 
   -- RegisterCanvasLayoutCategory makes the panel a top-level category page;
   -- RegisterAddOnCategory actually lists it under Options -> AddOns

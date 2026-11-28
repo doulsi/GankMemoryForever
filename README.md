@@ -8,11 +8,13 @@ A [World of Warcraft: Forever](https://www.wowforever.com/) addon (Lua, `Interfa
 - Kills are fully identified at the death moment: pseudo, class, race, faction and level are read from the dying unit token even if the enemy was never targeted before; values that are Secret at that moment are recovered from the per-token / GUID-keyed identity memory
 - Honor-gain messages (`You have been awarded N Honor.`) are a kill fallback when no victim name was parsed: the victim is resolved from the last enemy damaged in combat chat, else the dead hostile player on a visible unit token, else the last hostile player seen on target/mouseover/focus while alive (their token can be gone by honor time) — the sighting snapshot supplies class/level/race
 - Enemy class/race/level/faction snapshotted from nameplates, target and mouseover into a cache; in the world, names with no cache entry are resolved through the `/who` interface (`SendWho`/`GetWhoInfo`, rate-limited) and retro-filled onto recent events
-- Deaths carry the killer's pseudo as the event name (most recent attacker tracked from hooked chat-frame `AddMessage` lines — the `CHAT_MSG_*` events are refused on this client — or from `UNIT_TARGET`: a hostile player targeting you), with all recent attackers listed on the death — so a gank by several players is fully accounted even when their damage never reached the chat hooks (pets, Secret lines)
+- Deaths carry the killer's pseudo as the event name (most recent attacker tracked from hooked chat-frame `AddMessage` lines — the `CHAT_MSG_*` events are refused on this client — or from `UNIT_TARGET`: a hostile player targeting you), with all recent attackers listed on the death — so a gank by several players is fully accounted even when their damage never reached the chat hooks (pets, Secret lines). The client's **death recap** (`C_DeathRecap`, pcall'd with retries) is an extra killer source merged into the death when the chat hooks saw nothing (BG/arena), and `/gmf plates on` raises the enemy nameplate distance so fights are detected at max range
 - Addon icon in the AddOn list; launch the window from the draggable minimap button, the addon-compartment dropdown (next to the minimap / escape menu), or the GankMemoryForever entry in Options -> AddOns
 - Aggregates: totals, K/D, streaks, per-player record, per-zone and per-class stats
-- Window UI (`/gmf`, also from the minimap button / addon compartment / Options -> AddOns): blood-red PvP-themed, draggable title bar, resizable via the bottom-right grip; Overview, Kills, Deaths, Players, Zones, Classes, Export tabs with sortable columns, name search and multi-select dropdown filters (faction / class / where), click a row for details
-- **Export = a full report**: header (version/realm/character/time), statistics (totals, K/D, best streak, top victims & killers, per-zone / per-class) and the raw event log — see "Exporting your data" below
+- **Nemesis radar** (automatic, no manual list): a player who killed you 2+ times (configurable) is flagged as a nemesis — when one shows up on a nameplate, your target or the mouseover you get a raid-warning notice + sound (60 s re-alert throttle), a **skull over their nameplate** and a tooltip line when hovering them. `/gmf alert on|off`, `/gmf threshold <n>`, or the checkbox in Options -> AddOns
+- **Sighting sharing** (opt-in, `/gmf share on`): when you spot one of your nemeses, guild/party members running the addon get a chat line with zone + coordinates and your record against them; if that player is a nemesis for them too, they get their own alert. Only guild/party members are trusted as senders
+- Window UI (`/gmf`, also from the minimap button / addon compartment / Options -> AddOns): blood-red PvP-themed, draggable title bar (with your faction banner), resizable via the bottom-right grip; Overview, Kills, Deaths, Players, Zones, Classes, Export tabs with sortable columns, name search and multi-select dropdown filters (faction / class / where), click a row for details; names are **class-colored**, faction cells and the Faction filter show **banner icons**, and **nemesis rows carry a skull icon**
+- **Export = a full report**: header (version/realm/character/time), statistics (totals, K/D, best streak, top victims & killers, **nemeses**, per-zone / per-class) and the raw event log — see "Exporting your data" below. `/gmf nemesis [n]` prints your top nemeses straight to chat
 - Export tab: copy the report as text, or **Save to file** (writes it into the on-disk SavedVariables file, with a status line showing when/where it was saved)
 - Data persisted in saved variables (capped and pruned automatically, versioned with migrations)
 
@@ -49,7 +51,12 @@ Releases are published as `GankMemoryForever-<version>.zip` + `SHA256SUMS` on th
 | `/gmf test kill <name> [class]` | inject a synthetic kill (recorder smoke test) |
 | `/gmf test death <name[, name2, ...]> [class]` | inject a synthetic death (several names = one death, all killers listed) |
 | `/gmf errors` | print the last 20 addon errors caught by the circuit breaker |
-| `/gmf status` | diagnostic: modules loaded, event registrations ok/FAILED, error count |
+| `/gmf status` | diagnostic: modules loaded, event registrations ok/FAILED, error count, nemesis radar state |
+| `/gmf alert [on\|off]` | nemesis radar on/off (no arg prints the state) |
+| `/gmf threshold <n>` | deaths on you before a player is flagged as a nemesis (1-20, default 2) |
+| `/gmf plates [on\|off]` | raise `nameplateMaxDistance`/`nameplateShowEnemies` for max detection range (off by default) |
+| `/gmf share [on\|off]` | report nemesis sightings to guild/party members running the addon (off by default) |
+| `/gmf nemesis [n]` | print your top nemeses to chat |
 
 ## Exporting your data (to share it or back it up)
 
