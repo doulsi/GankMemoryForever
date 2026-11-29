@@ -14,21 +14,21 @@ GankMemoryForever/
 │   ├── Store.lua                saved variables, dedupe, aggregates, prune (incl. legacy PvE-instance cleanup), reset
 │   └── Export.lua               export report builder + chunked SavedVariables writer (GMF.Export)
 ├── Capture/
-│   ├── EnemyCache.lua           enemy identification: class/race/level/faction snapshots from unit tokens (nameplates/target/mouseover) + /who fallback; also remembers the last readable identity per unit token (unit API values can be Secret at the death moment; the snapshot merges live reads over the remembered values and never clobbers a known field with an unreadable read)
-│   ├── UnitEvents.lua           kill/death classification from UNIT_HEALTH unit events on target/mouseover/focus/nameplate1..40 + PLAYER_DEAD (no combat log on Forever)
-│   ├── ChatCombat.lua           PvP combat awareness from CHAT_MSG_* combat chat messages (attackers/damaged, honor-gain kill fallback)
+│   ├── EnemyCache.lua           enemy identification: class/race/level/faction snapshots from unit tokens (nameplates/target/mouseover) + /who fallback; also remembers the last readable identity per unit token (unit API values can be Secret at the death moment; the per-token / per-GUID identity memory is bundled in `tokenMemory` whose methods carry the invariants (live read refreshes, name-mismatch resets, never clobber a known field with an unreadable read, GUID memory survives token removal))
+│   ├── UnitEvents.lua           kill/death classification from UNIT_HEALTH unit events on target/mouseover/focus/nameplate1..40 + PLAYER_DEAD (no combat log on Forever); per-unit dead/alive edge guard = `deadGuard:observe()`, death-attacker evidence chain = `resolveDeathAttackers(t)`, recap retry state = `recapState`
+│   ├── ChatCombat.lua           PvP combat awareness from CHAT_MSG_* combat chat messages (attackers/damaged, honor-gain kill fallback = `HONOR_VICTIM_SOURCES` + `resolveHonorVictim()`)
 │   └── Recorder.lua             record(): place → PvP-only filter → enrich → store
 ├── Core/
 │   ├─ Nemesis.lua              automatic nemesis radar: players with deaths >= threshold on you alert (raid warning + sound, 60 s throttle), skull over their nameplate, tooltip line; settings-aware
-│   ├─ Events.lua               event frame + dispatcher (wires Nemesis.checkUnit into nameplate/target/mouseover)
-│   ├─ Comms.lua                addon comms over GUILD/PARTY/RAID (throttled queue, trusted senders): S = opt-in automatic nemesis sightings, N = on-demand nemesis-LIST entries ("Share nemeses" button / /gmf nemesis share)
+│   ├─ Events.lua               event frame + dispatcher + one `regs[key]` record per registration with explicit state (ok/failed/erroring/disabled) behind the circuit breaker (wires Nemesis.checkUnit into nameplate/target/mouseover)
+│   ├─ Comms.lua                addon comms over GUILD/PARTY/RAID (throttled queue with explicit `status` string, trusted senders): S = opt-in automatic nemesis sightings, N = on-demand nemesis-LIST entries ("Share nemeses" button / /gmf nemesis share)
 │   ├── Slash.lua                /gmf commands incl. test injector
 │   ├── Launcher.lua             ## AddonCompartmentFunc global, draggable minimap button (icon in toc + window title)
 │   ├─ Options.lua              Options -> AddOns panel (open button + nemesis settings)
 │   └── Init.lua                 ADDON_LOADED bootstrap, GMF.print
 └── UI/
     ├── State.lua                single UI state object + GMF.UI.set() mutator (validated)
-    └── Frame.lua                window, tabs, pooled rows, sort/filter, export, chat summaries; "Share nemeses" button on the Players tab (UI.shareNemeses -> Comms.sendNemesisList)
+    └── Frame.lua                window, tabs (tab -> widgets mapping is the `PANES` table), pooled rows, sort/filter, export, chat summaries; "Share nemeses" button on the Players tab (UI.shareNemeses -> Comms.sendNemesisList)
 ```
 
 ## Data model (per character, `GankMemoryCharDB`)
@@ -53,7 +53,7 @@ Semantics: on a **kill** event the victim's `players` entry gets `kills + 1` (ti
 
 ## Implicit state machines — analysis report
 
-The repo started empty, so this analysis was run on the design and then verified against the implemented code. Three real multi-state coordinations exist; all three are **explicit by design** (decision 3, lightweight custom model — no library).
+The repo started empty, so this analysis was run on the design and then verified against the implemented code. Three real multi-state coordinations exist; all three are **explicit by design** (decision 3, lightweight custom model — no library). A follow-up pass (v0.2.20) made the seven remaining implicit machines explicit too — all lightweight, behavior-preserving extractions (decision 2, no library): `deadGuard` (per-unit dead/alive edges) and `resolveDeathAttackers`/`recapState` (UnitEvents), `HONOR_VICTIM_SOURCES`/`resolveHonorVictim` (ChatCombat), `GMF.Comms.status` (Comms), `GMF.Events.regs` (Events), the `PANES` table + search-hint helpers (Frame), and `tokenMemory` (EnemyCache).
 
 ### 1. Capture flow — `Capture/UnitEvents.lua` → `Capture/Recorder.lua` → `Data/Store.lua`
 
@@ -86,7 +86,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Surfaces**: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save), `/gmf export stats` (statistics to chat), `/gmf export where` (exact file locations + last-save status), Export tab text box (select-all-copy) + "Save to file" button + status line (`GMF.Export.statusText`). `/gmf debug file` uses the same chunked save with `GMF_DEBUG`.
 - **Tests:** `tests/test_export.lua` (report contents, chunk round-trip on line boundaries, dual-DB save + META + stale-chunk clearing, slash variants).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.19)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.20)
+
+- v0.2.20: state-machine clarity pass — the seven remaining implicit machines made explicit (see the analysis section above). No behavior change except `/gmf status` reporting circuit-breaker-disabled events as FAILED (was a stale "ok") and printing the comms queue status. Tests: `tests/test_events.lua`, `tests/test_ui_panes.lua` (+90 assertions across the pass).
 
 - v0.2.19: on-demand nemesis-LIST sharing — `Comms.sendNemesisList(limit)` queues one `N\tname\tdeathsOnSender\tkillsBySender\tlastZone` message per nemesis (from `Nemesis.list(limit)`) to GUILD + PARTY/RAID through the same throttled queue as sightings; triggered by the "Share nemeses" button on the Players tab (`UI/Frame.lua`, `GMF.UI.shareNemeses`) or `/gmf nemesis share [n]`. Not gated on `shareSightings` (manual click = consent); returns nil + `unregistered`/`nochannel` when it cannot send. `Comms.onMessage` accepts `N` from trusted senders only -> chat line + `Nemesis.alert(name, "shared", author)` when the player is also our nemesis; never re-shared. Tests: `tests/test_nemesis_share.lua`.
 

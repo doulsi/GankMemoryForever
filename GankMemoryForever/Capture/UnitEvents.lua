@@ -21,11 +21,26 @@
 -- tracked as an attacker and, at the death moment, proves the death is PvP.
 GMF.UnitEvents = {}
 
--- Per-unit "already recorded while dead" flags, so repeated UNIT_HEALTH events
--- for the same corpse do not double-count (only the dead/alive transition
--- records an event). Entries for nameplate tokens are dropped on
--- NAME_PLATE_UNIT_REMOVED.
-local unitDead = {}
+-- Per-unit dead/alive edge guard (the capture transition machine): one flag
+-- per unit token, so repeated UNIT_HEALTH events for the same corpse do not
+-- double-count — only the alive->dead edge records an event. PLAYER_DEAD and
+-- UNIT_HEALTH on "player" share the "player" key, so the two death events
+-- cannot double-record either. Nameplate entries are dropped on
+-- NAME_PLATE_UNIT_REMOVED (clearUnit).
+local deadGuard = {
+  flags = {},
+  -- observe one health reading: returns "dead-edge" (alive->dead: record
+  -- now), "alive-edge" (dead->alive: guard resets), or "repeat"
+  observe = function(self, unit, dead)
+    local was = self.flags[unit] == true
+    self.flags[unit] = dead
+    if dead and not was then return "dead-edge" end
+    if not dead and was then return "alive-edge" end
+    return "repeat"
+  end,
+  forget = function(self, unit) self.flags[unit] = nil end,
+}
+GMF.UnitEvents.deadGuard = deadGuard -- exposed for tests
 
 local function isDead(unit)
   if not UnitIsDeadOrGhost then return false end
@@ -261,12 +276,15 @@ end
 -- level/race of the killer are filled from the enemy cache in the recorder.
 local scheduleRecap -- forward declaration: recordDeath schedules the recap read
 
-local function recordDeath(t)
+-- ordered evidence sources for the death attribution: (1) combat-chat
+-- attackers within the attribution window, (2) hostile players targeting us
+-- at the death moment, (3) nearby hostiles with unreadable targeting (weak
+-- evidence). The combat chat can miss attackers (pet damage, refused chat
+-- events), so the unit-token scans are PvP evidence too and are fed back into
+-- the chat attacker map. Returns killer (may be nil) + hitters (all seen).
+local function resolveDeathAttackers(t)
   local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
   local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
-  -- the combat chat can miss attackers (pet damage, refused chat events, a
-  -- gap in the attribution window): enemies still targeting us at the death
-  -- moment are PvP evidence too and join the attacker map
   local targeting = GMF.UnitEvents.attackersTargetingPlayer()
   if #targeting == 0 then
     targeting = GMF.UnitEvents.nearbyHostilePlayers(3)
@@ -284,6 +302,11 @@ local function recordDeath(t)
     end
     if not killer then killer = targeting[#targeting] end
   end
+  return killer, hitters
+end
+
+local function recordDeath(t)
+  local killer, hitters = resolveDeathAttackers(t)
   local name = killer or (hitters and hitters[1]) or nil
   GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
   scheduleRecap()
@@ -335,12 +358,19 @@ function GMF.UnitEvents.readRecap()
   return true
 end
 
+-- death-recap retry machine: recapState goes idle -> pending -> done (recap
+-- read, or gave up after 4 tries with growing delay: 0.3 s, then 0.5/1.0/1.5 s)
+GMF.UnitEvents.recapState = "idle"
+
 scheduleRecap = function()
   if not (C_Timer and C_Timer.After) then return end
+  GMF.UnitEvents.recapState = "pending"
   local tries = 0
   local function try()
     tries = tries + 1
-    if not GMF.UnitEvents.readRecap() and tries < 4 then
+    if GMF.UnitEvents.readRecap() or tries >= 4 then
+      GMF.UnitEvents.recapState = "done"
+    else
       pcall(C_Timer.After, 0.5 * tries, try)
     end
   end
@@ -355,13 +385,12 @@ function GMF.UnitEvents.onUnitHealth(unit, t)
   if unit == nil or GMF.isSecret(unit) then return end
   t = t or GMF.now()
   local dead = isDead(unit)
-  local wasDead = unitDead[unit] == true
-  unitDead[unit] = dead
+  local edge = deadGuard:observe(unit, dead)
   -- alive hostile player on a core unit (usually the victim we are fighting):
   -- note the sighting even when PLAYER_TARGET_CHANGED is refused on this
   -- client, so the honor-line fallback can name the kill later
   if not dead and isCoreUnit(unit) then noteHostileSighting(unit, t) end
-  if not dead or wasDead then return end
+  if edge ~= "dead-edge" then return end
   if unit == "player" then
     recordDeath(t)
   else
@@ -392,12 +421,11 @@ end
 
 -- PLAYER_DEAD complements UNIT_HEALTH for the player's own death
 function GMF.UnitEvents.onPlayerDead(t)
-  if unitDead.player == true then return end
-  unitDead.player = true
+  if deadGuard:observe("player", true) ~= "dead-edge" then return end
   recordDeath(t or GMF.now())
 end
 
 function GMF.UnitEvents.clearUnit(unit)
-  unitDead[unit] = nil
+  deadGuard:forget(unit)
   if GMF.EnemyCache and GMF.EnemyCache.forgetUnit then GMF.EnemyCache.forgetUnit(unit) end
 end

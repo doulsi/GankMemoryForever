@@ -375,29 +375,47 @@ function GMF.ChatCombat.attackersWithin(within)
   return out
 end
 
+-- ordered victim candidates for the honor-gain kill fallback, tried in turn:
+-- (1) the enemy we damaged most recently in combat chat, (2) a dead hostile
+-- player on a visible unit token right now (reported: honor kill of "brother
+-- Nutz" recorded with no name), (3) the last hostile player seen on
+-- target/mouseover/focus while alive — the victim's unit token can be gone by
+-- honor time (reported: honor kills recorded with no name at all)
+local HONOR_VICTIM_SOURCES = {
+  function() return GMF.ChatCombat.lastDamaged(DAMAGE_WINDOW) end,
+  function()
+    if GMF.UnitEvents and GMF.UnitEvents.deadHostilePlayerName then
+      return GMF.UnitEvents.deadHostilePlayerName()
+    end
+    return nil
+  end,
+  function()
+    if GMF.UnitEvents and GMF.UnitEvents.recentHostileName then
+      return GMF.UnitEvents.recentHostileName()
+    end
+    return nil
+  end,
+}
+
+-- first non-empty honor-victim candidate (nil when every source is empty)
+local function resolveHonorVictim()
+  for _, src in ipairs(HONOR_VICTIM_SOURCES) do
+    local name = src()
+    if name and name ~= "" then return name end
+  end
+  return nil
+end
+GMF.ChatCombat.resolveHonorVictim = resolveHonorVictim -- exposed for tests
+
 -- an honor gain means a PvP kill happened; if no kill was captured moments ago
 -- (victim had no nameplate / was not targeted), record it now, attributed to
--- the enemy we damaged most recently
+-- the resolved victim
 function GMF.ChatCombat.onHonor(t)
   t = t or GMF.now()
   local evs = GMF.Store.events()
   local last = evs[#evs]
   if last and last.type == "kill" and t - last.t <= 3 then return end
-  local name = GMF.ChatCombat.lastDamaged(DAMAGE_WINDOW)
-  -- no parsed victim (combat chat unreadable on Forever): a dead hostile player
-  -- on a visible unit token right now is the victim (reported: honor kill of
-  -- "brother Nutz" recorded with no name)
-  if (not name or name == "") and GMF.UnitEvents and GMF.UnitEvents.deadHostilePlayerName then
-    name = GMF.UnitEvents.deadHostilePlayerName()
-  end
-  -- the victim's unit token can be gone by honor time (target cleared on
-  -- death, nameplate removed, UnitIsDeadOrGhost Secret): the last hostile
-  -- player seen on target/mouseover/focus while alive is then the victim
-  -- (reported: honor kills recorded with no name at all)
-  if (not name or name == "") and GMF.UnitEvents and GMF.UnitEvents.recentHostileName then
-    name = GMF.UnitEvents.recentHostileName()
-  end
-  GMF.recordEvent({ type = "kill", name = name or "", t = t })
+  GMF.recordEvent({ type = "kill", name = resolveHonorVictim() or "", t = t })
 end
 
 function GMF.ChatCombat.prune()

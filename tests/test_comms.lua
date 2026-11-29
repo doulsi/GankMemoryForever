@@ -86,3 +86,41 @@ ok(#c % 2 == 0, "cut never splits a 2-byte UTF-8 char (even byte count for é)")
 SlashCmdList.GMF("share off")
 GMF.Comms.sendSighting("Ganker")
 eq(#GMF.Comms.queue, 0, "no sighting queued after share off")
+
+-- comms queue machine: explicit status transitions, set only in init()/pump()
+GMF.Comms.status = "idle"
+SlashCmdList.GMF("share on")
+GMF.Comms.sendSighting("Ganker")
+ok(#GMF.Comms.queue > 0, "sighting queued")
+GMF.Comms.pump()
+eq(GMF.Comms.status, "sending", "successful pump is sending")
+local savedSend2 = C_ChatInfo.SendAddonMessage
+C_ChatInfo.SendAddonMessage = function() return 3 end -- throttled
+GMF.Comms.pump()
+eq(GMF.Comms.status, "throttled", "throttled pump keeps the head message queued for retry")
+C_ChatInfo.SendAddonMessage = savedSend2
+GMF.Comms.pump()
+eq(GMF.Comms.status, "sending", "retry after throttle sends")
+GMF.Comms.pump() -- queue drained by the previous pump
+eq(GMF.Comms.status, "idle", "empty queue at pump is idle")
+-- refused prefix registration -> unregistered gate (sticky)
+local savedReg = C_ChatInfo.RegisterAddonMessagePrefix
+C_ChatInfo.RegisterAddonMessagePrefix = function() error("refused on this client") end
+GMF.Comms.init()
+eq(GMF.Comms.registered, false, "refused prefix -> not registered")
+eq(GMF.Comms.status, "unregistered", "refused prefix -> status unregistered")
+C_ChatInfo.RegisterAddonMessagePrefix = savedReg
+GMF.Comms.registered = true
+GMF.Comms.status = "idle"
+-- SendAddonMessage missing -> unavailable, queue drained, stays sticky
+GMF.Comms.sendSighting("Ganker")
+ok(#GMF.Comms.queue > 0, "queued before the API disappears")
+local savedSAM = C_ChatInfo.SendAddonMessage
+C_ChatInfo.SendAddonMessage = nil
+GMF.Comms.pump()
+eq(#GMF.Comms.queue, 0, "missing SendAddonMessage drains the queue")
+eq(GMF.Comms.status, "unavailable", "missing SendAddonMessage -> unavailable")
+GMF.Comms.pump()
+eq(GMF.Comms.status, "unavailable", "unavailable is sticky on an empty queue")
+C_ChatInfo.SendAddonMessage = savedSAM
+SlashCmdList.GMF("share off")

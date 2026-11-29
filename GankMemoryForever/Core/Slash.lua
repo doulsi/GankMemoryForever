@@ -216,7 +216,8 @@ function GMF.Slash.handle(msg)
     end
     GMF.print("nameplate distance boost: " .. (GMF.Store.settings().nameplateDistance == true and "ON (nameplateMaxDistance=100)" or "OFF"))
     if GMF.Comms then
-      GMF.print(string.format("comms: prefix %s, sent %d, received %d, queue %d - sharing %s",
+      GMF.print(string.format("comms: %s (prefix %s), sent %d, received %d, queue %d - sharing %s",
+        GMF.Comms.status or "?",
         GMF.Comms.registered and "registered" or "NOT registered (client refused it - sharing inert)",
         GMF.Comms.sent or 0, GMF.Comms.received or 0, #GMF.Comms.queue,
         GMF.Store.settings().shareSightings == true and "ON" or "OFF"))

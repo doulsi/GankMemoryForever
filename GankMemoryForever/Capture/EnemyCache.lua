@@ -34,7 +34,20 @@ local function readIdentity(unit)
   return id
 end
 
-local function mergeIdentity(unit, live)
+-- The per-token / per-GUID identity memory behind unitInfo/unitNames/guidInfo,
+-- bundled in one object so its invariants live in one place:
+--  (1) a fresh live read refreshes the memory for the token,
+--  (2) a token now holding a DIFFERENT unit (name mismatch) resets it,
+--  (3) a known field is never clobbered by an unreadable (Secret/nil) read,
+--  (4) GUID-keyed memory survives token removal: forgetToken clears only the
+--      token keys, so a unit seen readable on any token is found again by GUID
+--      at the death moment even when its token name is Secret then.
+-- The tables stay on GMF.EnemyCache (read by /gmf status and tests), so every
+-- access goes through GMF.EnemyCache.* and never a cached upvalue.
+local tokenMemory = {}
+GMF.EnemyCache.tokenMemory = tokenMemory
+
+function tokenMemory.merge(unit, live)
   local mem = GMF.EnemyCache.unitInfo[unit]
   if mem and mem.name and live.name and mem.name ~= live.name then
     mem = nil -- a different unit now sits on this token: start fresh
@@ -59,6 +72,8 @@ local function mergeIdentity(unit, live)
   if out.name then GMF.EnemyCache.unitNames[unit] = out.name end
   return out
 end
+
+local mergeIdentity = tokenMemory.merge
 
 -- identity of a unit by GUID (nil when never seen readable)
 function GMF.EnemyCache.identityByGuid(guid)
@@ -108,7 +123,7 @@ end
 -- memory from the live reads; when the live name is Secret the token now holds
 -- a different unit whose name is unknown, so the old memory is stale and
 -- dropped (UNIT_NAME_UPDATE re-adds it once the client resolves the name)
-function GMF.EnemyCache.refreshUnit(unit)
+function tokenMemory.refreshToken(unit)
   if unit == nil or GMF.isSecret(unit) then return end
   local exists = UnitExists and UnitExists(unit)
   if GMF.isSecret(exists) or not exists then
@@ -122,14 +137,23 @@ function GMF.EnemyCache.refreshUnit(unit)
     GMF.EnemyCache.unitNames[unit] = nil
     return
   end
-  return mergeIdentity(unit, live)
+  return tokenMemory.merge(unit, live)
 end
 
--- nameplate token reuse: drop the remembered identity with the token
-function GMF.EnemyCache.forgetUnit(unit)
+function GMF.EnemyCache.refreshUnit(unit)
+  return tokenMemory.refreshToken(unit)
+end
+
+-- nameplate token removal: drop the TOKEN memory only; the GUID-keyed memory
+-- deliberately survives (invariant 4 above)
+function tokenMemory.forgetToken(unit)
   if unit == nil or GMF.isSecret(unit) then return end
   GMF.EnemyCache.unitInfo[unit] = nil
   GMF.EnemyCache.unitNames[unit] = nil
+end
+
+function GMF.EnemyCache.forgetUnit(unit)
+  tokenMemory.forgetToken(unit)
 end
 
 function GMF.EnemyCache.snapshot(unit)

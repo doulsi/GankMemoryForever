@@ -33,6 +33,7 @@ WOW = {
   inGuild = false,
   inGroup = false,
   inRaid = false,
+  failRegister = {}, -- events whose RegisterEvent/RegisterUnitEvent must throw ("unknown event")
 }
 
 function WOW.reset()
@@ -68,6 +69,7 @@ function WOW.reset()
   WOW.inGuild = false
   WOW.inGroup = false
   WOW.inRaid = false
+  WOW.failRegister = {}
   WOW.settingsCategories = nil
   GankMemoryDB = nil
   GankMemoryCharDB = nil
@@ -92,11 +94,13 @@ function WOW.reset()
     GMF.Nemesis.lastAlert = {}
     GMF.Nemesis.alerts = 0
   end
+  if GMF and GMF.UnitEvents then GMF.UnitEvents.recapState = "idle" end
   if GMF and GMF.Comms then
     GMF.Comms.queue = {}
     GMF.Comms.received = 0
     GMF.Comms.sent = 0
     GMF.Comms.registered = false
+    GMF.Comms.status = "unregistered"
   end
   WOW.makeChatFrames() -- fresh chat-frame widgets (and WOW.frames entries)
 end
@@ -287,8 +291,14 @@ local function newFrame(kind, name, parent, template)
     scripts = {},
     shown = false,
   }
-  function f:RegisterEvent(e) self.events[e] = true end
-  function f:RegisterUnitEvent(e, ...) self.events[e] = true end
+  function f:RegisterEvent(e)
+    if WOW.failRegister[e] then error("unknown event: " .. tostring(e)) end
+    self.events[e] = true
+  end
+  function f:RegisterUnitEvent(e, ...)
+    if WOW.failRegister[e] then error("unknown event: " .. tostring(e)) end
+    self.events[e] = true
+  end
   function f:GetParent() return self.parent end
   function f:ClearAllPoints() end
   function f:Raise() end
@@ -308,6 +318,13 @@ local function newFrame(kind, name, parent, template)
   end
   function f:Show() self.shown = true end
   function f:Hide() self.shown = false end
+  if kind == "EditBox" then
+    f.text = ""
+    function f:SetText(s) self.text = s end
+    function f:GetText() return self.text or "" end
+    function f:HighlightText() end
+    function f:ClearFocus() end
+  end
   setmetatable(f, frameMT)
   table.insert(WOW.frames, f)
   return f
