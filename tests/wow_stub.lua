@@ -100,6 +100,7 @@ function WOW.reset()
     GMF.Comms.received = 0
     GMF.Comms.sent = 0
     GMF.Comms.registered = false
+    GMF.Comms.status = "unregistered"
   end
   WOW.makeChatFrames() -- fresh chat-frame widgets (and WOW.frames entries)
 end

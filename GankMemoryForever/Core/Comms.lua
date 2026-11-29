@@ -12,7 +12,14 @@
 -- are never re-shared. Everything pcall'd: on the Forever client the
 -- CHAT_MSG_ADDON registration or SendAddonMessage can be refused, in which
 -- case /gmf status shows the comms state and sharing simply stays inert.
-GMF.Comms = { PREFIX = "GMFOREVER", queue = {}, sent = 0, received = 0, registered = false }
+GMF.Comms = { PREFIX = "GMFOREVER", queue = {}, sent = 0, received = 0, registered = false, status = "unregistered" }
+
+-- Explicit queue-machine state, updated only in init()/pump() (the ticker):
+-- "unregistered" (prefix registration refused: sharing stays inert),
+-- "unavailable" (SendAddonMessage missing: the queue is drained),
+-- "idle" (queue empty), "queued" (items waiting), "sending" (a message went
+-- out on the last pump), "throttled" (last result throttled: the head message
+-- stays queued and is retried on the next tick)
 
 local MAX_QUEUE = 50
 local THROTTLED = { [3] = true, [8] = true } -- Enum.SendAddonMessageResult throttle codes
@@ -39,19 +46,31 @@ end
 -- one queued message per tick; throttled results are retried on the next tick
 function GMF.Comms.pump()
   local m = GMF.Comms.queue[1]
-  if not m then return end
+  if not m then
+    -- the gate states are sticky: only a live registration moves to idle
+    if GMF.Comms.status ~= "unregistered" and GMF.Comms.status ~= "unavailable" then
+      GMF.Comms.status = "idle"
+    end
+    return
+  end
   if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then
     GMF.Comms.queue = {}
+    GMF.Comms.status = "unavailable"
     return
   end
   local ok, r = pcall(C_ChatInfo.SendAddonMessage, GMF.Comms.PREFIX, m[1], m[2], m[3])
   if not ok then
     table.remove(GMF.Comms.queue, 1) -- hard error: drop, keep the pump alive
+    GMF.Comms.status = #GMF.Comms.queue > 0 and "queued" or "idle"
     return
   end
-  if THROTTLED[r] then return end
+  if THROTTLED[r] then
+    GMF.Comms.status = "throttled"
+    return
+  end
   table.remove(GMF.Comms.queue, 1)
   GMF.Comms.sent = GMF.Comms.sent + 1
+  GMF.Comms.status = "sending"
 end
 
 local function groupChannel()
@@ -176,6 +195,7 @@ function GMF.Comms.init()
   if C_ChatInfo and type(C_ChatInfo.RegisterAddonMessagePrefix) == "function" then
     local ok = pcall(C_ChatInfo.RegisterAddonMessagePrefix, GMF.Comms.PREFIX)
     GMF.Comms.registered = (ok == true)
+    GMF.Comms.status = GMF.Comms.registered and "idle" or "unregistered"
   end
   if C_Timer and type(C_Timer.NewTicker) == "function" then
     pcall(C_Timer.NewTicker, 0.3, GMF.Comms.pump)
