@@ -2,6 +2,8 @@
 
 A [World of Warcraft: Forever](https://www.wowforever.com/) addon (Lua, `Interface: 16001`) that keeps a tab on every **PvP kill and death** of your character — broken down by **player name, class, race, faction, level, zone/subzone, coordinates, and world / battleground / arena**.
 
+**Vibe coded** with [Mistral Vibe](https://mistral.ai).
+
 ## Features
 
 - Automatic capture of **PvP only** kills and deaths from `UNIT_HEALTH` unit events (world PvP, battlegrounds, arenas) — the Forever client does not expose the combat log to addons. Kills are watched on target/mouseover/focus **and all nameplates**, so an untargeted victim with a nameplate still shows up. PvE instances (dungeons/raids) are ignored entirely, and a world death is only counted when a hostile player damaged you recently or is targeting you at the death moment (mob/environment deaths are not PvP). A hostile player is detected via `UnitCanAttack`, the enemy faction (`UnitFactionGroup`), or a hostile `UnitReaction` — whichever answers on this client; mobs are always excluded via a GUID-based player check (`UnitIsPlayer` can be Secret or wrongly false, so race → `Player-` GUID is the fallback; NPCs can have a class and are never used as player proof)
