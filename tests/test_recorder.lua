@@ -841,3 +841,19 @@ g:forget("nameplate9")
 eq(g:observe("nameplate9", true), "dead-edge", "forgotten token (nameplate removed) records on dead")
 eq(g:observe("player", true), "dead-edge", "player death edge")
 eq(g:observe("player", true), "repeat", "PLAYER_DEAD + UNIT_HEALTH player cannot double-record")
+
+-- tokenMemory invariants: token reuse resets the token memory, the GUID-keyed
+-- memory survives token removal (death-moment recovery by GUID)
+local tm = GMF.EnemyCache.tokenMemory
+WOW.units.nameplate7 = { name = "First Guy", isPlayer = true, faction = "Horde", guid = "Player-7001", class = "Mage", race = "Gnome", level = 30 }
+tm.refreshToken("nameplate7")
+eq(GMF.EnemyCache.unitNames["nameplate7"], "First Guy", "token name remembered")
+eq(GMF.EnemyCache.guidInfo["Player-7001"].class, "Mage", "GUID memory stores the class")
+WOW.units.nameplate7 = { name = "Second Guy", isPlayer = true, faction = "Horde", guid = "Player-7002" }
+tm.refreshToken("nameplate7")
+eq(GMF.EnemyCache.unitNames["nameplate7"], "Second Guy", "token reuse (name mismatch) resets the token memory")
+tm.forgetToken("nameplate7")
+eq(GMF.EnemyCache.unitNames["nameplate7"], nil, "forgetToken clears the token name")
+ok(GMF.EnemyCache.guidInfo["Player-7001"] ~= nil, "GUID memory survives token removal")
+ok(GMF.EnemyCache.identityByGuid("Player-7001").class == "Mage", "identity recovered by GUID after the token is gone")
+WOW.units.nameplate7 = nil
