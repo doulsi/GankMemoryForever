@@ -31,3 +31,23 @@ jobs:
           files: |
             GankMemoryForever-*.zip
             SHA256SUMS
+
+      - name: Upload to CurseForge
+        env:
+          CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          VER="${GITHUB_REF_NAME#v}"
+          if [ -z "$CURSEFORGE_API_TOKEN" ] || [ -z "$CURSEFORGE_PROJECT_ID" ]; then
+            echo "::error::Set the CURSEFORGE_API_TOKEN secret and the CURSEFORGE_PROJECT_ID variable to upload to CurseForge"
+            exit 1
+          fi
+          CHANGELOG=$(awk -v v="## [$VER]" 'index($0, v) == 1 { found = 1; next } /^## / { if (found) exit } found' CHANGELOG.md)
+          if [ -z "$CHANGELOG" ]; then CHANGELOG="GankMemoryForever $VER"; fi
+          DATA=$(jq -n --arg displayName "GankMemoryForever $VER" --arg fileName "GankMemoryForever-$VER.zip" --arg changelog "$CHANGELOG" '{displayName: $displayName, fileName: $fileName, releaseType: 1, gameVersions: [17053], changelogType: "markdown", changelog: $changelog}')
+          curl -sS --fail-with-body -X POST "https://api.curseforge.com/v1/mods/$CURSEFORGE_PROJECT_ID/files" \
+            -H "x-api-key: $CURSEFORGE_API_TOKEN" \
+            -F "data=$DATA" \
+            -F "file=@GankMemoryForever-$VER.zip"
+          echo "uploaded GankMemoryForever-$VER.zip to CurseForge project $CURSEFORGE_PROJECT_ID (game version 17053 = WoW Forever 1.60.1)"
