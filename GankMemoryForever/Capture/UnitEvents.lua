@@ -21,11 +21,26 @@
 -- tracked as an attacker and, at the death moment, proves the death is PvP.
 GMF.UnitEvents = {}
 
--- Per-unit "already recorded while dead" flags, so repeated UNIT_HEALTH events
--- for the same corpse do not double-count (only the dead/alive transition
--- records an event). Entries for nameplate tokens are dropped on
--- NAME_PLATE_UNIT_REMOVED.
-local unitDead = {}
+-- Per-unit dead/alive edge guard (the capture transition machine): one flag
+-- per unit token, so repeated UNIT_HEALTH events for the same corpse do not
+-- double-count — only the alive->dead edge records an event. PLAYER_DEAD and
+-- UNIT_HEALTH on "player" share the "player" key, so the two death events
+-- cannot double-record either. Nameplate entries are dropped on
+-- NAME_PLATE_UNIT_REMOVED (clearUnit).
+local deadGuard = {
+  flags = {},
+  -- observe one health reading: returns "dead-edge" (alive->dead: record
+  -- now), "alive-edge" (dead->alive: guard resets), or "repeat"
+  observe = function(self, unit, dead)
+    local was = self.flags[unit] == true
+    self.flags[unit] = dead
+    if dead and not was then return "dead-edge" end
+    if not dead and was then return "alive-edge" end
+    return "repeat"
+  end,
+  forget = function(self, unit) self.flags[unit] = nil end,
+}
+GMF.UnitEvents.deadGuard = deadGuard -- exposed for tests
 
 local function isDead(unit)
   if not UnitIsDeadOrGhost then return false end
@@ -355,13 +370,12 @@ function GMF.UnitEvents.onUnitHealth(unit, t)
   if unit == nil or GMF.isSecret(unit) then return end
   t = t or GMF.now()
   local dead = isDead(unit)
-  local wasDead = unitDead[unit] == true
-  unitDead[unit] = dead
+  local edge = deadGuard:observe(unit, dead)
   -- alive hostile player on a core unit (usually the victim we are fighting):
   -- note the sighting even when PLAYER_TARGET_CHANGED is refused on this
   -- client, so the honor-line fallback can name the kill later
   if not dead and isCoreUnit(unit) then noteHostileSighting(unit, t) end
-  if not dead or wasDead then return end
+  if edge ~= "dead-edge" then return end
   if unit == "player" then
     recordDeath(t)
   else
@@ -392,12 +406,11 @@ end
 
 -- PLAYER_DEAD complements UNIT_HEALTH for the player's own death
 function GMF.UnitEvents.onPlayerDead(t)
-  if unitDead.player == true then return end
-  unitDead.player = true
+  if deadGuard:observe("player", true) ~= "dead-edge" then return end
   recordDeath(t or GMF.now())
 end
 
 function GMF.UnitEvents.clearUnit(unit)
-  unitDead[unit] = nil
+  deadGuard:forget(unit)
   if GMF.EnemyCache and GMF.EnemyCache.forgetUnit then GMF.EnemyCache.forgetUnit(unit) end
 end

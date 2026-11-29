@@ -827,3 +827,17 @@ ChatFrame3:AddMessage("Kazaka Kazaka Fireball hit You 120 Fire.", 1, 0.8, 0)
 ok(GMF.ChatCombat.attackers["Kazaka Kazaka"] ~= nil, "chat observed via the direct-assignment hook fallback")
 GMF.ChatCombat.attackers = {}
 ChatFrame3 = nil
+
+-- deadGuard edge semantics (the per-unit transition machine behind
+-- onUnitHealth/onPlayerDead/clearUnit)
+local g = GMF.UnitEvents.deadGuard
+g:forget("nameplate9")
+eq(g:observe("nameplate9", false), "repeat", "first alive reading is a repeat")
+eq(g:observe("nameplate9", true), "dead-edge", "alive->dead is the recording edge")
+eq(g:observe("nameplate9", true), "repeat", "still dead is a repeat (no double count)")
+eq(g:observe("nameplate9", false), "alive-edge", "dead->alive resets the guard")
+eq(g:observe("nameplate9", true), "dead-edge", "a new death records again after revive")
+g:forget("nameplate9")
+eq(g:observe("nameplate9", true), "dead-edge", "forgotten token (nameplate removed) records on dead")
+eq(g:observe("player", true), "dead-edge", "player death edge")
+eq(g:observe("player", true), "repeat", "PLAYER_DEAD + UNIT_HEALTH player cannot double-record")
