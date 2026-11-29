@@ -45,9 +45,11 @@ jobs:
           fi
           CHANGELOG=$(awk -v v="## [$VER]" 'index($0, v) == 1 { found = 1; next } /^## / { if (found) exit } found' CHANGELOG.md)
           if [ -z "$CHANGELOG" ]; then CHANGELOG="GankMemoryForever $VER"; fi
-          METADATA=$(jq -n --arg displayName "GankMemoryForever $VER" --arg changelog "$CHANGELOG" '{displayName: $displayName, releaseType: "release", gameVersions: [17053], changelogType: "markdown", changelog: $changelog}')
+          jq -c -n --arg displayName "GankMemoryForever $VER" --arg changelog "$CHANGELOG" '{displayName: $displayName, releaseType: "release", gameVersions: [17053], changelogType: "markdown", changelog: $changelog}' > cf-metadata.json
+          jq -e . cf-metadata.json > /dev/null
+          echo "CurseForge metadata payload:"; cat cf-metadata.json
           curl -sS --fail-with-body -X POST "https://wow.curseforge.com/api/projects/$CURSEFORGE_PROJECT_ID/upload-file" \
             -H "X-Api-Token: $CURSEFORGE_API_TOKEN" \
-            -F "metadata=$METADATA" \
+            -F "metadata=<cf-metadata.json" \
             -F "file=@GankMemoryForever-$VER.zip"
           echo "uploaded GankMemoryForever-$VER.zip to CurseForge project $CURSEFORGE_PROJECT_ID (game version 17053 = WoW Forever 1.60.1)"
