@@ -15,7 +15,9 @@ local THEME = {
   buttonBg = { 0.20, 0.03, 0.04, 1.0 },   -- tab / filter buttons
   text     = { 1.00, 0.82, 0.55 },        -- parchment
   dim      = { 0.80, 0.45, 0.35 },        -- dimmed labels
-  head     = { 1.00, 0.35, 0.25 },        -- column headers
+  head     = { 1.00, 0.35, 0.25 },        -- column headers / section titles
+  kill     = { 0.30, 0.95, 0.35 },        -- kill tag + Kills card
+  death    = { 0.95, 0.25, 0.18 },        -- death tag + Deaths card
 }
 
 local MIN_W, MIN_H = 460, 320
@@ -142,6 +144,16 @@ local function iconTag(path, size)
   return "|T" .. path .. ":" .. size .. ":" .. size .. ":0:0:64:64:0:0:64:64|t"
 end
 
+-- RGBA table -> "|cffRRGGBB" color tag for FontString text
+function GMF.UI.colorTag(rgb)
+  local function ch(v)
+    local n = math.floor((v or 1) * 255 + 0.5)
+    if n < 0 then n = 0 elseif n > 255 then n = 255 end
+    return string.format("%02x", n)
+  end
+  return "|cff" .. ch(rgb and rgb[1]) .. ch(rgb and rgb[2]) .. ch(rgb and rgb[3])
+end
+
 -- decorated name cell: skull for nemeses + class color
 function GMF.UI.nameDisplay(name, class, isNemesis)
   local s = tostring(name or "-")
@@ -257,28 +269,113 @@ function GMF.UI.collect(tab)
   return out
 end
 
--- Overview tab text: totals line, help hints and the 8 most recent events
-local function overviewText()
-  local t = GMF.Store.totals()
-  local lines = {
-    string.format(GMF.L.STATS, t.kills, t.deaths, fmtKD(t.kills, t.deaths), t.bestStreak),
-    "",
-    GMF.L.HELP_TABS,
-    GMF.L.HELP_EXPORT,
-    GMF.L.HELP_DEBUG,
-    "",
-    "Recent:",
-  }
+-------------------------------------------------------------------------------
+-- Overview dashboard: stat cards (Kills/Deaths/K/D/Best streak) across the
+-- top, then decorated body sections — Nemeses (skull + class color), Top
+-- zones, Recent activity (colored KILL/DEATH tags) — and one dimmed help
+-- hint. The content is built by pure functions (overviewModel, eventLine,
+-- overviewText, overviewCards) so tests assert it without a rendered frame;
+-- the pane render below only feeds the widgets.
+-------------------------------------------------------------------------------
+
+local OV_NEMESES, OV_ZONES, OV_RECENT = 4, 3, 6
+
+-- the overview's data: totals, top nemeses, top zones, most recent events
+function GMF.UI.overviewModel()
+  local t = GMF.Store.totals() or {}
+  local db = GMF.Store.db()
   local evs = GMF.Store.events()
-  if #evs == 0 then
-    table.insert(lines, GMF.L.EMPTY)
+  local model = {
+    kills = t.kills or 0,
+    deaths = t.deaths or 0,
+    kd = fmtKD(t.kills, t.deaths),
+    streak = t.streak or 0,
+    bestStreak = t.bestStreak or 0,
+    nemeses = {},
+    zones = {},
+    recent = {},
+    empty = #evs == 0,
+  }
+  if GMF.Nemesis and GMF.Nemesis.list then
+    model.nemeses = GMF.Nemesis.list(OV_NEMESES)
+  end
+  local zl = {}
+  for name, z in pairs(db.zones or {}) do
+    zl[#zl + 1] = { name = name, kills = z.kills or 0, deaths = z.deaths or 0 }
+  end
+  table.sort(zl, function(a, b)
+    local sa, sb = a.kills + a.deaths, b.kills + b.deaths
+    if sa == sb then return tostring(a.name) < tostring(b.name) end
+    return sa > sb
+  end)
+  for i = 1, math.min(OV_ZONES, #zl) do model.zones[i] = zl[i] end
+  for i = math.max(1, #evs - OV_RECENT + 1), #evs do
+    model.recent[#model.recent + 1] = evs[i]
+  end
+  return model
+end
+
+-- one recent-activity line: time, colored KILL/DEATH tag, class-colored name
+-- (skull when the name is a nemesis), level, zone, context
+function GMF.UI.eventLine(e)
+  local name = eventDisplayName(e) or "?"
+  local nem = GMF.Nemesis and GMF.Nemesis.isNemesis(name) or false
+  local tag = e.type == "kill" and GMF.L.KILL_TAG or GMF.L.DEATH_TAG
+  local tagColor = e.type == "kill" and THEME.kill or THEME.death
+  return string.format("%s  %s  %s  L%s  %s  [%s]",
+    GMF.date("%m-%d %H:%M", e.t or 0),
+    GMF.UI.colorTag(tagColor) .. tag .. "|r",
+    GMF.UI.nameDisplay(name, e.class, nem),
+    tostring(e.level or "?"),
+    tostring(e.zone or "?"),
+    tostring(e.context or "?"))
+end
+
+local function section(title)
+  return GMF.UI.colorTag(THEME.head) .. title .. "|r"
+end
+
+-- the overview body text: nemeses, top zones, recent activity, help hint
+function GMF.UI.overviewText()
+  local m = GMF.UI.overviewModel()
+  local lines = {}
+  if m.empty then
+    lines[#lines + 1] = GMF.L.EMPTY
   else
-    for i = math.max(1, #evs - 8), #evs do
-      local e = evs[i]
-      table.insert(lines, string.format(GMF.L.EVENT, e.type, eventDisplayName(e) or "?", e.class or GMF.L.UNKNOWN, e.level or "?", e.zone or "?", e.subzone or "", e.context))
+    if #m.nemeses > 0 then
+      lines[#lines + 1] = section(GMF.L.SEC_NEMESES)
+      for _, n in ipairs(m.nemeses) do
+        lines[#lines + 1] = GMF.UI.nameDisplay(n.name, n.class, true)
+          .. "  " .. string.format(GMF.L.NEMESIS_COUNT, n.deaths or 0)
+      end
+      lines[#lines + 1] = ""
+    end
+    if #m.zones > 0 then
+      lines[#lines + 1] = section(GMF.L.SEC_ZONES)
+      for _, z in ipairs(m.zones) do
+        lines[#lines + 1] = string.format(GMF.L.ZONE_LINE, z.name, z.kills, z.deaths, fmtKD(z.kills, z.deaths))
+      end
+      lines[#lines + 1] = ""
+    end
+    lines[#lines + 1] = section(GMF.L.SEC_RECENT)
+    for _, e in ipairs(m.recent) do
+      lines[#lines + 1] = GMF.UI.eventLine(e)
     end
   end
+  lines[#lines + 1] = ""
+  lines[#lines + 1] = GMF.UI.colorTag(THEME.dim) .. GMF.L.HELP_HINT .. "|r"
   return table.concat(lines, "\n")
+end
+
+-- the stat cards across the top of the overview: { label, value, color }
+function GMF.UI.overviewCards()
+  local t = GMF.Store.totals() or {}
+  return {
+    { label = GMF.L.STAT_KILLS,  value = tostring(t.kills or 0),      color = THEME.kill },
+    { label = GMF.L.STAT_DEATHS, value = tostring(t.deaths or 0),     color = THEME.death },
+    { label = GMF.L.STAT_KD,     value = fmtKD(t.kills, t.deaths),    color = THEME.text },
+    { label = GMF.L.STAT_STREAK, value = tostring(t.bestStreak or 0), color = THEME.head },
+  }
 end
 
 -- the export report (statistics + raw events) is built by GMF.Export
@@ -502,6 +599,14 @@ local function renderList(tab)
   els.footer:SetText(string.format(GMF.L.SHOWING, shown, total))
 end
 
+-- the overview's stat-card widgets (label + value per card), created in init
+local OV_CARDS = 4
+local OV_CARD_KEYS = {}
+for i = 1, OV_CARDS do
+  OV_CARD_KEYS[#OV_CARD_KEYS + 1] = "ovCardL" .. i
+  OV_CARD_KEYS[#OV_CARD_KEYS + 1] = "ovCardV" .. i
+end
+
 -- every widget a pane can show (scrollFrame + the column headers are handled
 -- separately): the pane machine hides this whole set, then shows the current
 -- pane's widgets
@@ -509,15 +614,26 @@ local PANE_ELS = {
   "overview", "exportBox", "debugBox", "exportHint", "exportStatus",
   "debugHint", "exportSaveBtn", "debugSaveBtn", "shareBtn",
 }
+for _, k in ipairs(OV_CARD_KEYS) do PANE_ELS[#PANE_ELS + 1] = k end
 
 -- the pane table: the single tab -> visible-widgets mapping. The list tabs
 -- (kills/deaths/players/zones/classes) are not listed here: they share the
 -- list pane (scrollFrame + renderList; the "Share nemeses" button shows on
 -- the Players tab only)
+local OVERVIEW_SHOW = { "overview" }
+for _, k in ipairs(OV_CARD_KEYS) do OVERVIEW_SHOW[#OVERVIEW_SHOW + 1] = k end
+
 local PANES = {
   overview = {
-    show = { "overview" },
-    render = function() els.overview:SetText(overviewText()) end,
+    show = OVERVIEW_SHOW,
+    render = function()
+      local cards = GMF.UI.overviewCards()
+      for i = 1, OV_CARDS do
+        els["ovCardL" .. i]:SetText(cards[i].label)
+        els["ovCardV" .. i]:SetText(GMF.UI.colorTag(cards[i].color) .. cards[i].value .. "|r")
+      end
+      els.overview:SetText(GMF.UI.overviewText())
+    end,
   },
   export = {
     show = { "exportBox", "exportHint", "exportSaveBtn", "exportStatus" },
@@ -848,9 +964,21 @@ function GMF.UI.init()
   end)
   for i = 1, MAX_ROWS do rows[i] = makeRow(i) end
 
+  -- overview stat cards: dim label over a colored value, one row of 4
+  for i = 1, OV_CARDS do
+    local x = 16 + (i - 1) * 128
+    local lab = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lab:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(TITLE_H + 90))
+    lab:SetTextColor(unpack(THEME.dim))
+    local val = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    val:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(TITLE_H + 102))
+    els["ovCardL" .. i] = lab
+    els["ovCardV" .. i] = val
+  end
+
   els.overview = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  els.overview:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -(TITLE_H + 90))
-  els.overview:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -(TITLE_H + 90))
+  els.overview:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -(TITLE_H + 124))
+  els.overview:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -(TITLE_H + 124))
   els.overview:SetJustifyH("LEFT")
   els.overview:SetTextColor(unpack(THEME.text))
 
