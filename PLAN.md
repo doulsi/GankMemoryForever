@@ -1,5 +1,5 @@
 # Plan & roadmap
-Goal: a WoW: Forever addon that tracks every PvP kill/death per character, sliceable by name, class, race, faction, level, zone, and context. Reference addon studied: [fitzforge/polestar](https://github.com/fitzforge/polestar) (WoW: Forever addon, `Interface: 16001`, `_forever_/Interface/AddOns/`, XML manifest, saved variables, GitHub release zips + SHA256SUMS, CurseForge project).
+Goal: a WoW: Forever addon that tracks every PvP kill/death per character, sliceable by name, class, race, faction, level, zone, and context.
 ## Phases
 | Phase                  | Deliverable                                                                                                                                                                                                                                            | Status |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
