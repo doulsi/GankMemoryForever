@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.21]
+
+### Changed — the Overview tab is now a dashboard
+- The Overview tab of the `/gmf` window no longer dumps one plain text block (stats line + three help paragraphs + 8 raw recent lines). It now shows **4 stat cards** across the top — Kills, Deaths, K/D, Best streak — as dim labels over colored values (green kills, red deaths)
+- Below the cards, decorated sections: **Nemeses** (skull icon + class-colored name + "killed you Nx", top 4), **Top zones** (top 3 zones by activity with K/D counts), **Recent activity** (last 6 events with colored KILL/DEATH tags, class-colored names — skull on nemeses — level, zone, context)
+- The three long help paragraphs are replaced by a single dimmed hint line (`/gmf export file`, `/gmf debug file`)
+- Content is built by pure functions (`GMF.UI.overviewModel` / `overviewText` / `overviewCards` / `eventLine`, plus a new `GMF.UI.colorTag` RGBA→`|cff` helper); the pane machine shows/hides the new card widgets together with the overview body. Tests: `tests/test_ui_overview.lua` (1306 assertions green)
+
 ## [0.2.20]
 
 ### Changed — implicit state machines made explicit (no user-facing behavior change)

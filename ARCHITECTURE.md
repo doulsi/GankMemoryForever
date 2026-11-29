@@ -28,7 +28,7 @@ GankMemoryForever/
 │   └── Init.lua                 ADDON_LOADED bootstrap, GMF.print
 └── UI/
     ├── State.lua                single UI state object + GMF.UI.set() mutator (validated)
-    └── Frame.lua                window, tabs (tab -> widgets mapping is the `PANES` table), pooled rows, sort/filter, export, chat summaries; "Share nemeses" button on the Players tab (UI.shareNemeses -> Comms.sendNemesisList)
+    └── Frame.lua                window, tabs (tab -> widgets mapping is the `PANES` table), pooled rows, sort/filter, export, chat summaries; Overview dashboard (stat cards + nemeses/zones/recent sections via GMF.UI.overviewModel/overviewText/overviewCards); "Share nemeses" button on the Players tab (UI.shareNemeses -> Comms.sendNemesisList)
 ```
 
 ## Data model (per character, `GankMemoryCharDB`)
@@ -86,7 +86,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Surfaces**: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save), `/gmf export stats` (statistics to chat), `/gmf export where` (exact file locations + last-save status), Export tab text box (select-all-copy) + "Save to file" button + status line (`GMF.Export.statusText`). `/gmf debug file` uses the same chunked save with `GMF_DEBUG`.
 - **Tests:** `tests/test_export.lua` (report contents, chunk round-trip on line boundaries, dual-DB save + META + stale-chunk clearing, slash variants).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.20)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.21)
+
+- v0.2.21: Overview dashboard (`UI/Frame.lua`) — the overview pane is now 4 stat cards (`GMF.UI.overviewCards`; the card widgets are part of the pane machine via `OV_CARD_KEYS` in `PANE_ELS`) plus a decorated body (`GMF.UI.overviewText`): Nemeses (skull + class color via `nameDisplay`, top 4 of `Nemesis.list`), Top zones (top 3 of `db.zones` by kills+deaths), Recent activity (last 6 events via `GMF.UI.eventLine`, colored KILL/DEATH tags + class-colored names), one dimmed help hint. New `GMF.UI.colorTag` RGBA→`|cffRRGGBB` tag helper. Tests: `tests/test_ui_overview.lua`.
 
 - v0.2.20: state-machine clarity pass — the seven remaining implicit machines made explicit (see the analysis section above). No behavior change except `/gmf status` reporting circuit-breaker-disabled events as FAILED (was a stale "ok") and printing the comms queue status. Tests: `tests/test_events.lua`, `tests/test_ui_panes.lua` (+90 assertions across the pass).
 
