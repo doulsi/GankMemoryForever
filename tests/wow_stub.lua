@@ -316,6 +316,13 @@ local function newFrame(kind, name, parent, template)
   end
   function f:Show() self.shown = true end
   function f:Hide() self.shown = false end
+  if kind == "EditBox" then
+    f.text = ""
+    function f:SetText(s) self.text = s end
+    function f:GetText() return self.text or "" end
+    function f:HighlightText() end
+    function f:ClearFocus() end
+  end
   setmetatable(f, frameMT)
   table.insert(WOW.frames, f)
   return f

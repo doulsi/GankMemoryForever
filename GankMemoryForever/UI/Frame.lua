@@ -502,8 +502,40 @@ local function renderList(tab)
   els.footer:SetText(string.format(GMF.L.SHOWING, shown, total))
 end
 
--- repaint the whole window for the current tab (tab highlight, dropdown
--- labels, and the tab-specific content: overview / list / export / debug)
+-- every widget a pane can show (scrollFrame + the column headers are handled
+-- separately): the pane machine hides this whole set, then shows the current
+-- pane's widgets
+local PANE_ELS = {
+  "overview", "exportBox", "debugBox", "exportHint", "exportStatus",
+  "debugHint", "exportSaveBtn", "debugSaveBtn", "shareBtn",
+}
+
+-- the pane table: the single tab -> visible-widgets mapping. The list tabs
+-- (kills/deaths/players/zones/classes) are not listed here: they share the
+-- list pane (scrollFrame + renderList; the "Share nemeses" button shows on
+-- the Players tab only)
+local PANES = {
+  overview = {
+    show = { "overview" },
+    render = function() els.overview:SetText(overviewText()) end,
+  },
+  export = {
+    show = { "exportBox", "exportHint", "exportSaveBtn", "exportStatus" },
+    render = function()
+      els.exportBox:SetText(GMF.Export.build())
+      els.exportStatus:SetText(GMF.Export.statusText("GMF_EXPORT"))
+      if els.exportBox.SetCursorPosition then els.exportBox:SetCursorPosition(0) end
+    end,
+  },
+  debug = {
+    show = { "debugBox", "debugHint", "debugSaveBtn" },
+    render = function() els.debugBox:SetText(GMF.UI.debugText()) end,
+  },
+}
+
+-- repaint the whole window for the current tab: tab highlight + dropdown
+-- labels, one hide pass over every pane widget (the reset transition), then
+-- the current pane's widgets + content
 function GMF.UI.refresh()
   if not frame then return end
   local s = GMF.UI.state
@@ -526,62 +558,31 @@ function GMF.UI.refresh()
     d.btn:SetText(d.label .. ": " .. summaryFor(key))
   end
   if els.detail then els.detail:SetText("") end
-  if s.tab == "overview" then
-    els.overview:Show()
-    els.overview:SetText(overviewText())
-    scrollFrame:Hide()
-    els.exportBox:Hide()
-    els.debugBox:Hide()
-    els.exportHint:Hide()
-    els.exportStatus:Hide()
-    els.debugHint:Hide()
-    els.exportSaveBtn:Hide()
-    els.debugSaveBtn:Hide()
-    els.shareBtn:Hide()
-    for i = 1, MAX_COLS do headerButtons[i]:Hide() end
-  elseif s.tab == "export" then
-    els.overview:Hide()
-    scrollFrame:Hide()
-    els.debugBox:Hide()
-    els.debugHint:Hide()
-    els.debugSaveBtn:Hide()
-    els.shareBtn:Hide()
-    for i = 1, MAX_COLS do headerButtons[i]:Hide() end
-    els.exportBox:Show()
-    els.exportHint:Show()
-    els.exportSaveBtn:Show()
-    els.exportStatus:Show()
-    els.exportBox:SetText(GMF.Export.build())
-    els.exportStatus:SetText(GMF.Export.statusText("GMF_EXPORT"))
-    if els.exportBox.SetCursorPosition then els.exportBox:SetCursorPosition(0) end
-  elseif s.tab == "debug" then
-    els.overview:Hide()
-    scrollFrame:Hide()
-    els.exportBox:Hide()
-    els.exportHint:Hide()
-    els.exportStatus:Hide()
-    els.exportSaveBtn:Hide()
-    els.shareBtn:Hide()
-    for i = 1, MAX_COLS do headerButtons[i]:Hide() end
-    els.debugBox:Show()
-    els.debugHint:Show()
-    els.debugSaveBtn:Show()
-    els.debugBox:SetText(GMF.UI.debugText())
+  for _, k in ipairs(PANE_ELS) do els[k]:Hide() end
+  for i = 1, MAX_COLS do headerButtons[i]:Hide() end
+  scrollFrame:Hide()
+  local pane = PANES[s.tab]
+  if pane then
+    for _, k in ipairs(pane.show) do els[k]:Show() end
+    if pane.render then pane.render() end
   else
-    els.overview:Hide()
-    els.exportBox:Hide()
-    els.debugBox:Hide()
-    els.exportHint:Hide()
-    els.exportStatus:Hide()
-    els.debugHint:Hide()
-    els.exportSaveBtn:Hide()
-    els.debugSaveBtn:Hide()
-    -- the "Share nemeses" button lives on the Players tab (top-right of the
-    -- filter row, where the Export/Debug tabs put their "Save to file")
-    if s.tab == "players" then els.shareBtn:Show() else els.shareBtn:Hide() end
+    -- list pane: the "Share nemeses" button lives on the Players tab
+    -- (top-right of the filter row, where the Export/Debug tabs put their
+    -- "Save to file")
+    if s.tab == "players" then els.shareBtn:Show() end
     scrollFrame:Show()
     renderList(s.tab)
   end
+end
+
+-- test hook: which pane widgets the pane machine currently shows
+function GMF.UI._shownPanes()
+  local shown = {}
+  for _, k in ipairs(PANE_ELS) do
+    if els[k] and els[k]:IsShown() then shown[k] = true end
+  end
+  shown.scrollFrame = scrollFrame ~= nil and scrollFrame:IsShown() or false
+  return shown
 end
 
 -- Debug tab content: the full diagnostic dump (version, capture counters,
@@ -637,6 +638,18 @@ function GMF.UI.printList(n)
   end
 end
 
+
+-- the search box shows its hint inside the edit field itself: these helpers
+-- own the hint <-> value mapping so the box scripts cannot desync from
+-- state.search (typing the hint text literally still means "no filter")
+local function isSearchHint(box)
+  return (box:GetText() or "") == GMF.L.SEARCH_HINT
+end
+local function searchValue(box)
+  local txt = box:GetText() or ""
+  if txt == GMF.L.SEARCH_HINT then return "" end
+  return txt
+end
 
 -------------------------------------------------------------------------------
 -- window construction
@@ -804,17 +817,16 @@ function GMF.UI.init()
   search:SetAutoFocus(false)
   search:SetText(GMF.L.SEARCH_HINT)
   search:SetScript("OnEditFocusGained", function(self)
-    if self:GetText() == GMF.L.SEARCH_HINT then self:SetText("") end
+    if isSearchHint(self) then self:SetText("") end
     self:HighlightText()
   end)
   search:SetScript("OnEditFocusLost", function(self)
     if self:GetText() == "" then self:SetText(GMF.L.SEARCH_HINT) end
   end)
   search:SetScript("OnTextChanged", function(self)
-    local txt = self:GetText() or ""
-    if txt == GMF.L.SEARCH_HINT then txt = "" end
-    GMF.UI.set({ search = txt })
+    GMF.UI.set({ search = searchValue(self) })
   end)
+  GMF.UI._search = search -- test hook
 
   makeFilterButton(150, 104, "factions")
   makeFilterButton(260, 104, "classes")
