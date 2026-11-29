@@ -1,6 +1,9 @@
 -- Comms.lua — opt-in nemesis-sighting sharing with guild/party members who
 -- also run GankMemoryForever (differentiated from Deathnote's full list sync:
 -- we send compact SIGHTINGS, not whole lists, and there is no manual list).
+-- Two message types ride the same throttled queue: S (an automatic sighting,
+-- opt-in via shareSightings) and N (one entry of your nemesis LIST, sent on
+-- demand by the UI "Share nemeses" button / /gmf nemesis share).
 -- When you spot one of YOUR nemeses, a one-line message goes to the guild and
 -- the group:  S \t name \t deathsOnSender \t killsBySender \t zone \t map \t x \t y
 -- Receivers print it to chat and, when that player is a nemesis for them too,
@@ -94,6 +97,31 @@ function GMF.Comms.sendSighting(name)
   if g then send(msg, g) end
 end
 
+-- share the whole nemesis list on demand (the UI "Share nemeses" button /
+-- /gmf nemesis share): one compact N message per nemesis, queued to guild +
+-- group exactly like a sighting.  N\tname\tdeathsOnSender\tkillsBySender\tlastZone
+-- Unlike sendSighting this is NOT gated on the shareSightings setting: the
+-- button is a manual action, so clicking it is explicit consent for this send.
+-- Returns the number of nemeses queued (per channel) + a channel list, or
+-- nil + "unregistered"/"nochannel" when the send cannot happen.
+function GMF.Comms.sendNemesisList(limit)
+  if not GMF.Comms.registered then return nil, "unregistered" end
+  local list = GMF.Nemesis and GMF.Nemesis.list(limit) or {}
+  local channels = {}
+  if type(IsInGuild) == "function" and IsInGuild() then channels[#channels + 1] = "GUILD" end
+  local g = groupChannel()
+  if g then channels[#channels + 1] = g end
+  if #channels == 0 then return nil, "nochannel" end
+  local chans = table.concat(channels, "+")
+  if #list == 0 then return 0, chans end
+  for _, p in ipairs(list) do
+    local zone = GMF.Nemesis.lastZoneOf and GMF.Nemesis.lastZoneOf(p) or ""
+    local msg = table.concat({ "N", clean(p.name, 40), p.deaths or 0, p.kills or 0, clean(zone, 40) }, "\t")
+    for _, ch in ipairs(channels) do send(msg, ch) end
+  end
+  return #list, chans
+end
+
 -- only guild and party members may send us sightings (never strangers, never ourselves)
 function GMF.Comms.trusted(sender)
   if type(sender) ~= "string" or sender == "" or GMF.isSecret(sender) then return false end
@@ -115,24 +143,30 @@ function GMF.Comms.trusted(sender)
   return false
 end
 
--- CHAT_MSG_ADDON handler: parse a sighting, trust-check the sender, print it,
--- and alert when the spotted player is one of OUR nemeses too
+-- CHAT_MSG_ADDON handler: parse a sighting (S) or a shared nemesis-list entry
+-- (N), trust-check the sender, print it, and alert when the named player is
+-- one of OUR nemeses too. Received entries are never re-shared.
 function GMF.Comms.onMessage(prefix, msg, channel, sender)
   if prefix ~= GMF.Comms.PREFIX then return end
   if type(msg) ~= "string" or GMF.isSecret(msg) then return end
   local f = {}
   for part in (msg .. "\t"):gmatch("(.-)\t") do f[#f + 1] = part end
-  if f[1] ~= "S" then return end
+  if f[1] ~= "S" and f[1] ~= "N" then return end
   local name = (f[2] or ""):gsub("[|]", "")
   if name == "" then return end
   if not GMF.Comms.trusted(sender) then return end
   GMF.Comms.received = GMF.Comms.received + 1
   local deaths = tonumber(f[3]) or 0
-  local zone = (f[5] and f[5] ~= "") and f[5] or "?"
-  local coords = ""
-  local cx, cy = tonumber(f[7]), tonumber(f[8])
-  if cx and cy then coords = string.format(" %.1f, %.1f", cx * 100, cy * 100) end
-  GMF.print(string.format(GMF.L.COMMS_SIGHTING, tostring(sender), name, zone, coords, tostring(sender), deaths))
+  if f[1] == "S" then
+    local zone = (f[5] and f[5] ~= "") and f[5] or "?"
+    local coords = ""
+    local cx, cy = tonumber(f[7]), tonumber(f[8])
+    if cx and cy then coords = string.format(" %.1f, %.1f", cx * 100, cy * 100) end
+    GMF.print(string.format(GMF.L.COMMS_SIGHTING, tostring(sender), name, zone, coords, tostring(sender), deaths))
+  else
+    local zone = (f[5] and f[5] ~= "") and f[5] or "?"
+    GMF.print(string.format(GMF.L.COMMS_NEMESIS, tostring(sender), name, deaths, zone))
+  end
   if GMF.Nemesis and GMF.Nemesis.isNemesis(name) then
     GMF.Nemesis.alert(name, "shared", sender)
   end

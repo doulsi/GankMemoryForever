@@ -286,6 +286,28 @@ end
 -- chat so it can be copied straight from the chat log
 GMF.UI.exportText = function() return GMF.Export.build() end
 
+-- "Share nemeses" button handler (also used by /gmf nemesis share): send the
+-- top nemeses to guild/party over addon comms and report the result in chat
+function GMF.UI.shareNemeses(limit)
+  limit = tonumber(limit) or 10
+  if not (GMF.Comms and GMF.Comms.sendNemesisList) then
+    GMF.print(GMF.L.SHARE_LIST_NO_COMMS)
+    return
+  end
+  local n, info = GMF.Comms.sendNemesisList(math.floor(limit))
+  if n == nil then
+    if info == "unregistered" then
+      GMF.print(GMF.L.SHARE_LIST_UNREGISTERED)
+    else
+      GMF.print(GMF.L.SHARE_LIST_NO_CHANNEL)
+    end
+  elseif n == 0 then
+    GMF.print(string.format(GMF.L.SHARE_LIST_NONE, GMF.Nemesis.threshold()))
+  else
+    GMF.print(string.format(GMF.L.SHARE_LIST_SENT, tostring(info), n))
+  end
+end
+
 function GMF.UI.showDetail(e)
   if not els.detail or not e then return end
   if e.type then
@@ -515,6 +537,7 @@ function GMF.UI.refresh()
     els.debugHint:Hide()
     els.exportSaveBtn:Hide()
     els.debugSaveBtn:Hide()
+    els.shareBtn:Hide()
     for i = 1, MAX_COLS do headerButtons[i]:Hide() end
   elseif s.tab == "export" then
     els.overview:Hide()
@@ -522,6 +545,7 @@ function GMF.UI.refresh()
     els.debugBox:Hide()
     els.debugHint:Hide()
     els.debugSaveBtn:Hide()
+    els.shareBtn:Hide()
     for i = 1, MAX_COLS do headerButtons[i]:Hide() end
     els.exportBox:Show()
     els.exportHint:Show()
@@ -537,6 +561,7 @@ function GMF.UI.refresh()
     els.exportHint:Hide()
     els.exportStatus:Hide()
     els.exportSaveBtn:Hide()
+    els.shareBtn:Hide()
     for i = 1, MAX_COLS do headerButtons[i]:Hide() end
     els.debugBox:Show()
     els.debugHint:Show()
@@ -551,6 +576,9 @@ function GMF.UI.refresh()
     els.debugHint:Hide()
     els.exportSaveBtn:Hide()
     els.debugSaveBtn:Hide()
+    -- the "Share nemeses" button lives on the Players tab (top-right of the
+    -- filter row, where the Export/Debug tabs put their "Save to file")
+    if s.tab == "players" then els.shareBtn:Show() else els.shareBtn:Hide() end
     scrollFrame:Show()
     renderList(s.tab)
   end
@@ -866,6 +894,15 @@ function GMF.UI.init()
   els.exportSaveBtn:Hide()
   els.debugSaveBtn:Hide()
   els.exportStatus:Hide()
+
+  -- "Share nemeses" button (Players tab only, shown in refresh): sends the
+  -- top nemeses to guild/party over addon comms - same top-right spot the
+  -- Export/Debug tabs use for their "Save to file" button
+  els.shareBtn = themedButton(frame, 130, 20)
+  els.shareBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -(TITLE_H + 34))
+  els.shareBtn:SetText(GMF.L.SHARE_LIST_BTN)
+  els.shareBtn:SetScript("OnClick", function() GMF.UI.shareNemeses(10) end)
+  els.shareBtn:Hide()
 
   els.detail = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   els.detail:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 22)
