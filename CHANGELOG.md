@@ -168,6 +168,7 @@
 - Aggregates: totals, K/D, streaks, per-player, per-zone, per-class stats; Export tab with copyable text
 - Saved variables with version migration, dedupe window, caps and pruning
 - Dev tooling: wasmoon Lua test suite (`npm test`), toc/manifest validator (`npm run validate`), luacheck config, release workflow on `v*` tags, local-only Windows deploy script (gitignored `local/deploy.bat`)
+- Dev tooling: the `v*` release workflow also uploads the zip to CurseForge (`CURSEFORGE_API_TOKEN` secret + `CURSEFORGE_PROJECT_ID` variable, game version 17053 = WoW Forever 1.60.1), with the matching `CHANGELOG.md` section as the file changelog; GitHub releases stay as the fallback
 
 ### Changed
 - PvP only: PvE-instance events (`context == "instance"`) are dropped at record time, and a world death is only kept when a hostile player attacked recently (mob/environment deaths are ignored). Legacy PvE-instance events already in the saved data are pruned on login and the aggregates (totals/players/zones/classes) rebuilt; the "Instance" option was removed from the Where filter

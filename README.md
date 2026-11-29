@@ -101,7 +101,7 @@ Deployment tooling is intentionally **local-only**: the `local/` folder is gitig
 
 ## Releases
 
-Push a tag `vX.Y.Z` → GitHub Actions builds the zip + `SHA256SUMS` and publishes a release. CurseForge distribution is planned (see PLAN.md, Phase 4).
+Push a tag `vX.Y.Z` → GitHub Actions builds the zip + `SHA256SUMS`, publishes a GitHub release, and uploads the same zip to [CurseForge](https://www.curseforge.com/wow/addons/gankmemoryforever) (game version 1.60.1 / WoW Forever, id 17053) using the `CURSEFORGE_API_TOKEN` secret and `CURSEFORGE_PROJECT_ID` variable; the file changelog is the matching `CHANGELOG.md` section. The first upload goes through CurseForge moderation before the project goes public.
 
 ## License
 
