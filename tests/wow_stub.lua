@@ -94,6 +94,7 @@ function WOW.reset()
     GMF.Nemesis.lastAlert = {}
     GMF.Nemesis.alerts = 0
   end
+  if GMF and GMF.UnitEvents then GMF.UnitEvents.recapState = "idle" end
   if GMF and GMF.Comms then
     GMF.Comms.queue = {}
     GMF.Comms.received = 0

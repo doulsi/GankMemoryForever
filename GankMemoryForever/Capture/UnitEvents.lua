@@ -276,12 +276,15 @@ end
 -- level/race of the killer are filled from the enemy cache in the recorder.
 local scheduleRecap -- forward declaration: recordDeath schedules the recap read
 
-local function recordDeath(t)
+-- ordered evidence sources for the death attribution: (1) combat-chat
+-- attackers within the attribution window, (2) hostile players targeting us
+-- at the death moment, (3) nearby hostiles with unreadable targeting (weak
+-- evidence). The combat chat can miss attackers (pet damage, refused chat
+-- events), so the unit-token scans are PvP evidence too and are fed back into
+-- the chat attacker map. Returns killer (may be nil) + hitters (all seen).
+local function resolveDeathAttackers(t)
   local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
   local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
-  -- the combat chat can miss attackers (pet damage, refused chat events, a
-  -- gap in the attribution window): enemies still targeting us at the death
-  -- moment are PvP evidence too and join the attacker map
   local targeting = GMF.UnitEvents.attackersTargetingPlayer()
   if #targeting == 0 then
     targeting = GMF.UnitEvents.nearbyHostilePlayers(3)
@@ -299,6 +302,11 @@ local function recordDeath(t)
     end
     if not killer then killer = targeting[#targeting] end
   end
+  return killer, hitters
+end
+
+local function recordDeath(t)
+  local killer, hitters = resolveDeathAttackers(t)
   local name = killer or (hitters and hitters[1]) or nil
   GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
   scheduleRecap()
@@ -350,12 +358,19 @@ function GMF.UnitEvents.readRecap()
   return true
 end
 
+-- death-recap retry machine: recapState goes idle -> pending -> done (recap
+-- read, or gave up after 4 tries with growing delay: 0.3 s, then 0.5/1.0/1.5 s)
+GMF.UnitEvents.recapState = "idle"
+
 scheduleRecap = function()
   if not (C_Timer and C_Timer.After) then return end
+  GMF.UnitEvents.recapState = "pending"
   local tries = 0
   local function try()
     tries = tries + 1
-    if not GMF.UnitEvents.readRecap() and tries < 4 then
+    if GMF.UnitEvents.readRecap() or tries >= 4 then
+      GMF.UnitEvents.recapState = "done"
+    else
       pcall(C_Timer.After, 0.5 * tries, try)
     end
   end
