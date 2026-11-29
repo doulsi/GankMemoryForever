@@ -5,6 +5,38 @@
 -- which would only flood that ring buffer.
 GMF.Events = { frame = nil, registration = {}, regErrors = {} }
 
+-- Single source of truth for every registration (event or hook): one record
+-- per key with an explicit state — "ok" (registered), "failed" (the client
+-- refused it), "erroring" (a handler threw, under the circuit-breaker limit),
+-- "disabled" (circuit breaker opened: handler removed / hook no-op'd).
+-- registration/regErrors stay as derived views for /gmf status: "ok" keys in
+-- registration, everything else as a regErrors entry (a disabled event shows
+-- up as FAILED there instead of a stale "ok").
+local regs = {}
+GMF.Events.regs = regs
+
+local function regMark(key, state, err)
+  local r = regs[key]
+  if not r then r = { state = "unregistered", errors = 0 } regs[key] = r end
+  r.state = state
+  if state == "erroring" then r.errors = (r.errors or 0) + 1 end
+  if err ~= nil then r.err = err end
+  if state == "ok" then
+    GMF.Events.registration[key] = true
+  else
+    GMF.Events.registration[key] = nil
+    GMF.Events.regErrors[#GMF.Events.regErrors + 1] = key .. ": " .. tostring(err)
+  end
+  return r
+end
+GMF.Events.regMark = regMark
+
+-- explicit state of one registration key ("unregistered" when never seen)
+function GMF.Events.state(key)
+  local r = regs[key]
+  return r and r.state or "unregistered"
+end
+
 local unpack = unpack or table.unpack
 
 -- watch health on the usual units plus every nameplate token, so kills are
@@ -107,6 +139,7 @@ local function dispatch(self, event, ...)
   if ok then return end
   if GMF.isSecret(err) then err = "<secret>" end
   errCount[event] = (errCount[event] or 0) + 1
+  regMark(event, "erroring", err)
   if errCount[event] == 1 then
     GMF.logError(event .. " handler", err)
     GMF.print(event .. " handler error: " .. tostring(err))
@@ -114,6 +147,7 @@ local function dispatch(self, event, ...)
   if errCount[event] >= ERR_LIMIT then
     errCount[event] = nil
     handlers[event] = nil
+    regMark(event, "disabled", "disabled after repeated errors")
     pcall(function() self:UnregisterEvent(event) end)
     GMF.logError(event .. " handler", "disabled after repeated errors")
     GMF.print(event .. " handler disabled after repeated errors")
@@ -137,11 +171,16 @@ local function hookFrame(f, label, method)
   local regKey = "hook " .. label .. ":" .. method
   hookedFrames[f] = hookedFrames[f] or {}
   if hookedFrames[f][method] then
-    GMF.Events.registration[regKey] = true -- already hooked (re-init): keep status accurate
+    -- already hooked (re-init): keep the registry accurate
+    if hookErr[regKey] and hookErr[regKey] >= ERR_LIMIT then
+      regMark(regKey, "disabled", "repeated hook errors")
+    else
+      regMark(regKey, "ok")
+    end
     return
   end
   if type(hooksecurefunc) ~= "function" or type(f[method]) ~= "function" then
-    GMF.Events.regErrors[#GMF.Events.regErrors + 1] = regKey .. ": hooksecurefunc/" .. method .. " unavailable"
+    regMark(regKey, "failed", "hooksecurefunc/" .. method .. " unavailable")
     return
   end
   hookedFrames[f][method] = true
@@ -152,6 +191,7 @@ local function hookFrame(f, label, method)
       hookErr[regKey] = (hookErr[regKey] or 0) + 1
       if GMF.isSecret(err2) then err2 = "<secret>" end
       if hookErr[regKey] == 1 then GMF.logError(regKey .. " hook", err2) end
+      if hookErr[regKey] == ERR_LIMIT then regMark(regKey, "disabled", "repeated hook errors") end
     end
   end
   local ok, err = pcall(hooksecurefunc, f, method, hookFn)
@@ -167,11 +207,11 @@ local function hookFrame(f, label, method)
     end)
   end
   if ok then
-    GMF.Events.registration[regKey] = true
+    regMark(regKey, "ok")
   else
     hookedFrames[f][method] = nil
     if GMF.isSecret(err) then err = "<secret>" end
-    GMF.Events.regErrors[#GMF.Events.regErrors + 1] = regKey .. ": " .. tostring(err)
+    regMark(regKey, "failed", err)
     if GMF.logError then GMF.logError("hook " .. regKey, err) end
   end
 end
@@ -189,8 +229,8 @@ function GMF.Events.hookChatFrames()
     method = method or "AddMessage"
     seen[f] = seen[f] or {}
     if seen[f][method] then
-      -- same widget+method under another name: already hooked, keep status accurate
-      GMF.Events.registration["hook " .. label .. ":" .. method] = true
+      -- same widget+method under another name: already hooked, keep the registry accurate
+      regMark("hook " .. label .. ":" .. method, "ok")
       return
     end
     seen[f][method] = true
@@ -249,11 +289,11 @@ function GMF.Events.hookChatFrames()
         end
         local ok, err = pcall(hooksecurefunc, nm, hookFn)
         if ok then
-          GMF.Events.registration[label] = true
+          regMark(label, "ok")
         else
           hookedGlobals[nm] = nil
           if GMF.isSecret(err) then err = "<secret>" end
-          GMF.Events.regErrors[#GMF.Events.regErrors + 1] = label .. ": " .. tostring(err)
+          regMark(label, "failed", err)
         end
       end
     end
@@ -269,16 +309,17 @@ function GMF.Events.init()
   GMF.Events.frame = frame
   GMF.Events.registration = {}
   GMF.Events.regErrors = {}
+  for k in pairs(regs) do regs[k] = nil end
   -- every registration is pcall'd (some events throw on Forever) and every
   -- failure is logged, so /gmf errors + /gmf status show exactly what the
   -- client refused
   local function tryReg(fn, key, event, ...)
     local ok, err = pcall(fn, frame, event, ...)
     if ok then
-      GMF.Events.registration[key] = true
+      regMark(key, "ok")
     else
       if GMF.isSecret(err) then err = "<secret>" end
-      GMF.Events.regErrors[#GMF.Events.regErrors + 1] = key .. ": " .. tostring(err)
+      regMark(key, "failed", err)
       -- CHAT_MSG_* events are "unknown event" on the Forever client: that
       -- refusal is expected and already shown FAILED by /gmf status, so it
       -- must not flood the /gmf errors ring buffer (reserved for real
@@ -302,7 +343,7 @@ function GMF.Events.init()
       local ok = pcall(frame.RegisterUnitEvent, frame, event, u)
       if ok then
         any = true
-        GMF.Events.registration[event .. ":" .. u] = true
+        regMark(event .. ":" .. u, "ok")
       end
     end
     if not any then tryReg(frame.RegisterEvent, event, event) end

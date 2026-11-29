@@ -19,6 +19,7 @@ end
 local tests = {
   "tests/test_store.lua",
   "tests/test_recorder.lua",
+  "tests/test_events.lua",
   "tests/test_slash.lua",
   "tests/test_ui_state.lua",
   "tests/test_launcher.lua",

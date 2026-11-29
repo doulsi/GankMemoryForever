@@ -33,6 +33,7 @@ WOW = {
   inGuild = false,
   inGroup = false,
   inRaid = false,
+  failRegister = {}, -- events whose RegisterEvent/RegisterUnitEvent must throw ("unknown event")
 }
 
 function WOW.reset()
@@ -68,6 +69,7 @@ function WOW.reset()
   WOW.inGuild = false
   WOW.inGroup = false
   WOW.inRaid = false
+  WOW.failRegister = {}
   WOW.settingsCategories = nil
   GankMemoryDB = nil
   GankMemoryCharDB = nil
@@ -287,8 +289,14 @@ local function newFrame(kind, name, parent, template)
     scripts = {},
     shown = false,
   }
-  function f:RegisterEvent(e) self.events[e] = true end
-  function f:RegisterUnitEvent(e, ...) self.events[e] = true end
+  function f:RegisterEvent(e)
+    if WOW.failRegister[e] then error("unknown event: " .. tostring(e)) end
+    self.events[e] = true
+  end
+  function f:RegisterUnitEvent(e, ...)
+    if WOW.failRegister[e] then error("unknown event: " .. tostring(e)) end
+    self.events[e] = true
+  end
   function f:GetParent() return self.parent end
   function f:ClearAllPoints() end
   function f:Raise() end
