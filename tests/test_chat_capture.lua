@@ -516,3 +516,18 @@ for _, m in ipairs(WOW.chat) do
   if tostring(m):find("/reload", 1, true) then sawReload = true end
 end
 ok(sawReload, "/gmf export file reminds to /reload so the file hits disk")
+
+-- resolveHonorVictim: the ordered fallback chain as one function — chat-damaged
+-- victim first, then dead hostile on a token, then last core-unit sighting
+GMF.ChatCombat.damaged = {}
+GMF.UnitEvents.hostileSightings = {}
+WOW.units = {} -- no unit tokens: only the chat/sighting evidence remains
+eq(GMF.ChatCombat.resolveHonorVictim(), nil, "no evidence at all -> nil victim")
+GMF.UnitEvents.hostileSightings["Sighted Rogue"] = GMF.now()
+eq(GMF.ChatCombat.resolveHonorVictim(), "Sighted Rogue", "last sighting is the fallback victim")
+WOW.units.nameplate1 = { name = "Brother Nutz", isPlayer = true, faction = "Horde", guid = "Player-5150", attackPlayer = true, dead = true }
+eq(GMF.ChatCombat.resolveHonorVictim(), "Brother Nutz", "dead hostile on a token beats the sighting")
+GMF.ChatCombat.damaged["Benten Net"] = GMF.now()
+eq(GMF.ChatCombat.resolveHonorVictim(), "Benten Net", "last damaged enemy wins over both")
+WOW.units = {}
+GMF.ChatCombat.damaged = {}
