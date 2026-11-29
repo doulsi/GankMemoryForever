@@ -21,14 +21,14 @@ GankMemoryForever/
 ├── Core/
 │   ├─ Nemesis.lua              automatic nemesis radar: players with deaths >= threshold on you alert (raid warning + sound, 60 s throttle), skull over their nameplate, tooltip line; settings-aware
 │   ├─ Events.lua               event frame + dispatcher (wires Nemesis.checkUnit into nameplate/target/mouseover)
-│   ├─ Comms.lua                opt-in nemesis-sighting sharing over addon comms (GUILD/PARTY/RAID, throttled queue, trusted senders)
+│   ├─ Comms.lua                addon comms over GUILD/PARTY/RAID (throttled queue, trusted senders): S = opt-in automatic nemesis sightings, N = on-demand nemesis-LIST entries ("Share nemeses" button / /gmf nemesis share)
 │   ├── Slash.lua                /gmf commands incl. test injector
 │   ├── Launcher.lua             ## AddonCompartmentFunc global, draggable minimap button (icon in toc + window title)
 │   ├─ Options.lua              Options -> AddOns panel (open button + nemesis settings)
 │   └── Init.lua                 ADDON_LOADED bootstrap, GMF.print
 └── UI/
     ├── State.lua                single UI state object + GMF.UI.set() mutator (validated)
-    └── Frame.lua                window, tabs, pooled rows, sort/filter, export, chat summaries
+    └── Frame.lua                window, tabs, pooled rows, sort/filter, export, chat summaries; "Share nemeses" button on the Players tab (UI.shareNemeses -> Comms.sendNemesisList)
 ```
 
 ## Data model (per character, `GankMemoryCharDB`)
@@ -86,7 +86,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Surfaces**: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save), `/gmf export stats` (statistics to chat), `/gmf export where` (exact file locations + last-save status), Export tab text box (select-all-copy) + "Save to file" button + status line (`GMF.Export.statusText`). `/gmf debug file` uses the same chunked save with `GMF_DEBUG`.
 - **Tests:** `tests/test_export.lua` (report contents, chunk round-trip on line boundaries, dual-DB save + META + stale-chunk clearing, slash variants).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.18)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.19)
+
+- v0.2.19: on-demand nemesis-LIST sharing — `Comms.sendNemesisList(limit)` queues one `N\tname\tdeathsOnSender\tkillsBySender\tlastZone` message per nemesis (from `Nemesis.list(limit)`) to GUILD + PARTY/RAID through the same throttled queue as sightings; triggered by the "Share nemeses" button on the Players tab (`UI/Frame.lua`, `GMF.UI.shareNemeses`) or `/gmf nemesis share [n]`. Not gated on `shareSightings` (manual click = consent); returns nil + `unregistered`/`nochannel` when it cannot send. `Comms.onMessage` accepts `N` from trusted senders only -> chat line + `Nemesis.alert(name, "shared", author)` when the player is also our nemesis; never re-shared. Tests: `tests/test_nemesis_share.lua`.
 
 - v0.2.18: nemeses in the export — `Nemesis.list(limit)` (players with `deaths >= threshold`, sorted desc) feeds a `# nemeses|...` section in `Export.statsLines` (so `/gmf export`, `export stats`, `export file` all carry it) and the new `/gmf nemesis [n]` slash command prints the top nemeses to chat. Tests: `tests/test_nemesis_export.lua`.
 

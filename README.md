@@ -13,6 +13,7 @@ A [World of Warcraft: Forever](https://www.wowforever.com/) addon (Lua, `Interfa
 - Aggregates: totals, K/D, streaks, per-player record, per-zone and per-class stats
 - **Nemesis radar** (automatic, no manual list): a player who killed you 2+ times (configurable) is flagged as a nemesis — when one shows up on a nameplate, your target or the mouseover you get a raid-warning notice + sound (60 s re-alert throttle), a **skull over their nameplate** and a tooltip line when hovering them. `/gmf alert on|off`, `/gmf threshold <n>`, or the checkbox in Options -> AddOns
 - **Sighting sharing** (opt-in, `/gmf share on`): when you spot one of your nemeses, guild/party members running the addon get a chat line with zone + coordinates and your record against them; if that player is a nemesis for them too, they get their own alert. Only guild/party members are trusted as senders
+- **Share your nemesis list on demand**: the **"Share nemeses" button** on the Players tab of the `/gmf` window (or `/gmf nemesis share [n]`) sends your top nemeses to your guild + group — one addon message each with deaths/kills/last zone; receivers get a chat line and their own alert if the player is a nemesis for them too
 - Window UI (`/gmf`, also from the minimap button / addon compartment / Options -> AddOns): blood-red PvP-themed, draggable title bar (with your faction banner), resizable via the bottom-right grip; Overview, Kills, Deaths, Players, Zones, Classes, Export tabs with sortable columns, name search and multi-select dropdown filters (faction / class / where), click a row for details; names are **class-colored**, faction cells and the Faction filter show **banner icons**, and **nemesis rows carry a skull icon**
 - **Export = a full report**: header (version/realm/character/time), statistics (totals, K/D, best streak, top victims & killers, **nemeses**, per-zone / per-class) and the raw event log — see "Exporting your data" below. `/gmf nemesis [n]` prints your top nemeses straight to chat
 - Export tab: copy the report as text, or **Save to file** (writes it into the on-disk SavedVariables file, with a status line showing when/where it was saved)
@@ -57,6 +58,7 @@ Releases are published as `GankMemoryForever-<version>.zip` + `SHA256SUMS` on th
 | `/gmf plates [on\|off]` | raise `nameplateMaxDistance`/`nameplateShowEnemies` for max detection range (off by default) |
 | `/gmf share [on\|off]` | report nemesis sightings to guild/party members running the addon (off by default) |
 | `/gmf nemesis [n]` | print your top nemeses to chat |
+| `/gmf nemesis share [n]` | send your top nemeses to guild/party over addon comms (same as the "Share nemeses" button on the Players tab) |
 
 ## Exporting your data (to share it or back it up)
 

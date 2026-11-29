@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.19]
+
+### Added — share your nemesis list to guild/party from the UI
+- The **Players tab** of the `/gmf` window gains a **"Share nemeses"** button (top-right of the filter row): your top nemeses (default 10) are sent to your **guild and group** through addon messages — one compact `N | name | deaths-on-you | kills | last zone` message per nemesis through the same throttled queue as sightings (255-byte UTF-8-safe cap, queue cap 50). Slash parity: **`/gmf nemesis share [n]`**
+- Receivers get a chat line ("Buddy shared their nemesis list: Ganker killed them 5x (last fought in Stranglethorn Vale)") and, when that player is a **nemesis for them too**, their own radar alert naming the author. Only guild/party members are trusted senders; received entries are never re-shared
+- The manual share is **not** gated on the `shareSightings` opt-in (that setting only controls the automatic sighting broadcasts) — clicking the button is explicit consent for that send; with no guild/group or an unregistered prefix the chat line says why nothing was sent
+
 ## [0.2.18]
 
 ### Added — nemeses in the export + chat
