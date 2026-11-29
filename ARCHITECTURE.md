@@ -132,7 +132,7 @@ The repo started empty, so this analysis was run on the design and then verified
 
 1. Keep the three machines explicit as the code grows — any new state goes through `GMF.UI.set` / a recorder step / `Schema.migrate`, never through scattered flags. (impact: high, risk: none — convention)
 2. Phase 3: the minimap button and compartment callback are done (`Core/Launcher.lua`); both toggle via `GMF.UI.set({ visible = ... })` so the frame state stays single-sourced. Remaining: frFR locale, perf pass, smoke checklist.
-3. Phase 4: if CurseForge automation is added, keep the release workflow as the single packaging path (the `v*`-tag workflow builds the zip; CI was removed, `npm run validate` guards toc/XML locally).
+3. Phase 4 done: the `v*`-tag release workflow is the single packaging path — it builds the zip, publishes the GitHub release, then uploads the same zip to CurseForge (`CURSEFORGE_API_TOKEN` secret + `CURSEFORGE_PROJECT_ID` variable, game version 17053 = WoW Forever 1.60.1); CI stays removed, `npm run validate` guards toc/XML locally.
 
 ## Performance notes
 

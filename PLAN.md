@@ -10,7 +10,7 @@ Goal: a WoW: Forever addon that tracks every PvP kill/death per character, slice
 | 1 — MVP capture       | `UNIT_HEALTH` kill/death detection (no combat log on Forever), enemy cache (nameplates/target/mouseover + /who), zone/coords/context, PvP-only filter, saved variables with caps + migration + dedupe, `/gmf test` injector                        | done   |
 | 2 — Aggregations & UI | `/gmf` window with Overview/Kills/Deaths/Players/Zones/Classes/Export tabs, sort/search/filters, death recap, chat summaries                                                                                                                         | done   |
 | 3 — Polish | minimap button + addon-compartment launcher + icon done; perf pass: `/gmf status` prints the addon memory (`GetAddOnMemoryUsage`); in-game smoke checklist below. frFR locale skipped (enUS only) | done |
-| 4 — Distribution      | CurseForge project + API upload (`CURSEFORGE_API_TOKEN` secret) or CurseForge app; keep GitHub releases as fallback                                                                                                                                  | todo   |
+| 4 — Distribution      | CurseForge project (owner-created) + automatic API upload from the `v*` release workflow (`CURSEFORGE_API_TOKEN` secret, `CURSEFORGE_PROJECT_ID` variable, game version 17053 = 1.60.1); GitHub releases kept as fallback                                                                             | done   |
 | 5 — Nemesis radar     | automatic nemesis alerts (raid warning + sound + nameplate skull + tooltip), threshold setting, `/gmf alert`/`/gmf threshold`, Options panel controls — differentiated from Deathnote: derived from the kill/death ledger, no manual list | done   |
 | 6 — Waypoints         | skipped by owner decision (event coords stay recorded, no map pin feature)                                                                                                                                                                             | skipped |
 | 7 — UI graphics       | class-colored names + class/faction icons in rows and filter dropdowns, skull marker on nemesis rows, faction icon in the title bar                                                                                                                   | done   |
@@ -31,7 +31,7 @@ X
 ## Resources
 
 - WoW: Forever install with `_forever_/Interface/AddOns/` (deploy target — kept local only, in gitignored `local/`)
-- Node.js for tests; a CurseForge account + API token later for Phase 4 (project creation is manual, done by the owner)
+- Node.js for tests; a CurseForge account + API token stored as the `CURSEFORGE_API_TOKEN` GitHub secret (project creation is manual, done by the owner)
 - Optional: a second account/friend for real world-PvP test data (`/gmf test` covers the recorder without it)
 
 ## Working rules / definition of done (anti-repeat-fix rules)
@@ -56,7 +56,7 @@ Full version lives in the project skill `.vibe/skills/gmf-workflow/SKILL.md` —
 
 - **Local (primary):** `local/deploy.bat` (gitignored) copies the addon into `World of Warcraft\_forever_\Interface\AddOns\` with `robocopy /MIR` (mirrors deletions on update); override the path with `WOW_ADDONS_DIR`. Manual alternative: copy/unzip the folder there yourself.
 - **Releases:** `git tag vX.Y.Z && git push --tags` → GitHub release with `GankMemoryForever-X.Y.Z.zip` + `SHA256SUMS`.
-- **CurseForge (Phase 4):** create the project on CurseForge (owner action), then upload either manually via the CurseForge app or automatically from the release workflow with a `CURSEFORGE_API_TOKEN` secret.
+- **CurseForge (Phase 4):** the project is created on CurseForge (owner action); every `v*` tag then uploads the release zip automatically from the release workflow (`CURSEFORGE_API_TOKEN` secret + `CURSEFORGE_PROJECT_ID` variable, game version 17053 = WoW Forever 1.60.1), with the matching `CHANGELOG.md` section as the file changelog. Manual upload via the CurseForge app remains possible.
 
 ## Edge cases handled
 
