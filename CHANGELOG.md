@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.20]
+
+### Changed — implicit state machines made explicit (no user-facing behavior change)
+- **Registration registry + circuit breaker** (`Core/Events.lua`): every event/hook registration now has one `GMF.Events.regs[key]` record with an explicit state (`ok` / `failed` / `erroring` / `disabled`), written by a single `regMark()` helper; `registration`/`regErrors` stay as derived views. Visible effect: `/gmf status` now shows a circuit-breaker-disabled event as `FAILED` instead of a stale `ok`
+- **UI pane machine** (`UI/Frame.lua`): the `tab -> visible widgets` mapping is now a data table (`PANES`); `refresh()` does a single hide pass over all pane widgets, then shows the current pane (list tabs share the list pane, "Share nemeses" only on Players). The search-box hint<->value mapping lives in `isSearchHint`/`searchValue` helpers
+- **Capture transition guards** (`Capture/UnitEvents.lua`): the per-unit dead/alive flags are one `deadGuard` with a single `observe()` edge function (`dead-edge`/`alive-edge`/`repeat`); the death-attacker evidence chain is `resolveDeathAttackers(t)` (chat attackers -> targeting scan -> nearby hostiles); the death-recap retry loop exposes `recapState` (`idle`/`pending`/`done`)
+- **Honor-kill fallback** (`Capture/ChatCombat.lua`): the victim fallback chain is `HONOR_VICTIM_SOURCES` + `resolveHonorVictim()` (last damaged -> dead hostile on a token -> last core-unit sighting)
+- **Comms queue** (`Core/Comms.lua`): explicit `GMF.Comms.status` (`unregistered`/`unavailable`/`idle`/`queued`/`sending`/`throttled`) updated only in `init()`/`pump()`; `/gmf status` prints it
+- **Enemy identity memory** (`Capture/EnemyCache.lua`): `tokenMemory` bundles the token/GUID maps so the invariants (live read refreshes, name-mismatch resets, never clobber with an unreadable read, GUID memory survives token removal) live in the method bodies
+- Tests: new `tests/test_events.lua` and `tests/test_ui_panes.lua`; the stub gained `failRegister` injection and EditBox text methods; 1227 assertions green (`npm run check`)
+
 ## [0.2.19]
 
 ### Added — share your nemesis list to guild/party from the UI
