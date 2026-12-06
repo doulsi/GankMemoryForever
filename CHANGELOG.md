@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.22]
+
+### Fixed — one-shot world ganks no longer lost when chat/unit evidence is missing
+- Reported: killed in Tanaris by a level 55 priest (Silas Hollowfaith, Shadow Word: Death) with no target/mouseover/nameplate and no parseable chat line — `/gmf debug` showed `0 attackers` and the death `dropped as non-PvP`, because red combat-log damage lines never reach the hooked chat widgets on the Forever client. The `C_DeathRecap` read that follows a death now **rescues** a dropped world death: `Player-` GUIDs in the recap are hostile-player evidence, so the death is recorded with killer pseudo, class, hitters and zone (tests: `tests/test_recap.lua`, 1325 assertions green)
+- The recap of a dropped death is recorded as a **new** event and never merged into a stale earlier death; a recap naming no player (mob/environment death) still leaves the death dropped — PvP-only filtering unchanged
+
 ## [0.2.21]
 
 ### Changed — the Overview tab is now a dashboard

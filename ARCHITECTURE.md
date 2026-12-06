@@ -15,7 +15,7 @@ GankMemoryForever/
 │   └── Export.lua               export report builder + chunked SavedVariables writer (GMF.Export)
 ├── Capture/
 │   ├── EnemyCache.lua           enemy identification: class/race/level/faction snapshots from unit tokens (nameplates/target/mouseover) + /who fallback; also remembers the last readable identity per unit token (unit API values can be Secret at the death moment; the per-token / per-GUID identity memory is bundled in `tokenMemory` whose methods carry the invariants (live read refreshes, name-mismatch resets, never clobber a known field with an unreadable read, GUID memory survives token removal))
-│   ├── UnitEvents.lua           kill/death classification from UNIT_HEALTH unit events on target/mouseover/focus/nameplate1..40 + PLAYER_DEAD (no combat log on Forever); per-unit dead/alive edge guard = `deadGuard:observe()`, death-attacker evidence chain = `resolveDeathAttackers(t)`, recap retry state = `recapState`
+│   ├── UnitEvents.lua           kill/death classification from UNIT_HEALTH unit events on target/mouseover/focus/nameplate1..40 + PLAYER_DEAD (no combat log on Forever); per-unit dead/alive edge guard = `deadGuard:observe()`, death-attacker evidence chain = `resolveDeathAttackers(t)`, recap retry state = `recapState`, dropped world death stashed as `droppedDeath` for the recap rescue
 │   ├── ChatCombat.lua           PvP combat awareness from CHAT_MSG_* combat chat messages (attackers/damaged, honor-gain kill fallback = `HONOR_VICTIM_SOURCES` + `resolveHonorVictim()`)
 │   └── Recorder.lua             record(): place → PvP-only filter → enrich → store
 ├── Core/
@@ -86,7 +86,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Surfaces**: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save), `/gmf export stats` (statistics to chat), `/gmf export where` (exact file locations + last-save status), Export tab text box (select-all-copy) + "Save to file" button + status line (`GMF.Export.statusText`). `/gmf debug file` uses the same chunked save with `GMF_DEBUG`.
 - **Tests:** `tests/test_export.lua` (report contents, chunk round-trip on line boundaries, dual-DB save + META + stale-chunk clearing, slash variants).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.21)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.22)
+
+- v0.2.22: dropped-world-death rescue via the death recap (`UnitEvents.recordDeath` stashes `UnitEvents.droppedDeath` when `recordEvent` drops a world death for lack of hostile-player evidence; `readRecap` then records a new death event from the recap's `Player-` GUIDs instead of merging into a possibly stale earlier death — mob-only recaps still leave PvE deaths dropped). Tests: `tests/test_recap.lua`.
 
 - v0.2.21: Overview dashboard (`UI/Frame.lua`) — the overview pane is now 4 stat cards (`GMF.UI.overviewCards`; the card widgets are part of the pane machine via `OV_CARD_KEYS` in `PANE_ELS`) plus a decorated body (`GMF.UI.overviewText`): Nemeses (skull + class color via `nameDisplay`, top 4 of `Nemesis.list`), Top zones (top 3 of `db.zones` by kills+deaths), Recent activity (last 6 events via `GMF.UI.eventLine`, colored KILL/DEATH tags + class-colored names), one dimmed help hint. New `GMF.UI.colorTag` RGBA→`|cffRRGGBB` tag helper. Tests: `tests/test_ui_overview.lua`.
 
