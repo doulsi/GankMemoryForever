@@ -308,7 +308,16 @@ end
 local function recordDeath(t)
   local killer, hitters = resolveDeathAttackers(t)
   local name = killer or (hitters and hitters[1]) or nil
-  GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
+  local recorded = GMF.recordEvent({ type = "death", name = name, t = t, killer = killer, hitters = hitters })
+  -- a world death dropped for lack of hostile-player evidence is remembered
+  -- here: the death recap read moments later may still name Player- attackers,
+  -- which is the missing PvP evidence (reported: one-shot gank by a priest in
+  -- Tanaris with no target/mouseover and no parseable chat line was dropped)
+  if recorded then
+    GMF.UnitEvents.droppedDeath = nil
+  else
+    GMF.UnitEvents.droppedDeath = { t = t or GMF.now() }
+  end
   scheduleRecap()
 end
 
@@ -352,8 +361,22 @@ function GMF.UnitEvents.readRecap()
       end
     end
   end
-  if #names > 0 and GMF.Store and GMF.Store.applyDeathRecap then
-    pcall(GMF.Store.applyDeathRecap, names)
+  if #names > 0 then
+    -- the world death this recap belongs to was dropped as non-PvP at death
+    -- time (no chat attacker, no unit token): Player- GUIDs in the recap are
+    -- hostile-player evidence, so record the death now instead of merging
+    -- into a possibly stale earlier death event
+    local dropped = GMF.UnitEvents.droppedDeath
+    if dropped and GMF.recordEvent and GMF.Recorder and GMF.Recorder.context
+       and GMF.Recorder.context() == "world" then
+      GMF.UnitEvents.droppedDeath = nil
+      local hitters = {}
+      for _, n in ipairs(names) do hitters[#hitters + 1] = n.name end
+      GMF.recordEvent({ type = "death", name = names[1].name, t = dropped.t,
+                        killer = names[1].name, hitters = hitters })
+    elseif GMF.Store and GMF.Store.applyDeathRecap then
+      pcall(GMF.Store.applyDeathRecap, names)
+    end
   end
   return true
 end

@@ -110,3 +110,75 @@ GMF.UnitEvents.onPlayerDead(now + 200)
 eq(GMF.UnitEvents.recapState, "pending", "recap machine pending right after the death")
 WOW.runTimers()
 eq(GMF.UnitEvents.recapState, "done", "recap machine done once the recap is read")
+
+-- regression (reported): one-shot world gank in Tanaris by a level 55 priest,
+-- "Silas Hollowfaith" (Shadow Word: Death), with no target/mouseover/nameplate
+-- and the red combat-log damage line never reaching the hooked chat widgets
+-- (/gmf debug showed: 0 attackers, "1 deaths seen (1 dropped as non-PvP)").
+-- The world death is dropped at death time for lack of evidence, so the
+-- C_DeathRecap read must rescue it: Player- GUIDs in the recap ARE
+-- hostile-player evidence.
+GMF.UnitEvents.clearUnit("player")
+GMF.ChatCombat.attackers = {}
+GMF.ChatCombat.damaged = {}
+WOW.units = {}
+WOW.zone, WOW.subzone = "Tanaris", "Gadgetzan"
+WOW.recapEvents = {
+  { sourceGUID = "Player-9001", sourceName = "Silas Hollowfaith" },
+  { sourceGUID = "Creature-0002" }, -- mob damager: must be ignored
+}
+WOW.guidInfo["Player-9001"] = { name = "Silas Hollowfaith", class = "Priest", classFile = "PRIEST", race = "Human" }
+GankMemoryCharDB.events = {}
+local droppedBefore = GMF.Recorder.stats.dropped or 0
+local deathsBefore = GMF.Store.db().totals.deaths
+ChatFrame2:AddMessage("[You died.]", 1, 0.2, 0.2) -- the only hooked line; parses to no attacker
+eq(GMF.Recorder.stats.dropped, droppedBefore + 1, "world death without evidence dropped at death time (pre-recap)")
+eq(#GMF.Store.events(), 0, "no event stored before the recap read")
+WOW.runTimers() -- the scheduled recap read (first try succeeds)
+local rev = GMF.Store.events()[#GMF.Store.events()] or {}
+eq(rev.type, "death", "recap rescues the dropped world death as a new event")
+eq(rev.name, "Silas Hollowfaith", "rescued death carries the recap killer pseudo")
+eq(rev.killer, "Silas Hollowfaith", "killer field set from the recap")
+eq(rev.class, "Priest", "rescued death class from the recap player info")
+eq(rev.zone, "Tanaris", "zone recorded on the rescued death")
+local rh = {}
+for _, h in ipairs(rev.hitters or {}) do rh[h] = true end
+ok(rh["Silas Hollowfaith"], "rescued death hitters contain the priest")
+ok(not rh["Creature-0002"], "mob recap entry ignored")
+eq(GMF.Store.players()["Silas Hollowfaith"].deaths, 1, "players aggregate counts the rescued death")
+eq(GMF.Store.db().totals.deaths, deathsBefore + 1, "death total counted exactly once")
+
+-- the recap of a dropped death must NOT merge into an earlier recorded death
+GMF.UnitEvents.clearUnit("player")
+GMF.ChatCombat.attackers = {}
+local tOld = GMF.now() + 600
+GMF.ChatCombat.addAttacker("Oldkiller", tOld)
+GMF.UnitEvents.onPlayerDead(tOld) -- world death WITH chat evidence: recorded
+local oldEv = GMF.Store.events()[#GMF.Store.events()]
+eq(oldEv.type, "death", "earlier world death recorded via chat attacker")
+eq(oldEv.name, "Oldkiller", "earlier death keeps its own killer")
+GMF.UnitEvents.clearUnit("player")
+GMF.ChatCombat.attackers = {}
+WOW.recapEvents = { { sourceGUID = "Player-9002", sourceName = "Freshkiller" } }
+WOW.guidInfo["Player-9002"] = { name = "Freshkiller", class = "Rogue", classFile = "ROGUE" }
+GMF.UnitEvents.onPlayerDead(tOld + 10) -- no evidence at all: dropped
+WOW.runTimers()
+local newEv = GMF.Store.events()[#GMF.Store.events()]
+eq(newEv.type, "death", "second dropped death rescued by its own recap")
+eq(newEv.name, "Freshkiller", "recap of the dropped death names the fresh killer")
+local oldHitters = {}
+for _, h in ipairs(oldEv.hitters or {}) do oldHitters[h] = true end
+ok(not oldHitters["Freshkiller"], "stale earlier death did not absorb the new recap attacker")
+eq(oldEv.name, "Oldkiller", "earlier death unchanged")
+
+-- a world death whose recap names NO player (pure mob/environment death) stays
+-- dropped: the recap must not turn PvE deaths into PvP events
+GMF.UnitEvents.clearUnit("player")
+GMF.ChatCombat.attackers = {}
+WOW.recapEvents = { { sourceGUID = "Creature-0003" } }
+local droppedBefore2 = GMF.Recorder.stats.dropped or 0
+local countBefore2 = #GMF.Store.events()
+GMF.UnitEvents.onPlayerDead(GMF.now() + 700)
+WOW.runTimers()
+eq(GMF.Recorder.stats.dropped, droppedBefore2 + 1, "mob-only world death still dropped")
+eq(#GMF.Store.events(), countBefore2, "mob-only recap does not record a PvP death")
