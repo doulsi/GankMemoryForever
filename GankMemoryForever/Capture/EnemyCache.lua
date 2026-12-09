@@ -254,7 +254,7 @@ function GMF.EnemyCache.requestWho(name)
   if not name or name == "" then return end
   if type(SendWho) ~= "function" then return end
   local cached = GMF.EnemyCache.lookup(name)
-  if cached and cached.class then return end -- already identified
+  if cached and cached.class and cached.level then return end -- already fully identified
   local now = GMF.now()
   local pending = GMF.EnemyCache.whoPending[name]
   if pending and now - pending < GMF.EnemyCache.WHO_MAX_AGE then return end

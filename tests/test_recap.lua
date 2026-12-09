@@ -182,3 +182,48 @@ GMF.UnitEvents.onPlayerDead(GMF.now() + 700)
 WOW.runTimers()
 eq(GMF.Recorder.stats.dropped, droppedBefore2 + 1, "mob-only world death still dropped")
 eq(#GMF.Store.events(), countBefore2, "mob-only recap does not record a PvP death")
+
+-- v0.2.24 regression (reported: recap-rescued deaths lose name, then race/
+-- faction/level): a one-shot world gank whose recap names a Player- GUID must
+-- ALWAYS produce a named death row - when both name sources are Secret the
+-- readable GUID itself becomes the pseudo - and the recap's race plus a /who
+-- backfill must fill the identity fields.
+GMF.UnitEvents.clearUnit("player")
+GMF.ChatCombat.attackers = {}
+GMF.ChatCombat.damaged = {}
+WOW.units = {}
+WOW.zone, WOW.subzone = "Tanaris", "Gadgetzan"
+WOW.recapEvents = { { sourceGUID = "Player-9999", sourceName = { __secret = true } } }
+WOW.guidInfo["Player-9999"] = { name = { __secret = true }, class = "Priest", classFile = "PRIEST", race = "Human" }
+GankMemoryCharDB.events = {}
+GMF.EnemyCache.lastWho = 0 -- bypass the /who rate limit set by earlier tests
+GMF.UnitEvents.onPlayerDead(GMF.now() + 800)
+WOW.runTimers() -- the scheduled recap read rescues the dropped death
+local gdev = GMF.Store.events()[#GMF.Store.events()]
+eq(gdev and gdev.type, "death", "death with unreadable recap names is still rescued")
+eq(gdev and gdev.name, "Player-9999", "readable Player- GUID becomes the pseudo when both name sources are Secret")
+eq(gdev and gdev.killer, "Player-9999", "killer pseudo set from the GUID fallback")
+eq(gdev and gdev.race, "Human", "race read from GetPlayerInfoByGUID lands on the rescued death")
+ok(gdev and GMF.EnemyCache.whoPending["Player-9999"] ~= nil, "/who requested for the rescued killer (level unknown despite cached class)")
+
+-- the /who answer backfills level/race onto the already-stored death event
+WOW.whoResults = { { "Player-9999", "", 55, "Human", "Priest", "Tanaris" } }
+for _, fr in ipairs(WOW.frames) do fr:Fire("WHO_LIST_UPDATE") end
+eq(gdev.level, 55, "/who result backfills the level onto the rescued death")
+eq(gdev.race, "Human", "race kept after /who backfill")
+
+-- a BG death whose recap names are unreadable is kept and gets the GUID pseudo
+-- (never a nameless row)
+GMF.UnitEvents.clearUnit("player")
+GMF.ChatCombat.attackers = {}
+WOW.inInstance, WOW.instanceType = true, "pvp"
+WOW.recapEvents = { { sourceGUID = "Player-8888", sourceName = { __secret = true } } }
+WOW.guidInfo["Player-8888"] = { name = { __secret = true } }
+local bgBefore = #GMF.Store.events()
+GMF.UnitEvents.onPlayerDead(GMF.now() + 900)
+WOW.runTimers()
+local bgev = GMF.Store.events()[#GMF.Store.events()]
+eq(#GMF.Store.events(), bgBefore + 1, "BG death kept")
+eq(bgev.type, "death", "BG death type")
+eq(bgev.name, "Player-8888", "nameless BG death gets the GUID pseudo from the recap instead of staying empty")
+WOW.inInstance, WOW.instanceType = false, nil

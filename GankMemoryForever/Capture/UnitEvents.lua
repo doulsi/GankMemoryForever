@@ -339,25 +339,29 @@ function GMF.UnitEvents.readRecap()
     local guid = ev and ev.sourceGUID
     if type(guid) == "string" and not GMF.isSecret(guid) and guid:sub(1, 7) == "Player-" and not done[guid] then
       done[guid] = true
-      local name, class
+      local name, class, race
       if type(GetPlayerInfoByGUID) == "function" then
-        local ok3, n, c = pcall(GetPlayerInfoByGUID, guid)
-        if ok3 then name, class = n, c end
+        local ok3, n, c, cf, r = pcall(GetPlayerInfoByGUID, guid)
+        if ok3 then name, class, race = n, c, r end
       end
       if GMF.isSecret(name) then name = nil end
       if (not name or name == "") and ev.sourceName then name = GMF.safeName(ev.sourceName) end
-      if name and name ~= "" then
-        if GMF.isSecret(class) then class = nil end
-        names[#names + 1] = { name = name, class = class }
-        -- also feed the chat attacker map and the enemy cache, so later events
-        -- and the nemesis radar know this player
-        if GMF.ChatCombat and GMF.ChatCombat.addAttacker then pcall(GMF.ChatCombat.addAttacker, name) end
-        if GMF.EnemyCache and class then
-          local e = GMF.EnemyCache.entries[name]
-          if not e then e = {} GMF.EnemyCache.entries[name] = e end
-          if not e.class then e.class = class end
-          e.t = GMF.now()
-        end
+      -- last resort: the readable Player- GUID itself is the pseudo — a proven
+      -- hostile player must never leave the death row nameless (or the world
+      -- death dropped) just because both name sources are Secret on this client
+      if not name or name == "" then name = guid end
+      if GMF.isSecret(class) then class = nil end
+      if GMF.isSecret(race) then race = nil end
+      names[#names + 1] = { name = name, class = class, race = race }
+      -- also feed the chat attacker map and the enemy cache, so later events
+      -- and the nemesis radar know this player
+      if GMF.ChatCombat and GMF.ChatCombat.addAttacker then pcall(GMF.ChatCombat.addAttacker, name) end
+      if GMF.EnemyCache then
+        local e = GMF.EnemyCache.entries[name]
+        if not e then e = {} GMF.EnemyCache.entries[name] = e end
+        if class and not e.class then e.class = class end
+        if race and not e.race then e.race = race end
+        e.t = GMF.now()
       end
     end
   end
@@ -373,7 +377,8 @@ function GMF.UnitEvents.readRecap()
       local hitters = {}
       for _, n in ipairs(names) do hitters[#hitters + 1] = n.name end
       GMF.recordEvent({ type = "death", name = names[1].name, t = dropped.t,
-                        killer = names[1].name, hitters = hitters })
+                        killer = names[1].name, hitters = hitters,
+                        class = names[1].class, race = names[1].race })
     elseif GMF.Store and GMF.Store.applyDeathRecap then
       pcall(GMF.Store.applyDeathRecap, names)
     end

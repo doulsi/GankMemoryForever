@@ -82,10 +82,11 @@ local function stageEnrich(ctx)
     if ctx.faction == nil then ctx.faction = info.faction end
     if ctx.level == nil then ctx.level = info.level end
   end
-  -- no cache entry (or no class in it): in the world, ask the /who interface
-  -- for this player's class/race/level; it needs no nameplate
+  -- no cache entry (or no class/level in it): in the world, ask the /who
+  -- interface for this player's class/race/level; it needs no nameplate.
+  -- level included: a recap-rescued killer has a class but no level yet
   if ctx.name and ctx.name ~= "" and ctx.context == "world"
-     and not (info and info.class) and GMF.EnemyCache.requestWho then
+     and not (info and info.class and info.level) and GMF.EnemyCache.requestWho then
     GMF.EnemyCache.requestWho(ctx.name)
   end
   return ctx

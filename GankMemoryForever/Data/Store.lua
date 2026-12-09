@@ -269,7 +269,9 @@ function GMF.Store.applyDeathRecap(names)
     for _, n in ipairs(names) do
       if n.name == kname then
         if n.class and p.class == nil then p.class = n.class end
+        if n.race and p.race == nil then p.race = n.race end
         if ev.class == nil and n.class then ev.class = n.class changed = true end
+        if ev.race == nil and n.race then ev.race = n.race changed = true end
       end
     end
   end
