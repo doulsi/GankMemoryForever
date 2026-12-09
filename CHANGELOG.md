@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.24]
+
+### Fixed — recap-rescued deaths no longer lose name, race or level
+- Reported: death rows progressively lost fields — first faction/level, then the name. Root causes in the v0.2.22 death-recap rescue: a recap `Player-` GUID whose name was unreadable on **both** sources (`GetPlayerInfoByGUID` and `sourceName` Secret on the Forever client) was skipped entirely, so the world death stayed dropped and BG deaths stayed nameless; only `class` was read from `GetPlayerInfoByGUID` (race dropped); and the `/who` fallback never fired for recap-rescued killers because the cache already had a class, so level never arrived
+- Now the readable `Player-` GUID itself becomes the killer pseudo (a proven hostile player never leaves a nameless row), `race` from `GetPlayerInfoByGUID` is carried onto the event, enemy cache and players aggregate, and `/who` is requested whenever class **or** level is missing so `WHO_LIST_UPDATE` backfills level/race onto the stored event (`Store.enrichRecent`). Faction remains unit-token-only — neither the recap nor `/who` provides it. Tests: `tests/test_recap.lua` (1342 assertions green)
+
 ## [0.2.23]
 
 ### Changed — capture-all debug mode (`/gmf debug all`) is ON by default

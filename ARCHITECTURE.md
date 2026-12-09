@@ -86,7 +86,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Surfaces**: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save), `/gmf export stats` (statistics to chat), `/gmf export where` (exact file locations + last-save status), Export tab text box (select-all-copy) + "Save to file" button + status line (`GMF.Export.statusText`). `/gmf debug file` uses the same chunked save with `GMF_DEBUG`.
 - **Tests:** `tests/test_export.lua` (report contents, chunk round-trip on line boundaries, dual-DB save + META + stale-chunk clearing, slash variants).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.23)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.24)
+
+- v0.2.24: recap-rescued deaths keep their identity — a readable `Player-` GUID with both name sources Secret becomes the pseudo (`name = guid` fallback in `UnitEvents.readRecap`, so no nameless/dropped rows), `race` is read from the 4th `GetPlayerInfoByGUID` return and carried onto event + cache + aggregate (`Store.applyDeathRecap` fills race too), and `/who` is requested when class **or** level is missing (`Recorder.stageEnrich`, `EnemyCache.requestWho` early-out now needs class+level) so `WHO_LIST_UPDATE` backfills level via `Store.enrichRecent`. Faction stays unit-token-only. Tests: `tests/test_recap.lua`.
 
 - v0.2.23: capture-all debug mode is a persisted setting ON by default — `settings.debugAll = true` in `Schema.SETTING_DEFAULTS`, applied at startup by `GMF.Events.applyCaptureAll()` (also re-applied on `PLAYER_LOGIN`); `/gmf debug all on|off` and the Options checkbox write both the live `GMF.ChatCombat.captureAll` flag and the setting. Tests: `tests/test_chat_capture.lua`.
 
