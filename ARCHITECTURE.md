@@ -86,7 +86,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Surfaces**: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save), `/gmf export stats` (statistics to chat), `/gmf export where` (exact file locations + last-save status), Export tab text box (select-all-copy) + "Save to file" button + status line (`GMF.Export.statusText`). `/gmf debug file` uses the same chunked save with `GMF_DEBUG`.
 - **Tests:** `tests/test_export.lua` (report contents, chunk round-trip on line boundaries, dual-DB save + META + stale-chunk clearing, slash variants).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.24)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.25)
+
+- v0.2.25: death attribution gains a last-resort tier — `resolveDeathAttackers` falls back to `UnitEvents.recentHostileNames()` (hostile players seen on core units within the 30 s `SIGHTING_WINDOW`) only when there is no chat and no unit-token evidence at all, so a vanished one-shot ganker no longer gets the world death dropped as non-PvP; already-attributed deaths are never enriched and stale sightings still drop mob deaths. `ChatCombat.debugText` now prints the recap machine state (`recapState`, `droppedDeath`, `C_DeathRecap` present, sighting count). Tests: `tests/test_recap.lua`, `tests/test_recorder.lua`.
 
 - v0.2.24: recap-rescued deaths keep their identity — a readable `Player-` GUID with both name sources Secret becomes the pseudo (`name = guid` fallback in `UnitEvents.readRecap`, so no nameless/dropped rows), `race` is read from the 4th `GetPlayerInfoByGUID` return and carried onto event + cache + aggregate (`Store.applyDeathRecap` fills race too), and `/who` is requested when class **or** level is missing (`Recorder.stageEnrich`, `EnemyCache.requestWho` early-out now needs class+level) so `WHO_LIST_UPDATE` backfills level via `Store.enrichRecent`. Faction stays unit-token-only. Tests: `tests/test_recap.lua`.
 

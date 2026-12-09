@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.25]
+
+### Fixed — world deaths no longer dropped when the ganker is already gone at the death moment
+- Reported with a `/gmf debug` dump: on this client the chat hooks parse **0 attackers** (no combat lines reach the hooked widgets), so world deaths depend entirely on unit-token evidence + the death recap — and `/gmf status` showed `2 deaths seen (1 dropped as non-PvP)`. A one-shot ganker seen on target/mouseover/focus seconds earlier but gone from every token at the death moment left no evidence, so the death was dropped
+- `resolveDeathAttackers` gains a last-resort tier: with **no** chat and **no** unit-token evidence, hostile players seen on core units within the 30 s sighting window (`UnitEvents.recentHostileNames`) become the hitters and the most recent one the killer. It never enriches an already-attributed death, and sightings older than the window still leave mob deaths dropped — PvP-only filtering unchanged
+- The `/gmf debug` dump now also shows the death-recap machine state (`recapState`, pending dropped death, `C_DeathRecap` availability, live hostile-sighting count) so the next report is diagnosable at a glance. Tests: `tests/test_recap.lua` (1350 assertions green)
+
 ## [0.2.24]
 
 ### Fixed — recap-rescued deaths no longer lose name, race or level
