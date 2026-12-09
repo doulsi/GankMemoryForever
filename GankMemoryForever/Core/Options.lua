@@ -82,6 +82,8 @@ function GMF.Options.init()
   toggleRow(-150, "Raise enemy nameplate distance (nameplateMaxDistance=100)", "nameplateDistance",
     function() if GMF.Events.applyPlateCVars then GMF.Events.applyPlateCVars() end end)
   toggleRow(-176, "Share nemesis sightings with guild/party members running GankMemoryForever", "shareSightings")
+  toggleRow(-202, "Capture-all debug mode: record every hooked chat line (Debug tab, /gmf debug)", "debugAll",
+    function() if GMF.Events.applyCaptureAll then GMF.Events.applyCaptureAll() end end)
 
   -- RegisterCanvasLayoutCategory makes the panel a top-level category page;
   -- RegisterAddOnCategory actually lists it under Options -> AddOns

@@ -95,6 +95,7 @@ local handlers = {
       GMF.Store.prune()
     end
     GMF.Events.applyPlateCVars()
+    GMF.Events.applyCaptureAll()
   end,
 }
 
@@ -369,4 +370,13 @@ function GMF.Events.init()
   -- chat-frame hooks are the working combat-chat source on the Forever client
   -- (the CHAT_MSG_* events are unknown there)
   GMF.Events.hookChatFrames()
+  GMF.Events.applyCaptureAll()
+end
+
+-- capture-all debug mode (/gmf debug all) is a persisted setting, ON by
+-- default so a capture bug is always diagnosable; applied here at startup
+-- (and re-applied on PLAYER_LOGIN in case the setting changed meanwhile)
+function GMF.Events.applyCaptureAll()
+  if not GMF.ChatCombat then return end
+  GMF.ChatCombat.captureAll = GMF.Store.settings().debugAll == true
 end

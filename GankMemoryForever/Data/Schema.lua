@@ -18,6 +18,7 @@ GMF.Schema.SETTING_DEFAULTS = {
   nemesisThreshold = 2,     -- deaths by a player before they count as a nemesis
   shareSightings = false,   -- report nemesis sightings to guild/party via addon comms
   nameplateDistance = false,-- raise nameplateMaxDistance/nameplateShowEnemies cvars
+  debugAll = true,          -- capture-all: record every hooked chat line (debug buffer)
 }
 
 -- one recorded kill/death. `type` is "kill" (name = victim) or "death"
@@ -58,6 +59,7 @@ function GMF.Schema.newCharDB()
       nemesisThreshold = GMF.Schema.SETTING_DEFAULTS.nemesisThreshold,
       shareSightings = GMF.Schema.SETTING_DEFAULTS.shareSightings,
       nameplateDistance = GMF.Schema.SETTING_DEFAULTS.nameplateDistance,
+      debugAll = GMF.Schema.SETTING_DEFAULTS.debugAll,
     },
   }
 end

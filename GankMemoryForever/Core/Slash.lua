@@ -238,6 +238,7 @@ function GMF.Slash.handle(msg)
     a = (a or ""):lower()
     if a == "all" and (b == "on" or b == "off") then
       GMF.ChatCombat.captureAll = (b == "on")
+      GMF.Store.settings().debugAll = (b == "on") -- persisted (on by default)
       GMF.print(b == "on" and GMF.L.DEBUG_ON or GMF.L.DEBUG_OFF)
     elseif a == "file" then
       GMF.Export.save("GMF_DEBUG", table.concat(GMF.ChatCombat.debugText and GMF.ChatCombat.debugText() or { "GMF.ChatCombat missing" }, "\n"))

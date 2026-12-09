@@ -158,6 +158,11 @@ for _, m in ipairs(WOW.chat) do
 end
 ok(sawDumpVer and sawDumpLine, "/gmf debug prints version + capture dump to chat")
 
+-- v0.2.23: capture-all is ON by default (persisted setting debugAll=true,
+-- applied at startup from the settings)
+eq(GMF.Store.settings().debugAll, true, "debugAll setting defaults to true")
+eq(GMF.ChatCombat.captureAll, true, "capture-all is ON by default after addon load")
+
 -- capture-all mode records non-combat lines too; clear empties the buffer
 GMF.Slash.handle("debug all on")
 eq(GMF.ChatCombat.captureAll, true, "/gmf debug all on enables capture-all")
@@ -166,11 +171,23 @@ ChatFrame2:AddMessage("Hello guild, anyone around?", 1, 1, 1)
 eq(#GMF.ChatCombat.rawLog, logN + 1, "capture-all records a plain chat line")
 GMF.Slash.handle("debug all off")
 eq(GMF.ChatCombat.captureAll, false, "/gmf debug all off disables capture-all")
+eq(GMF.Store.settings().debugAll, false, "/gmf debug all off persists the setting")
 logN = #GMF.ChatCombat.rawLog
 ChatFrame2:AddMessage("Another plain line.", 1, 1, 1)
 eq(#GMF.ChatCombat.rawLog, logN, "non-combat line not recorded when capture-all is off")
 GMF.Slash.handle("debug clear")
 eq(#GMF.ChatCombat.rawLog, 0, "/gmf debug clear empties the buffer")
+
+-- the toggle survives a reload: the setting is read back at startup
+local function reload() -- simulated /reload: re-fire ADDON_LOADED, SavedVariables kept
+  for _, fr in ipairs(WOW.frames) do fr:Fire("ADDON_LOADED", "GankMemoryForever") end
+end
+reload()
+eq(GMF.ChatCombat.captureAll, false, "capture-all stays off after reload (setting persisted)")
+GMF.Slash.handle("debug all on")
+reload()
+eq(GMF.ChatCombat.captureAll, true, "capture-all back on after reload")
+eq(GMF.Store.settings().debugAll, true, "debugAll persisted as on")
 
 -- the Debug tab exists and renders the dump
 ok(GMF.UI.set({ tab = "debug" }).tab == "debug", "debug tab is a valid UI tab")
@@ -373,7 +390,9 @@ eq(#GMF.Store.events(), 0, "mob death (secret chat alone, no hostile player unit
 eq(GMF.Recorder.stats.dropped >= 1, true, "drop counted in /gmf status")
 GMF.ChatCombat.stats.lastSecret = 0
 
--- loot/xp/create system lines no longer flood the debug buffer
+-- loot/xp/create system lines no longer flood the debug buffer (with
+-- capture-all off - it is on by default since v0.2.23)
+GMF.Slash.handle("debug all off")
 local logBefore = #GMF.ChatCombat.rawLog
 ChatFrame2:AddMessage("Dustbelcher Wyrmhunter dies, you gain 263 experience.", 1, 0.82, 0)
 ChatFrame2:AddMessage("You loot 78 Copper", 1, 1, 0.8)

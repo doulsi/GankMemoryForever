@@ -326,7 +326,7 @@ function GMF.ChatCombat.debugText()
   for _, e in ipairs(GMF.ChatCombat.rawLog) do
     lines[#lines + 1] = string.format("[%s] (%s) %s", tostring(e.label), tostring(e.tag), tostring(e.raw))
   end
-  if #GMF.ChatCombat.rawLog == 0 then lines[#lines + 1] = "(buffer empty - /gmf debug all on to capture everything)" end
+  if #GMF.ChatCombat.rawLog == 0 then lines[#lines + 1] = "(buffer empty - capture-all is on by default; /gmf debug all off records only combat-looking lines)" end
   return lines
 end
 
