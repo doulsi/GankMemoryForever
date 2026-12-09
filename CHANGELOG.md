@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.23]
+
+### Changed — capture-all debug mode (`/gmf debug all`) is ON by default
+- The capture-all mode (every hooked chat line recorded into the debug buffer, cap 300) was a session-only toggle defaulting to off, so capture bugs were only diagnosable after remembering to enable it. It is now a persisted setting (`settings.debugAll`, default **true**) applied at startup (`GMF.Events.applyCaptureAll`, re-applied on `PLAYER_LOGIN`), so the Debug tab / `/gmf debug file` always hold the exact lines the client fed the addon
+- `/gmf debug all on|off` and a new Options -> AddOns checkbox ("Capture-all debug mode") update both the live flag and the persisted setting — the choice survives /reload. Tests: `tests/test_chat_capture.lua` (1332 assertions green)
+
 ## [0.2.22]
 
 ### Fixed — one-shot world ganks no longer lost when chat/unit evidence is missing

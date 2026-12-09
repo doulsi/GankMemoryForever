@@ -86,7 +86,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Surfaces**: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save), `/gmf export stats` (statistics to chat), `/gmf export where` (exact file locations + last-save status), Export tab text box (select-all-copy) + "Save to file" button + status line (`GMF.Export.statusText`). `/gmf debug file` uses the same chunked save with `GMF_DEBUG`.
 - **Tests:** `tests/test_export.lua` (report contents, chunk round-trip on line boundaries, dual-DB save + META + stale-chunk clearing, slash variants).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.22)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.23)
+
+- v0.2.23: capture-all debug mode is a persisted setting ON by default — `settings.debugAll = true` in `Schema.SETTING_DEFAULTS`, applied at startup by `GMF.Events.applyCaptureAll()` (also re-applied on `PLAYER_LOGIN`); `/gmf debug all on|off` and the Options checkbox write both the live `GMF.ChatCombat.captureAll` flag and the setting. Tests: `tests/test_chat_capture.lua`.
 
 - v0.2.22: dropped-world-death rescue via the death recap (`UnitEvents.recordDeath` stashes `UnitEvents.droppedDeath` when `recordEvent` drops a world death for lack of hostile-player evidence; `readRecap` then records a new death event from the recap's `Player-` GUIDs instead of merging into a possibly stale earlier death — mob-only recaps still leave PvE deaths dropped). Tests: `tests/test_recap.lua`.
 

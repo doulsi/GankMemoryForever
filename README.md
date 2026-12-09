@@ -48,7 +48,7 @@ Releases are published as `GankMemoryForever-<version>.zip` + `SHA256SUMS` on th
 | `/gmf export where` | print the exact file locations + last-save status |
 | `/gmf path` | print where the SavedVariables files live (with your realm/character) |
 | `/gmf chatlog [n]` | print the last raw combat-chat lines the hooks captured |
-| `/gmf debug [all on\|off\|clear\|file]` | diagnostic dump to chat / capture-everything mode / save dump to file |
+| `/gmf debug [all on\|off\|clear\|file]` | diagnostic dump to chat / capture-everything mode (ON by default, persisted) / save dump to file |
 | `/gmf version` | print addon + toc versions |
 | `/gmf reset` | wipe all recorded data |
 | `/gmf test kill <name> [class]` | inject a synthetic kill (recorder smoke test) |
