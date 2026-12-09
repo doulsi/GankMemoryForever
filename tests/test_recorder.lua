@@ -57,6 +57,8 @@ unitHealth("target", true, T + 1)
 eq(#GMF.Store.events(), 2, "second kill after revive recorded")
 
 -- world death without a hostile-player attacker = PvE (mob/environment): ignored
+-- (no recent hostile sighting either: the memory must stay empty here)
+GMF.UnitEvents.hostileSightings = {}
 unitHealth("player", true, T + 2)
 eq(#GMF.Store.events(), 2, "world death without player attacker ignored (PvP only)")
 unitHealth("player", true, T + 2.5)
@@ -723,6 +725,7 @@ GMF.UnitEvents.onUnitHealth("player", false, T + 501)
 -- dropped (mob/environment death)
 GankMemoryCharDB.events = {}
 GMF.ChatCombat.attackers = {}
+GMF.UnitEvents.hostileSightings = {}
 WOW.units = {}
 WOW.playerDead = true
 for _, fr in ipairs(WOW.frames) do fr:Fire("PLAYER_DEAD") end

@@ -227,3 +227,48 @@ eq(#GMF.Store.events(), bgBefore + 1, "BG death kept")
 eq(bgev.type, "death", "BG death type")
 eq(bgev.name, "Player-8888", "nameless BG death gets the GUID pseudo from the recap instead of staying empty")
 WOW.inInstance, WOW.instanceType = false, nil
+
+-- v0.2.25 regression (reported via /gmf debug: 0 attackers parsed because no
+-- combat lines reach the hooked widgets on this client, deaths dropped as
+-- non-PvP): a hostile player SEEN on a core unit within the sighting window
+-- must count as death evidence even when gone from every token at the death
+-- moment and never targeting us (one-shot gank from stealth)
+GMF.UnitEvents.clearUnit("player")
+GMF.ChatCombat.attackers = {}
+GMF.ChatCombat.damaged = {}
+WOW.units = {}
+WOW.recapEvents = nil
+WOW.zone, WOW.subzone = "Tanaris", "Gadgetzan"
+WOW.inInstance, WOW.instanceType = false, nil
+GankMemoryCharDB.events = {}
+GMF.UnitEvents.hostileSightings = {}
+-- hostile player on target but NOT targeting us (no chat attacker entry)
+WOW.units.target = { name = "Stealthganker", isPlayer = true, faction = "Horde", guid = "Player-7000", attackPlayer = true, target = nil }
+GMF.UnitEvents.onPlayerTargetChanged(GMF.now())
+ok(GMF.UnitEvents.hostileSightings["Stealthganker"] ~= nil, "hostile sighting remembered")
+eq(#GMF.ChatCombat.attackersWithin(), 0, "not-targeting hostile is not a chat attacker")
+-- ... then the attacker is gone from every token at the death moment
+WOW.units = {}
+local droppedBefore3 = GMF.Recorder.stats.dropped or 0
+GMF.UnitEvents.onPlayerDead(GMF.now() + 1000)
+WOW.runTimers()
+local sev = GMF.Store.events()[#GMF.Store.events()]
+eq(sev and sev.type, "death", "world death rescued by the recent hostile sighting (no chat, no token, no recap)")
+eq(GMF.Recorder.stats.dropped, droppedBefore3, "not dropped as non-PvP anymore")
+eq(sev and sev.killer, "Stealthganker", "recent hostile sighting names the killer")
+local sh = {}
+for _, h in ipairs(sev and sev.hitters or {}) do sh[h] = true end
+ok(sh["Stealthganker"], "recent hostile sighting in hitters")
+
+-- but a sighting OUTSIDE the window is not evidence (mob-death safety)
+GMF.UnitEvents.clearUnit("player")
+GMF.ChatCombat.attackers = {}
+GMF.ChatCombat.damaged = {}
+GMF.UnitEvents.hostileSightings = { Oldtimer = GMF.now() - 120 }
+GankMemoryCharDB.events = {}
+local droppedBefore4 = GMF.Recorder.stats.dropped or 0
+GMF.UnitEvents.onPlayerDead(GMF.now() + 1100)
+WOW.runTimers()
+eq(#GMF.Store.events(), 0, "stale sighting (>30s) does not record a death")
+eq(GMF.Recorder.stats.dropped, droppedBefore4 + 1, "stale-sighting death still dropped as non-PvP")
+GMF.UnitEvents.hostileSightings = {}

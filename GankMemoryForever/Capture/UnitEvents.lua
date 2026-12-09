@@ -183,6 +183,30 @@ function GMF.UnitEvents.recentHostileName(window)
   return best
 end
 
+-- ALL hostile players seen on core units within the window (aged out like
+-- recentHostileName): the attacker of a one-shot gank is often gone from
+-- every unit token by the death moment, but was seen seconds earlier
+function GMF.UnitEvents.recentHostileNames(window)
+  window = window or GMF.UnitEvents.SIGHTING_WINDOW
+  local now = GMF.now()
+  local out = {}
+  for name, t in pairs(GMF.UnitEvents.hostileSightings) do
+    if type(t) ~= "number" or now - t > window then
+      GMF.UnitEvents.hostileSightings[name] = nil
+    else
+      out[#out + 1] = name
+    end
+  end
+  return out
+end
+
+-- number of hostile sightings currently inside the window (for /gmf debug)
+function GMF.UnitEvents.countSightings()
+  local n = 0
+  for _ in pairs(GMF.UnitEvents.recentHostileNames()) do n = n + 1 end
+  return n
+end
+
 -- PLAYER_TARGET_CHANGED / UPDATE_MOUSEOVER_UNIT: note a hostile sighting on
 -- the new target/mouseover (some events are refused on Forever, so the
 -- UNIT_HEALTH path below notes sightings too)
@@ -279,9 +303,12 @@ local scheduleRecap -- forward declaration: recordDeath schedules the recap read
 -- ordered evidence sources for the death attribution: (1) combat-chat
 -- attackers within the attribution window, (2) hostile players targeting us
 -- at the death moment, (3) nearby hostiles with unreadable targeting (weak
--- evidence). The combat chat can miss attackers (pet damage, refused chat
--- events), so the unit-token scans are PvP evidence too and are fed back into
--- the chat attacker map. Returns killer (may be nil) + hitters (all seen).
+-- evidence), (4) hostile players seen on core units within the sighting
+-- window (last resort: a one-shot ganker is often gone from every token at
+-- the death moment). The combat chat can miss attackers (pet damage,
+-- refused chat events, red lines never reaching the hooked widgets), so the
+-- unit-token scans and the sighting memory are PvP evidence too and are fed
+-- back into the chat attacker map. Returns killer (may be nil) + hitters.
 local function resolveDeathAttackers(t)
   local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
   local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
@@ -301,6 +328,17 @@ local function resolveDeathAttackers(t)
       if GMF.ChatCombat and GMF.ChatCombat.addAttacker then GMF.ChatCombat.addAttacker(n, t) end
     end
     if not killer then killer = targeting[#targeting] end
+  end
+  -- last resort, only when there is NO other evidence at all: hostile players
+  -- seen on core units within the sighting window (a one-shot ganker is often
+  -- gone from every token at the death moment). Never enriches an already
+  -- attributed death, so existing attribution is unchanged.
+  if not killer and not (hitters and #hitters > 0) then
+    local recent = GMF.UnitEvents.recentHostileNames()
+    if #recent > 0 then
+      hitters = recent
+      killer = GMF.UnitEvents.recentHostileName()
+    end
   end
   return killer, hitters
 end

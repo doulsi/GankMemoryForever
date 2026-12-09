@@ -322,6 +322,13 @@ function GMF.ChatCombat.debugText()
   local rst = GMF.Recorder and GMF.Recorder.stats or {}
   lines[#lines + 1] = string.format("events: %d kills, %d deaths seen (%d dropped as non-PvP)",
     rst.kills or 0, rst.deaths or 0, rst.dropped or 0)
+  if GMF.UnitEvents then
+    lines[#lines + 1] = string.format("death recap: state=%s droppedDeath=%s C_DeathRecap=%s hostileSightings=%d",
+      tostring(GMF.UnitEvents.recapState),
+      GMF.UnitEvents.droppedDeath and "pending" or "none",
+      tostring(C_DeathRecap ~= nil),
+      GMF.UnitEvents.countSightings and GMF.UnitEvents.countSightings() or 0)
+  end
   lines[#lines + 1] = "--- captured chat lines (oldest first) ---"
   for _, e in ipairs(GMF.ChatCombat.rawLog) do
     lines[#lines + 1] = string.format("[%s] (%s) %s", tostring(e.label), tostring(e.tag), tostring(e.raw))
