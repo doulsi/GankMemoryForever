@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.26]
+
+### Fixed — the Debug tab can no longer render empty when you are trying to report an error
+- Reported: the debug window was empty, so there was nothing to copy-paste when an error happened. The tab render called the dump builder unguarded, so a throwing dump left the box empty and surfaced a Lua error instead. The render now goes through `GMF.UI.fillDebugBox` (pcall-guarded: the error text itself lands in the box) and resets the cursor to the top like the Export tab
+
+### Added — "Copy all" button on the Debug tab
+- One click refreshes the dump into the box, focuses it and selects all text, so a single Ctrl+C copies the whole dump — no more manual select-all. WoW addons cannot write the OS clipboard directly, so focus + select-all is the one-click path. Tests: `tests/test_ui_debug.lua` (18 assertions, 1368 total green)
+
 ## [0.2.25]
 
 ### Fixed — world deaths no longer dropped when the ganker is already gone at the death moment

@@ -28,7 +28,7 @@ GankMemoryForever/
 │   └── Init.lua                 ADDON_LOADED bootstrap, GMF.print
 └── UI/
     ├── State.lua                single UI state object + GMF.UI.set() mutator (validated)
-    └── Frame.lua                window, tabs (tab -> widgets mapping is the `PANES` table), pooled rows, sort/filter, export, chat summaries; Overview dashboard (stat cards + nemeses/zones/recent sections via GMF.UI.overviewModel/overviewText/overviewCards); "Share nemeses" button on the Players tab (UI.shareNemeses -> Comms.sendNemesisList)
+    └── Frame.lua                window, tabs (tab -> widgets mapping is the `PANES` table), pooled rows, sort/filter, export, chat summaries; Overview dashboard (stat cards + nemeses/zones/recent sections via GMF.UI.overviewModel/overviewText/overviewCards); "Share nemeses" button on the Players tab (UI.shareNemeses -> Comms.sendNemesisList); Debug tab box filled via the guarded `GMF.UI.fillDebugBox` (never empty — a throwing dump puts the error text in the box, cursor reset to top) + "Copy all" button (`GMF.UI.copyDebug`: refresh + SetFocus + HighlightText, one Ctrl+C copies all)
 ```
 
 ## Data model (per character, `GankMemoryCharDB`)
@@ -86,7 +86,9 @@ The repo started empty, so this analysis was run on the design and then verified
 - **Surfaces**: `/gmf export` (full report to chat + Export tab), `/gmf export file` (chunked save), `/gmf export stats` (statistics to chat), `/gmf export where` (exact file locations + last-save status), Export tab text box (select-all-copy) + "Save to file" button + status line (`GMF.Export.statusText`). `/gmf debug file` uses the same chunked save with `GMF_DEBUG`.
 - **Tests:** `tests/test_export.lua` (report contents, chunk round-trip on line boundaries, dual-DB save + META + stale-chunk clearing, slash variants).
 
-## Combat-chat capture channels and versioning (v0.2.0 – v0.2.25)
+## Combat-chat capture channels and versioning (v0.2.0 – v0.2.26)
+
+- v0.2.26: the Debug tab box is filled via `GMF.UI.fillDebugBox` — pcall-guarded (`GMF.UI.debugText` throwing puts the error text into the box instead of leaving it empty) with the cursor reset to 0 like the Export tab — and a **"Copy all"** button (`GMF.UI.copyDebug`) refreshes the dump, focuses the box and `HighlightText()`s, so one Ctrl+C copies everything (addons cannot write the OS clipboard). Tests: `tests/test_ui_debug.lua`.
 
 - v0.2.25: death attribution gains a last-resort tier — `resolveDeathAttackers` falls back to `UnitEvents.recentHostileNames()` (hostile players seen on core units within the 30 s `SIGHTING_WINDOW`) only when there is no chat and no unit-token evidence at all, so a vanished one-shot ganker no longer gets the world death dropped as non-PvP; already-attributed deaths are never enriched and stale sightings still drop mob deaths. `ChatCombat.debugText` now prints the recap machine state (`recapState`, `droppedDeath`, `C_DeathRecap` present, sighting count). Tests: `tests/test_recap.lua`, `tests/test_recorder.lua`.
 
