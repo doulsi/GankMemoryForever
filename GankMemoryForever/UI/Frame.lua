@@ -612,7 +612,7 @@ end
 -- pane's widgets
 local PANE_ELS = {
   "overview", "exportBox", "debugBox", "exportHint", "exportStatus",
-  "debugHint", "exportSaveBtn", "debugSaveBtn", "shareBtn",
+  "debugHint", "exportSaveBtn", "debugSaveBtn", "debugCopyBtn", "shareBtn",
 }
 for _, k in ipairs(OV_CARD_KEYS) do PANE_ELS[#PANE_ELS + 1] = k end
 
@@ -644,8 +644,8 @@ local PANES = {
     end,
   },
   debug = {
-    show = { "debugBox", "debugHint", "debugSaveBtn" },
-    render = function() els.debugBox:SetText(GMF.UI.debugText()) end,
+    show = { "debugBox", "debugHint", "debugSaveBtn", "debugCopyBtn" },
+    render = function() GMF.UI.fillDebugBox() end,
   },
 }
 
@@ -691,6 +691,9 @@ function GMF.UI.refresh()
   end
 end
 
+-- test hook: direct access to a pane widget by key
+function GMF.UI._el(k) return els[k] end
+
 -- test hook: which pane widgets the pane machine currently shows
 function GMF.UI._shownPanes()
   local shown = {}
@@ -709,6 +712,28 @@ function GMF.UI.debugText()
     return table.concat(GMF.ChatCombat.debugText(), "\n")
   end
   return "GMF.ChatCombat missing"
+end
+
+-- fill the Debug tab box with the dump, opening at the top. Guarded: if
+-- building the dump throws (client quirk, secret value, ...), the error text
+-- goes into the box instead — the box must never render empty, because it is
+-- the thing the user copies when reporting an error
+function GMF.UI.fillDebugBox()
+  if not els.debugBox then return end
+  local ok, text = pcall(GMF.UI.debugText)
+  els.debugBox:SetText(ok and text or ("Failed to build the debug dump: " .. tostring(text)))
+  if els.debugBox.SetCursorPosition then els.debugBox:SetCursorPosition(0) end
+end
+
+-- "Copy all" on the Debug tab: WoW addons cannot write the OS clipboard, so
+-- the button refreshes the dump into the box, focuses it and selects all text
+-- — a single Ctrl+C then copies the whole dump
+function GMF.UI.copyDebug()
+  GMF.UI.fillDebugBox()
+  if not els.debugBox then return end
+  els.debugBox:SetFocus()
+  els.debugBox:HighlightText()
+  GMF.print(GMF.L.DEBUG_COPIED)
 end
 
 function GMF.UI.apply()
@@ -1031,8 +1056,15 @@ function GMF.UI.init()
   els.debugSaveBtn:SetScript("OnClick", function()
     GMF.Export.save("GMF_DEBUG", GMF.UI.debugText())
   end)
+  -- "Copy all" sits left of "Save to file" on the Debug tab: selects the whole
+  -- dump in the box so one Ctrl+C copies it (addons can't write the clipboard)
+  els.debugCopyBtn = themedButton(frame, 90, 20)
+  els.debugCopyBtn:SetPoint("TOPRIGHT", els.debugSaveBtn, "TOPLEFT", -6, 0)
+  els.debugCopyBtn:SetText(GMF.L.DEBUG_COPY_BTN)
+  els.debugCopyBtn:SetScript("OnClick", function() GMF.UI.copyDebug() end)
   els.exportSaveBtn:Hide()
   els.debugSaveBtn:Hide()
+  els.debugCopyBtn:Hide()
   els.exportStatus:Hide()
 
   -- "Share nemeses" button (Players tab only, shown in refresh): sends the

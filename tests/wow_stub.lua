@@ -324,10 +324,15 @@ local function newFrame(kind, name, parent, template)
   function f:Hide() self.shown = false end
   if kind == "EditBox" then
     f.text = ""
+    f.focused = false
+    f.highlighted = false
+    f.cursor = 0
     function f:SetText(s) self.text = s end
     function f:GetText() return self.text or "" end
-    function f:HighlightText() end
-    function f:ClearFocus() end
+    function f:HighlightText() self.highlighted = true end
+    function f:SetFocus() self.focused = true end
+    function f:ClearFocus() self.focused = false end
+    function f:SetCursorPosition(p) self.cursor = p or 0 end
   end
   setmetatable(f, frameMT)
   table.insert(WOW.frames, f)
