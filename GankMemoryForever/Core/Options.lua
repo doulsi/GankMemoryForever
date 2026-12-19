@@ -82,8 +82,55 @@ function GMF.Options.init()
   toggleRow(-150, "Raise enemy nameplate distance (nameplateMaxDistance=100)", "nameplateDistance",
     function() if GMF.Events.applyPlateCVars then GMF.Events.applyPlateCVars() end end)
   toggleRow(-176, "Share nemesis sightings with guild/party members running GankMemoryForever", "shareSightings")
-  toggleRow(-202, "Capture-all debug mode: record every hooked chat line (Debug tab, /gmf debug)", "debugAll",
+  toggleRow(-202, "Suppress nemesis alerts in BG/arena (mass PvP)", "suppressInInstances")
+  toggleRow(-228, "Capture-all debug mode: record every hooked chat line (Debug tab, /gmf debug)", "debugAll",
     function() if GMF.Events.applyCaptureAll then GMF.Events.applyCaptureAll() end end)
+
+  -- theme controls: accent color (hex) + background alpha
+  local themeLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+  themeLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -260)
+  themeLabel:SetText("Theme:")
+
+  local accentLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+  accentLabel:SetPoint("TOPLEFT", themeLabel, "BOTTOMLEFT", 0, -8)
+  accentLabel:SetText("Accent color (RRGGBB):")
+  local accentBox = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
+  accentBox:SetSize(80, 20)
+  accentBox:SetPoint("LEFT", accentLabel, "RIGHT", 8, 0)
+  accentBox:SetAutoFocus(false)
+  accentBox:SetText(tostring(GMF.Store.settings().themeAccent or "ff2010"))
+  accentBox:SetScript("OnEnterPressed", function(self)
+    local hex = self:GetText():gsub("^#", ""):lower()
+    if #hex == 6 and hex:match("^%x%x%x%x%x%x$") then
+      GMF.Store.settings().themeAccent = hex
+      if GMF.UI.refreshTheme then GMF.UI.refreshTheme() end
+      if GMF.UI.refresh then GMF.UI.refresh() end
+    else
+      self:SetText(tostring(GMF.Store.settings().themeAccent or "ff2010"))
+    end
+    self:ClearFocus()
+  end)
+
+  local alphaLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+  alphaLabel:SetPoint("TOPLEFT", accentLabel, "BOTTOMLEFT", 0, -8)
+  alphaLabel:SetText("Background opacity (0.1-1.0):")
+  local alphaBox = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
+  alphaBox:SetSize(50, 20)
+  alphaBox:SetPoint("LEFT", alphaLabel, "RIGHT", 8, 0)
+  alphaBox:SetAutoFocus(false)
+  alphaBox:SetText(tostring(GMF.Store.settings().themeBgAlpha or 0.94))
+  alphaBox:SetScript("OnEnterPressed", function(self)
+    local a = tonumber(self:GetText())
+    if a and a >= 0.1 and a <= 1.0 then
+      GMF.Store.settings().themeBgAlpha = a
+      if GMF.UI.refreshTheme then GMF.UI.refreshTheme() end
+      if GMF.UI.refresh then GMF.UI.refresh() end
+      self:SetText(tostring(a))
+    else
+      self:SetText(tostring(GMF.Store.settings().themeBgAlpha or 0.94))
+    end
+    self:ClearFocus()
+  end)
 
   -- RegisterCanvasLayoutCategory makes the panel a top-level category page;
   -- RegisterAddOnCategory actually lists it under Options -> AddOns
