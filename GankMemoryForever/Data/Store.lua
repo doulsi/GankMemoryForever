@@ -8,6 +8,7 @@ function GMF.Store.init()
   if type(GankMemoryDB) ~= "table" then GankMemoryDB = {} end
   GankMemoryDB.realm = GankMemoryDB.realm or (GetRealmName and GetRealmName()) or "Unknown"
   GMF.Store.prune()
+  if GMF.Store._rebuildDedupeIndex then GMF.Store._rebuildDedupeIndex() end
 end
 
 function GMF.Store.db()
@@ -36,16 +37,45 @@ function GMF.Store.settings()
   return db.settings
 end
 
+-- dedupe index: (type|name) -> timestamp of the most recent event. Built from
+-- the event log on init/prune/reset, updated on every insert. Makes the
+-- duplicate check O(1) instead of scanning the last 20 events linearly.
+local dedupeIndex = {}
+
+local function dedupeKey(ev)
+  return ev.type .. "|" .. (ev.name or "")
+end
+
+local function rebuildDedupeIndex()
+  dedupeIndex = {}
+  local db = GMF.Store.db()
+  for _, e in ipairs(db.events) do
+    if e.name and e.name ~= "" then
+      local k = dedupeKey(e)
+      if not dedupeIndex[k] or e.t > dedupeIndex[k] then
+        dedupeIndex[k] = e.t
+      end
+    end
+  end
+end
+GMF.Store._rebuildDedupeIndex = rebuildDedupeIndex -- exposed for tests
+
 -- returns the earlier event when ev is a duplicate (same type+name within the
 -- dedupe window), so the caller can merge richer fields into it instead of
 -- dropping the newer capture (e.g. a chat "You killed X." kill recorded a
 -- moment before the unit-token kill that carries class/level)
 local function recentDuplicate(db, ev)
-  local n = #db.events
-  for i = n, math.max(1, n - 20), -1 do
-    local e = db.events[i]
-    if e.t > ev.t or ev.t - e.t > GMF.Schema.DEDUPE_WINDOW then break end
-    if e.type == ev.type and e.name == ev.name then return e end
+  if not ev.name or ev.name == "" then return nil end
+  local k = dedupeKey(ev)
+  local lastT = dedupeIndex[k]
+  if lastT and ev.t >= lastT and ev.t - lastT <= GMF.Schema.DEDUPE_WINDOW then
+    -- index hit: find the actual event (scan backwards from the end, but
+    -- only within the dedupe window - typically 1-2 events)
+    for i = #db.events, math.max(1, #db.events - 5), -1 do
+      local e = db.events[i]
+      if e.t < lastT then break end
+      if e.type == ev.type and e.name == ev.name then return e end
+    end
   end
   return nil
 end
@@ -74,9 +104,23 @@ local function mergeInto(db, dup, ev)
 end
 
 -- repaint the window when it is open; pcall'd so a broken UI can never break
--- recording
+-- recording. Debounced: rapid successive events (fast PvP) trigger a single
+-- refresh 0.3s after the last event instead of one per event.
+local refreshPending = false
 local function refreshUI()
-  if GMF.UI and GMF.UI.state and GMF.UI.state.visible and GMF.UI.refresh then
+  if not (GMF.UI and GMF.UI.state and GMF.UI.state.visible and GMF.UI.refresh) then return end
+  if refreshPending then return end
+  refreshPending = true
+  if C_Timer and C_Timer.After then
+    pcall(C_Timer.After, 0.3, function()
+      refreshPending = false
+      if GMF.UI and GMF.UI.state and GMF.UI.state.visible and GMF.UI.refresh then
+        pcall(GMF.UI.refresh)
+      end
+    end)
+  else
+    -- no C_Timer: refresh immediately (fallback)
+    refreshPending = false
     pcall(GMF.UI.refresh)
   end
 end
@@ -171,6 +215,13 @@ function GMF.Store.addEvent(ev)
     return false
   end
   table.insert(db.events, ev)
+  -- update the dedupe index
+  if ev.name and ev.name ~= "" then
+    local k = dedupeKey(ev)
+    if not dedupeIndex[k] or ev.t > dedupeIndex[k] then
+      dedupeIndex[k] = ev.t
+    end
+  end
   while #db.events > GMF.Schema.MAX_EVENTS do table.remove(db.events, 1) end
   aggregate(db, ev)
   -- keep an open window in sync with new events (a broken UI must not
@@ -203,6 +254,7 @@ function GMF.Store.prune()
   end
   while #kept > GMF.Schema.MAX_EVENTS do table.remove(kept, 1) end
   db.events = kept
+  if GMF.Store._rebuildDedupeIndex then GMF.Store._rebuildDedupeIndex() end
   if dropped then
     db.totals = { kills = 0, deaths = 0, streak = 0, bestStreak = 0 }
     db.players = {}
@@ -283,4 +335,5 @@ end
 -- fresh schema DB (aggregates included)
 function GMF.Store.reset()
   GankMemoryCharDB = GMF.Schema.newCharDB()
+  if GMF.Store._rebuildDedupeIndex then GMF.Store._rebuildDedupeIndex() end
 end

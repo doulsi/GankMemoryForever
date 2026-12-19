@@ -5,20 +5,52 @@ GMF.UI = GMF.UI or {}
 
 -- PvP "blood & war" theme: near-black blood-red window, red edge, dark metal
 -- title bar with the addon icon, red hover highlights, parchment text.
+-- Colors are read from settings (themeAccent RRGGBB, themeBgAlpha) with
+-- blood-red defaults; GMF.UI.refreshTheme() rebuilds this table.
 local unpack = unpack or table.unpack
 
+local function hexToRGB(hex)
+  if type(hex) ~= "string" or #hex ~= 6 then return nil end
+  local r = tonumber(hex:sub(1, 2), 16)
+  local g = tonumber(hex:sub(3, 4), 16)
+  local b = tonumber(hex:sub(5, 6), 16)
+  if not r or not g or not b then return nil end
+  return r / 255, g / 255, b / 255
+end
+
 local THEME = {
-  bg       = { 0.10, 0.01, 0.02, 0.94 },  -- window fill
-  border   = { 0.85, 0.12, 0.08, 1.0 },   -- blood-red frame edge
-  titleBg  = { 0.30, 0.02, 0.03, 1.0 },   -- title bar
-  accent   = { 0.85, 0.15, 0.10, 0.50 },  -- hover/active highlight
-  buttonBg = { 0.20, 0.03, 0.04, 1.0 },   -- tab / filter buttons
-  text     = { 1.00, 0.82, 0.55 },        -- parchment
-  dim      = { 0.80, 0.45, 0.35 },        -- dimmed labels
-  head     = { 1.00, 0.35, 0.25 },        -- column headers / section titles
-  kill     = { 0.30, 0.95, 0.35 },        -- kill tag + Kills card
-  death    = { 0.95, 0.25, 0.18 },        -- death tag + Deaths card
+  bg       = { 0.10, 0.01, 0.02, 0.94 },
+  border   = { 0.85, 0.12, 0.08, 1.0 },
+  titleBg  = { 0.30, 0.02, 0.03, 1.0 },
+  accent   = { 0.85, 0.15, 0.10, 0.50 },
+  buttonBg = { 0.20, 0.03, 0.04, 1.0 },
+  text     = { 1.00, 0.82, 0.55 },
+  dim      = { 0.80, 0.45, 0.35 },
+  head     = { 1.00, 0.35, 0.25 },
+  kill     = { 0.30, 0.95, 0.35 },
+  death    = { 0.95, 0.25, 0.18 },
 }
+
+function GMF.UI.refreshTheme()
+  local s = {}
+  if GMF.Store and GMF.Store.settings then
+    local ok, settings = pcall(GMF.Store.settings)
+    if ok and type(settings) == "table" then s = settings end
+  end
+  local accent = hexToRGB(s.themeAccent) or { 0.85, 0.12, 0.08 }
+  local alpha = tonumber(s.themeBgAlpha) or 0.94
+  if alpha < 0 or alpha > 1 then alpha = 0.94 end
+  THEME.bg       = { 0.10 * accent[1], 0.01 * accent[2], 0.02 * accent[3], alpha }
+  THEME.border   = { accent[1], accent[2], accent[3], 1.0 }
+  THEME.titleBg  = { 0.35 * accent[1], 0.02 * accent[2], 0.03 * accent[3], 1.0 }
+  THEME.accent   = { accent[1], accent[2], accent[3], 0.50 }
+  THEME.buttonBg = { 0.25 * accent[1], 0.03 * accent[2], 0.04 * accent[3], 1.0 }
+  THEME.text     = { 1.00, 0.82, 0.55 }
+  THEME.dim      = { 0.80, 0.45, 0.35 }
+  THEME.head     = { accent[1], 0.35 * accent[2] + 0.25, 0.25 * accent[3] }
+  THEME.kill     = { 0.30, 0.95, 0.35 }
+  THEME.death    = { 0.95, 0.25, 0.18 }
+end
 
 local MIN_W, MIN_H = 460, 320
 local MAX_W, MAX_H = 1100, 900

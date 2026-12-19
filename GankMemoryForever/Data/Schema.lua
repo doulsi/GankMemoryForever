@@ -16,9 +16,12 @@ GMF.Schema.CACHE_TTL = 3600   -- seconds: enemy-cache entry expiry
 GMF.Schema.SETTING_DEFAULTS = {
   nemesisAlert = true,      -- raid warning + sound + nameplate skull for nemeses
   nemesisThreshold = 2,     -- deaths by a player before they count as a nemesis
+  suppressInInstances = true, -- suppress nemesis alerts in BG/arena (mass PvP)
   shareSightings = false,   -- report nemesis sightings to guild/party via addon comms
   nameplateDistance = false,-- raise nameplateMaxDistance/nameplateShowEnemies cvars
   debugAll = true,          -- capture-all: record every hooked chat line (debug buffer)
+  themeAccent = "ff2010",   -- accent/border color RRGGBB (blood-red default)
+  themeBgAlpha = 0.94,      -- window background opacity 0.0-1.0
 }
 
 -- one recorded kill/death. `type` is "kill" (name = victim) or "death"
@@ -57,9 +60,12 @@ function GMF.Schema.newCharDB()
     settings = {
       nemesisAlert = GMF.Schema.SETTING_DEFAULTS.nemesisAlert,
       nemesisThreshold = GMF.Schema.SETTING_DEFAULTS.nemesisThreshold,
+      suppressInInstances = GMF.Schema.SETTING_DEFAULTS.suppressInInstances,
       shareSightings = GMF.Schema.SETTING_DEFAULTS.shareSightings,
       nameplateDistance = GMF.Schema.SETTING_DEFAULTS.nameplateDistance,
       debugAll = GMF.Schema.SETTING_DEFAULTS.debugAll,
+      themeAccent = GMF.Schema.SETTING_DEFAULTS.themeAccent,
+      themeBgAlpha = GMF.Schema.SETTING_DEFAULTS.themeBgAlpha,
     },
   }
 end

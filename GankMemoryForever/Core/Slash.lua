@@ -211,8 +211,9 @@ function GMF.Slash.handle(msg)
       for _, p in pairs(GMF.Store.players()) do
         if (p.deaths or 0) >= GMF.Nemesis.threshold() and (p.deaths or 0) > 0 then nemeses = nemeses + 1 end
       end
-      GMF.print(string.format("nemesis radar: %s, threshold %d, %d nemesis(es), %d alert(s)",
-        s.nemesisAlert ~= false and "ON" or "OFF", GMF.Nemesis.threshold(), nemeses, GMF.Nemesis.alerts or 0))
+      GMF.print(string.format("nemesis radar: %s, threshold %d, %d nemesis(es), %d alert(s), instance suppression %s",
+        s.nemesisAlert ~= false and "ON" or "OFF", GMF.Nemesis.threshold(), nemeses, GMF.Nemesis.alerts or 0,
+        s.suppressInInstances ~= false and "ON" or "OFF"))
     end
     GMF.print("nameplate distance boost: " .. (GMF.Store.settings().nameplateDistance == true and "ON (nameplateMaxDistance=100)" or "OFF"))
     if GMF.Comms then
@@ -325,6 +326,47 @@ function GMF.Slash.handle(msg)
     else
       GMF.print(string.format(GMF.L.SHARE_STATE, s.shareSightings == true and "ON" or "OFF",
         GMF.Comms and GMF.Comms.sent or 0, GMF.Comms and GMF.Comms.received or 0))
+    end
+  elseif cmd == "suppress" then
+    -- /gmf suppress on|off: suppress nemesis alerts in BG/arena (mass PvP)
+    local a = (rest or ""):lower()
+    local s = GMF.Store.settings()
+    if a == "on" or a == "off" then
+      s.suppressInInstances = (a == "on")
+      GMF.print(a == "on" and "Nemesis alerts suppressed in BG/arena" or "Nemesis alerts active in BG/arena")
+    else
+      GMF.print(string.format("Nemesis instance suppression: %s", s.suppressInInstances ~= false and "ON" or "OFF"))
+    end
+  elseif cmd == "theme" then
+    -- /gmf theme accent <RRGGBB>  - set accent/border color (e.g. ff2010)
+    -- /gmf theme alpha <0.0-1.0>  - set window background opacity
+    -- /gmf theme                 - show current theme settings
+    local sub = (rest or ""):match("^%s*(%S*)") or ""
+    local s = GMF.Store.settings()
+    if sub == "accent" then
+      local hex = (rest or ""):match("^%s*%S+%s*(%S+)") or ""
+      hex = hex:gsub("^#", "")
+      if #hex == 6 and hex:match("^%x%x%x%x%x%x$") then
+        s.themeAccent = hex:lower()
+        if GMF.UI.refreshTheme then GMF.UI.refreshTheme() end
+        if GMF.UI.refresh then GMF.UI.refresh() end
+        GMF.print("Theme accent set to #" .. s.themeAccent)
+      else
+        GMF.print("Usage: /gmf theme accent <RRGGBB>  (e.g. ff2010 for blood-red, 2010ff for blue)")
+      end
+    elseif sub == "alpha" then
+      local a = tonumber((rest or ""):match("^%s*%S+%s*(%S+)"))
+      if a and a >= 0 and a <= 1 then
+        s.themeBgAlpha = a
+        if GMF.UI.refreshTheme then GMF.UI.refreshTheme() end
+        if GMF.UI.refresh then GMF.UI.refresh() end
+        GMF.print(string.format("Theme background alpha set to %.2f", a))
+      else
+        GMF.print("Usage: /gmf theme alpha <0.0-1.0>  (e.g. 0.94 for nearly opaque, 0.70 for semi-transparent)")
+      end
+    else
+      GMF.print(string.format("Theme: accent=#%s, bg alpha=%.2f", tostring(s.themeAccent or "ff2010"), tonumber(s.themeBgAlpha) or 0.94))
+      GMF.print("Usage: /gmf theme accent <RRGGBB> | /gmf theme alpha <0.0-1.0>")
     end
   elseif cmd == "plates" then
     -- /gmf plates on|off: raise nameplateMaxDistance/nameplateShowEnemies so

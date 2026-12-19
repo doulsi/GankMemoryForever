@@ -304,30 +304,41 @@ local scheduleRecap -- forward declaration: recordDeath schedules the recap read
 -- attackers within the attribution window, (2) hostile players targeting us
 -- at the death moment, (3) nearby hostiles with unreadable targeting (weak
 -- evidence), (4) hostile players seen on core units within the sighting
--- window (last resort: a one-shot ganker is often gone from every token at
--- the death moment). The combat chat can miss attackers (pet damage,
--- refused chat events, red lines never reaching the hooked widgets), so the
--- unit-token scans and the sighting memory are PvP evidence too and are fed
--- back into the chat attacker map. Returns killer (may be nil) + hitters.
+-- window (last resort). When a chat attacker is ALSO targeting us at the
+-- death moment, they win (current behavior). When the chat attacker is NOT
+-- targeting us but other hostiles are, the last targeting player wins instead
+-- (in a multi-gank the last chat attacker is often a healer or chip-damage
+-- dealer, not the finisher). The death recap (C_DeathRecap) is authoritative
+-- and overrides via Store.applyDeathRecap. Returns killer (may be nil) +
+-- hitters.
 local function resolveDeathAttackers(t)
-  local killer = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
+  local chatKiller = GMF.ChatCombat and GMF.ChatCombat.lastAttacker() or nil
   local hitters = GMF.ChatCombat and GMF.ChatCombat.attackersWithin() or nil
   local targeting = GMF.UnitEvents.attackersTargetingPlayer()
   if #targeting == 0 then
     targeting = GMF.UnitEvents.nearbyHostilePlayers(3)
   end
+  local killer = chatKiller
   if #targeting > 0 then
     hitters = hitters or {}
     local seen = {}
     for _, n in ipairs(hitters) do seen[n] = true end
+    local chatIsTargeting = false
     for _, n in ipairs(targeting) do
       if not seen[n] then
         seen[n] = true
         hitters[#hitters + 1] = n
       end
+      if n == chatKiller then chatIsTargeting = true end
       if GMF.ChatCombat and GMF.ChatCombat.addAttacker then GMF.ChatCombat.addAttacker(n, t) end
     end
-    if not killer then killer = targeting[#targeting] end
+    -- if the chat killer is NOT among the targeting players, the last
+    -- targeting player is a better finisher candidate
+    if chatKiller and not chatIsTargeting then
+      killer = targeting[#targeting]
+    elseif not killer then
+      killer = targeting[#targeting]
+    end
   end
   -- last resort, only when there is NO other evidence at all: hostile players
   -- seen on core units within the sighting window (a one-shot ganker is often

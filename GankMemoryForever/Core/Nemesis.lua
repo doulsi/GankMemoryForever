@@ -27,7 +27,19 @@ end
 
 function GMF.Nemesis.enabled()
   local s = GMF.Store.settings and GMF.Store.settings() or {}
-  return s.nemesisAlert ~= false
+  if s.nemesisAlert == false then return false end
+  -- suppress alerts in instanced PvP (BG/arena) to avoid warning spam
+  if s.suppressInInstances ~= false then
+    if IsInInstance then
+      local inInstance, instanceType = IsInInstance()
+      if not GMF.isSecret(inInstance) and inInstance then
+        if not GMF.isSecret(instanceType) and (instanceType == "pvp" or instanceType == "arena") then
+          return false
+        end
+      end
+    end
+  end
+  return true
 end
 
 -- the players-map entry for a name (nil for empty/secret/unknown names)

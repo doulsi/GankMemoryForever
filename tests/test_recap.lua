@@ -76,8 +76,11 @@ GMF.Events.frame:Fire("PLAYER_LOGIN")
 eq(WOW.cvars.nameplateMaxDistance, 100, "PLAYER_LOGIN re-applies the cvar while the setting is on")
 SlashCmdList.GMF("plates off")
 
--- resolveDeathAttackers: ordered evidence — a combat-chat attacker wins as
--- killer, unit-token targeting evidence merges into hitters exactly once
+-- resolveDeathAttackers: ordered evidence — when the chat attacker is NOT
+-- among the players targeting us at the death moment, the last targeting
+-- player wins as killer (in a multi-gank the last chat attacker is often a
+-- healer or chip-damage dealer, not the finisher). Unit-token targeting
+-- evidence merges into hitters exactly once.
 GMF.UnitEvents.clearUnit("player")
 GMF.ChatCombat.attackers = {}
 GMF.ChatCombat.damaged = {}
@@ -88,11 +91,22 @@ GMF.ChatCombat.addAttacker("Chatkiller", now)
 GMF.UnitEvents.onPlayerDead(now)
 local ev4 = GMF.Store.events()[#GMF.Store.events()]
 eq(ev4.type, "death", "attribution test death recorded")
-eq(ev4.killer, "Chatkiller", "chat attacker wins as killer over targeting evidence")
-eq(ev4.name, "Chatkiller", "death name is the killer")
+eq(ev4.killer, "Plateguy", "targeting player wins when chat attacker is not targeting")
+eq(ev4.name, "Plateguy", "death name is the targeting killer")
 local count4 = {}
 for _, h in ipairs(ev4.hitters or {}) do count4[h] = (count4[h] or 0) + 1 end
 ok(count4.Chatkiller == 1 and count4.Targetdummy == 1 and count4.Plateguy == 1, "hitters = chat + targeting evidence, deduplicated")
+
+-- chat attacker who IS also targeting us wins over other targeting players
+GMF.UnitEvents.clearUnit("player")
+GMF.ChatCombat.attackers = {}
+GMF.ChatCombat.damaged = {}
+WOW.units.target = { name = "Chatkiller", isPlayer = true, faction = "Horde", guid = "Player-7777", attackPlayer = true, target = "player" }
+WOW.units.nameplate1 = { name = "Plateguy", isPlayer = true, faction = "Horde", guid = "Player-8888", attackPlayer = true, target = "player" }
+GMF.ChatCombat.addAttacker("Chatkiller", now)
+GMF.UnitEvents.onPlayerDead(now + 50)
+local ev4b = GMF.Store.events()[#GMF.Store.events()]
+eq(ev4b.killer, "Chatkiller", "chat attacker who is also targeting wins as killer")
 
 -- no chat attacker: the last targeting enemy names the killer
 GMF.UnitEvents.clearUnit("player")
