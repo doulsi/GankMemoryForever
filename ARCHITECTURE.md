@@ -24,18 +24,18 @@ GankMemoryForever/
 │   ├─ Comms.lua                addon comms over GUILD/PARTY/RAID (throttled queue with explicit `status` string, trusted senders): S = opt-in automatic nemesis sightings, N = on-demand nemesis-LIST entries ("Share nemeses" button / /gmf nemesis share)
 │   ├── Slash.lua                /gmf commands incl. test injector
 │   ├── Launcher.lua             ## AddonCompartmentFunc global, draggable minimap button (icon in toc + window title)
-│   ├─ Options.lua              Options -> AddOns panel (open button + nemesis settings)
+│   ├─ Options.lua              Options -> AddOns panel (open button + all settings, including theme accent/opacity)
 │   └── Init.lua                 ADDON_LOADED bootstrap, GMF.print
 └── UI/
     ├── State.lua                single UI state object + GMF.UI.set() mutator (validated)
-    └── Frame.lua                window, tabs (tab -> widgets mapping is the `PANES` table), pooled rows, sort/filter, export, chat summaries; Overview dashboard (stat cards + nemeses/zones/recent sections via GMF.UI.overviewModel/overviewText/overviewCards); "Share nemeses" button on the Players tab (UI.shareNemeses -> Comms.sendNemesisList); Debug tab box filled via the guarded `GMF.UI.fillDebugBox` (never empty — a throwing dump puts the error text in the box, cursor reset to top) + "Copy all" button (`GMF.UI.copyDebug`: refresh + SetFocus + HighlightText, one Ctrl+C copies all)
+    └── Frame.lua                window, tabs (tab -> widgets mapping is the `PANES` table), Settings tab with a sidebar, General/Theme sections, descriptive rows, live sliders with EditBox/stepper fallbacks, visual preset cards, a Quick popover, and Done navigation, pooled rows, sort/filter, export, chat summaries; Overview dashboard (stat cards + nemeses/zones/recent sections via GMF.UI.overviewModel/overviewText/overviewCards); "Share nemeses" button on the Players tab (UI.shareNemeses -> Comms.sendNemesisList); Debug tab box filled via the guarded `GMF.UI.fillDebugBox` (never empty — a throwing dump puts the error text in the box, cursor reset to top) + "Copy all" button (`GMF.UI.copyDebug`: refresh + SetFocus + HighlightText, one Ctrl+C copies all)
 ```
 
 ## Data model (per character, `GankMemoryCharDB`)
 
 ```lua
 {
-  version = 2,
+  version = 4,
   events  = { { t, type = "kill"|"death", name, class, race, faction, level,
                 zone, subzone, x, y, context = "world"|"bg"|"arena",  -- "instance" only in legacy data, pruned on login
                 killer, hitters = { "Name", ... } } },            -- ring buffer, MAX_EVENTS
@@ -43,7 +43,7 @@ GankMemoryForever/
   zones   = { ["Zone"]   = { kills, deaths } },
   classes = { ["Class"]  = { kills, deaths } },
   totals  = { kills, deaths, streak, bestStreak },
-  settings = { nemesisAlert, nemesisThreshold, shareSightings, nameplateDistance }, -- defaults from Schema.SETTING_DEFAULTS
+  settings = { nemesisAlert, nemesisThreshold, suppressInInstances, shareSightings, nameplateDistance, debugAll, themeAccent, themeBgAlpha, themePreset }, -- defaults from Schema.SETTING_DEFAULTS
 }
 ```
 
@@ -64,7 +64,7 @@ The repo started empty, so this analysis was run on the design and then verified
 
 ### 2. UI state — `UI/State.lua` + `UI/Frame.lua`
 
-- **States:** one object `GMF.UI.state = { visible, tab, sortCol, sortAsc, search, factions, classes, contexts }`. Filters are multi-select sets (empty set = "all"); transitions happen only through `GMF.UI.set(patch)`, which validates every key against a `VALID` table (filter keys accept only set tables; unknown keys and invalid enum values are rejected), then calls `GMF.UI.apply()` (the only place that touches frame visibility + re-render). The window is Polestar-style: title bar, tab strip, dropdown filter row, pooled-row list, footer, resize grip; theme lives in the `THEME` table in `UI/Frame.lua`.
+- **States:** one object `GMF.UI.state = { visible, tab, sortCol, sortAsc, search, factions, classes, contexts }`. Filters are multi-select sets (empty set = "all"); transitions happen only through `GMF.UI.set(patch)`, which validates every key against a `VALID` table (filter keys accept only set tables; unknown keys and invalid enum values are rejected), then calls `GMF.UI.apply()` (the only place that touches frame visibility + re-render). The window uses a GMF-owned title bar, tab strip, dropdown filter row, pooled-row list, footer and resize grip; theme lives in the `THEME` table in `UI/Frame.lua`, with five complete preset color tables and `themePreset` persistence (`auto`, `custom`, or a preset id). The Settings tab adds a validated `settingsMenu` state (`general`/`theme`) and owns the in-window controls for every saved setting. `GMF.UI.refreshTheme()` applies saved colors at window creation, and the `paintTheme()` pass in `GMF.UI.refresh()` repaints existing widgets when Options or slash commands change them.
 - **Problems if ad-hoc:** scattered `frame:Show()/Hide()` calls, tab buttons mutating fields directly → desync between highlight and content, invalid filter values crashing sort comparisons (number vs string).
 - **Decision:** single state object + single validated mutator (a tiny reducer). `sortValue` guarantees a consistent type per (tab, column) so the comparator never mixes types.
 - **Risk:** low. **Tests:** `tests/test_ui_state.lua` (invalid tab/faction rejected, sort asc/desc, search filter, per-tab collection, context filter).

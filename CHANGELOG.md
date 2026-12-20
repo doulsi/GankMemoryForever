@@ -1,6 +1,18 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.27]
+
+### Added — in-window Settings menu
+- The `/gmf` window now has a **Settings** tab with **General** and **Theme** submenus. General exposes nemesis alerts, threshold, BG/arena suppression, nameplate distance, sighting sharing and capture-all debug mode; Theme exposes accent color and background opacity plus **Reset theme (blood-red)** for the previous `ff2010` / `0.94` defaults. All controls persist to the existing per-character settings and apply live. Tests: `tests/test_ui_settings.lua`.
+
+### Improved — Settings UX
+- Settings is now next to Overview for discoverability and uses a dedicated sidebar with General/Theme sections, grouped rows with descriptions, visible On/Off labels, and live threshold/opacity sliders. Precise EditBox/Apply and -/+ controls remain available, including a fallback when Slider widgets are unavailable. The Theme page uses color-preview preset cards, and the Quick popover exposes common controls plus an All settings action. Scrollable content and Done support smaller windows; focused inputs are not overwritten by routine refreshes.
+
+### Added — five complete frame color presets
+- **Settings -> Theme** now provides Blood red, Ocean blue, Forest green, Violet and Gold color-preview cards. Each preset changes the complete frame color palette without changing layout or behavior. The persisted `themePreset` setting (schema v4) supports `auto` for existing accents and `custom` for manual colors; opacity remains independently adjustable. Restore blood-red and `/gmf reset` also repaint the default theme correctly. Tests: `tests/test_ui_settings.lua`, `tests/test_theme.lua`.
+
+### Fixed — theme settings now repaint the window
+- `GMF.UI.refreshTheme` now handles all three RGB return values from the accent-color parser, so valid colors no longer raise a Lua error. Saved accent/opacity values are applied when the window is created, and Options -> AddOns or `/gmf theme` changes repaint the existing frame, title bar, popup, buttons, rows and text. The in-game usage text now lists `suppress` and `theme` commands. Regression coverage: `tests/test_theme.lua`.
 
 ### Added — nemesis alerts suppressed in BG/arena by default
 - Mass PvP in battlegrounds/arenas no longer spams nemesis raid-warning alerts. A new `suppressInInstances` setting (default **on**) disables nemesis alerts when `IsInInstance()` returns `pvp` or `arena`. Toggle via the Options -> AddOns checkbox or `/gmf suppress on|off`
