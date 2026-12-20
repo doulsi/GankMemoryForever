@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.28]
+
+### Changed — whole-addon UI refresh
+- Rebuilt the complete `/gmf` presentation layer while retaining the top-tab bar: a larger responsive window, shared themed surfaces, active-tab indicators, dashboard cards, proportional sortable lists, contextual filters, an empty state and a persistent selection-detail card. Export and Debug now have structured work panels and headers, Settings remains integrated in the same shell, and Options -> AddOns repaints with the selected theme. Existing capture, export, slash-command and settings behavior is preserved. Whole-UI regression coverage: `tests/test_ui_modern.lua`.
+
 ## [0.2.27]
 
 ### Added — in-window Settings menu
