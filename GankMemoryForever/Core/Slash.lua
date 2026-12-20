@@ -270,6 +270,7 @@ function GMF.Slash.handle(msg)
   elseif cmd == "reset" then
     GMF.Store.reset()
     GMF.print(GMF.L.RESET)
+    if GMF.UI.refreshTheme then GMF.UI.refreshTheme() end
     GMF.UI.refresh()
   elseif cmd == "test" then
     GMF.Slash.test(rest)
@@ -348,6 +349,7 @@ function GMF.Slash.handle(msg)
       hex = hex:gsub("^#", "")
       if #hex == 6 and hex:match("^%x%x%x%x%x%x$") then
         s.themeAccent = hex:lower()
+        s.themePreset = GMF.UI.presetForAccent and GMF.UI.presetForAccent(s.themeAccent) or "custom"
         if GMF.UI.refreshTheme then GMF.UI.refreshTheme() end
         if GMF.UI.refresh then GMF.UI.refresh() end
         GMF.print("Theme accent set to #" .. s.themeAccent)

@@ -103,6 +103,7 @@ function GMF.Options.init()
     local hex = self:GetText():gsub("^#", ""):lower()
     if #hex == 6 and hex:match("^%x%x%x%x%x%x$") then
       GMF.Store.settings().themeAccent = hex
+      GMF.Store.settings().themePreset = "custom"
       if GMF.UI.refreshTheme then GMF.UI.refreshTheme() end
       if GMF.UI.refresh then GMF.UI.refresh() end
     else
@@ -113,7 +114,7 @@ function GMF.Options.init()
 
   local alphaLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
   alphaLabel:SetPoint("TOPLEFT", accentLabel, "BOTTOMLEFT", 0, -8)
-  alphaLabel:SetText("Background opacity (0.1-1.0):")
+  alphaLabel:SetText("Background opacity (0.0-1.0):")
   local alphaBox = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
   alphaBox:SetSize(50, 20)
   alphaBox:SetPoint("LEFT", alphaLabel, "RIGHT", 8, 0)
@@ -121,7 +122,7 @@ function GMF.Options.init()
   alphaBox:SetText(tostring(GMF.Store.settings().themeBgAlpha or 0.94))
   alphaBox:SetScript("OnEnterPressed", function(self)
     local a = tonumber(self:GetText())
-    if a and a >= 0.1 and a <= 1.0 then
+    if a and a >= 0 and a <= 1.0 then
       GMF.Store.settings().themeBgAlpha = a
       if GMF.UI.refreshTheme then GMF.UI.refreshTheme() end
       if GMF.UI.refresh then GMF.UI.refresh() end

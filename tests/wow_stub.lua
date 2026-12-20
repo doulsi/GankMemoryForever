@@ -111,6 +111,7 @@ end
 
 WOW.addonFiles = {
   "Locales/enUS.lua",
+  "Locales/frFR.lua",
   "Data/Schema.lua",
   "Data/Store.lua",
   "Data/Export.lua",
@@ -254,8 +255,8 @@ local function newText(parent)
   function t:SetTexture() end
   function t:SetTexCoord() end
   function t:SetAllPoints() end
-  function t:SetColorTexture() end
-  function t:SetTextColor() end
+  function t:SetColorTexture(...) self.color = { ... } end
+  function t:SetTextColor(...) self.textColor = { ... } end
   function t:SetJustifyH() end
   function t:SetText(s) self.text = s end
   function t:GetText() return self.text or "" end
@@ -310,6 +311,8 @@ local function newFrame(kind, name, parent, template)
   function f:SetWidth(v) self.w = v end
   function f:SetHeight(v) self.h = v end
   function f:SetSize(w, h) self.w = w self.h = h end
+  function f:SetBackdropColor(...) self.backdropColor = { ... } end
+  function f:SetBackdropBorderColor(...) self.backdropBorderColor = { ... } end
   function f:GetWidth() return self.w or 0 end
   function f:GetHeight() return self.h or 0 end
   function f:GetEffectiveScale() return 1 end
@@ -322,6 +325,13 @@ local function newFrame(kind, name, parent, template)
   end
   function f:Show() self.shown = true end
   function f:Hide() self.shown = false end
+  if kind == "Slider" then
+    f.value = 0
+    function f:SetMinMaxValues(minValue, maxValue) self.minValue, self.maxValue = minValue, maxValue end
+    function f:SetValueStep(step) self.valueStep = step end
+    function f:SetValue(value) self.value = value end
+    function f:GetValue() return self.value end
+  end
   if kind == "EditBox" then
     f.text = ""
     f.focused = false
@@ -332,6 +342,7 @@ local function newFrame(kind, name, parent, template)
     function f:HighlightText() self.highlighted = true end
     function f:SetFocus() self.focused = true end
     function f:ClearFocus() self.focused = false end
+    function f:IsKeyboardFocus() return self.focused end
     function f:SetCursorPosition(p) self.cursor = p or 0 end
   end
   setmetatable(f, frameMT)

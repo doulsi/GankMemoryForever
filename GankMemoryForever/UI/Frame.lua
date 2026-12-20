@@ -31,15 +31,110 @@ local THEME = {
   death    = { 0.95, 0.25, 0.18 },
 }
 
+local THEME_PRESET_ORDER = { "bloodred", "ocean", "forest", "violet", "gold" }
+local THEME_PRESETS = {
+  bloodred = {
+    label = "Blood red", accentHex = "ff2010", alpha = 0.94,
+    bg = { 0.10, 0.0013, 0.0013, 0.94 },
+    border = { 1.00, 0.1255, 0.0627, 1.0 },
+    titleBg = { 0.35, 0.0025, 0.0019, 1.0 },
+    accent = { 1.00, 0.1255, 0.0627, 0.50 },
+    buttonBg = { 0.25, 0.0038, 0.0025, 1.0 },
+    text = { 1.00, 0.82, 0.55, 1.0 }, dim = { 0.80, 0.45, 0.35, 1.0 },
+    head = { 1.00, 0.2939, 0.0157, 1.0 },
+    kill = { 0.30, 0.95, 0.35, 1.0 }, death = { 0.95, 0.25, 0.18, 1.0 },
+  },
+  ocean = {
+    label = "Ocean blue", accentHex = "2080ff", alpha = 0.94,
+    bg = { 0.01, 0.04, 0.10, 0.94 }, border = { 0.12, 0.50, 1.00, 1.0 },
+    titleBg = { 0.02, 0.10, 0.22, 1.0 }, accent = { 0.12, 0.50, 1.00, 0.50 },
+    buttonBg = { 0.03, 0.12, 0.25, 1.0 }, text = { 0.80, 0.92, 1.00, 1.0 },
+    dim = { 0.45, 0.65, 0.80, 1.0 }, head = { 0.30, 0.75, 1.00, 1.0 },
+    kill = { 0.30, 0.95, 0.65, 1.0 }, death = { 1.00, 0.35, 0.30, 1.0 },
+  },
+  forest = {
+    label = "Forest green", accentHex = "20a040", alpha = 0.94,
+    bg = { 0.01, 0.07, 0.03, 0.94 }, border = { 0.12, 0.63, 0.25, 1.0 },
+    titleBg = { 0.02, 0.16, 0.07, 1.0 }, accent = { 0.12, 0.63, 0.25, 0.50 },
+    buttonBg = { 0.03, 0.18, 0.08, 1.0 }, text = { 0.85, 1.00, 0.85, 1.0 },
+    dim = { 0.55, 0.75, 0.55, 1.0 }, head = { 0.35, 0.90, 0.40, 1.0 },
+    kill = { 0.40, 1.00, 0.45, 1.0 }, death = { 1.00, 0.45, 0.20, 1.0 },
+  },
+  violet = {
+    label = "Violet", accentHex = "a040ff", alpha = 0.94,
+    bg = { 0.06, 0.02, 0.10, 0.94 }, border = { 0.63, 0.25, 1.00, 1.0 },
+    titleBg = { 0.14, 0.04, 0.22, 1.0 }, accent = { 0.63, 0.25, 1.00, 0.50 },
+    buttonBg = { 0.18, 0.07, 0.28, 1.0 }, text = { 0.92, 0.85, 1.00, 1.0 },
+    dim = { 0.70, 0.55, 0.80, 1.0 }, head = { 0.80, 0.45, 1.00, 1.0 },
+    kill = { 0.40, 0.95, 0.65, 1.0 }, death = { 1.00, 0.30, 0.45, 1.0 },
+  },
+  gold = {
+    label = "Gold", accentHex = "ffc020", alpha = 0.94,
+    bg = { 0.08, 0.06, 0.02, 0.94 }, border = { 1.00, 0.75, 0.12, 1.0 },
+    titleBg = { 0.20, 0.13, 0.03, 1.0 }, accent = { 1.00, 0.75, 0.12, 0.50 },
+    buttonBg = { 0.25, 0.18, 0.05, 1.0 }, text = { 1.00, 0.92, 0.70, 1.0 },
+    dim = { 0.80, 0.68, 0.45, 1.0 }, head = { 1.00, 0.82, 0.25, 1.0 },
+    kill = { 0.45, 0.95, 0.40, 1.0 }, death = { 1.00, 0.35, 0.20, 1.0 },
+  },
+}
+
+local THEME_COLOR_KEYS = { "border", "titleBg", "accent", "buttonBg", "text", "dim", "head", "kill", "death" }
+
+local function copyThemeColor(color, alpha)
+  return { color[1], color[2], color[3], alpha or color[4] or 1.0 }
+end
+
+local function applyThemePreset(preset, alpha)
+  THEME.bg = copyThemeColor(preset.bg, alpha)
+  for _, key in ipairs(THEME_COLOR_KEYS) do
+    THEME[key] = copyThemeColor(preset[key])
+  end
+end
+
+local function presetForAccent(hex)
+  if type(hex) ~= "string" then return nil end
+  hex = hex:gsub("^#", ""):lower()
+  for _, id in ipairs(THEME_PRESET_ORDER) do
+    if THEME_PRESETS[id].accentHex == hex then return id end
+  end
+  return nil
+end
+
+GMF.UI.THEME_PRESET_ORDER = THEME_PRESET_ORDER
+GMF.UI.THEME_PRESETS = THEME_PRESETS
+GMF.UI.presetForAccent = presetForAccent
+
+function GMF.UI.selectThemePreset(id)
+  local preset = THEME_PRESETS[id]
+  if not preset or not GMF.Store or not GMF.Store.settings then return false end
+  local s = GMF.Store.settings()
+  s.themePreset = id
+  s.themeAccent = preset.accentHex
+  s.themeBgAlpha = preset.alpha
+  GMF.UI.refreshTheme()
+  if GMF.UI.refresh then GMF.UI.refresh() end
+  return true
+end
+
 function GMF.UI.refreshTheme()
   local s = {}
   if GMF.Store and GMF.Store.settings then
     local ok, settings = pcall(GMF.Store.settings)
     if ok and type(settings) == "table" then s = settings end
   end
-  local accent = hexToRGB(s.themeAccent) or { 0.85, 0.12, 0.08 }
   local alpha = tonumber(s.themeBgAlpha) or 0.94
   if alpha < 0 or alpha > 1 then alpha = 0.94 end
+  local presetId = s.themePreset
+  if presetId == "auto" or presetId == nil then
+    presetId = presetForAccent(s.themeAccent) or "custom"
+  end
+  local preset = THEME_PRESETS[presetId]
+  if preset then
+    applyThemePreset(preset, alpha)
+    return
+  end
+  local r, g, b = hexToRGB(s.themeAccent)
+  local accent = r and { r, g, b } or { 0.85, 0.12, 0.08 }
   THEME.bg       = { 0.10 * accent[1], 0.01 * accent[2], 0.02 * accent[3], alpha }
   THEME.border   = { accent[1], accent[2], accent[3], 1.0 }
   THEME.titleBg  = { 0.35 * accent[1], 0.02 * accent[2], 0.03 * accent[3], 1.0 }
@@ -58,12 +153,21 @@ local FRAME_W, FRAME_H = 620, 480
 local TITLE_H = 28
 local ROW_H, MAX_ROWS, MAX_COLS = 18, 20, 8
 
-local frame, titleBar, scrollFrame, scrollChild, popup, factionIconTex
+local frame, titleBar, scrollFrame, scrollChild, popup, factionIconTex, settingsPane, settingsChild, settingsNav, quickSettings
 local tabButtons = {}
 local headerButtons = {}
 local dropdowns = {}
 local rows = {}
 local els = {}
+local settingsChecks, settingsInputs, settingsStatus = {}, {}, {}
+local settingsSliders, settingsSliderValues = {}, {}
+local settingsSliderUpdating = {}
+local settingsPresetCards = {}
+local quickControls = {}
+local quickOpacityUpdating = false
+local settingsButtons, settingsButtonsByKey = {}, {}
+local settingsLabels = {}
+local settingsGroupWidgets = { general = {}, theme = {} }
 local scrollOffset, lastTotal, lastTab = 0, 0, nil
 local popupKey = nil
 
@@ -488,9 +592,11 @@ local function makePopupRow(parent, i)
   local bg = row:CreateTexture(nil, "BACKGROUND")
   bg:SetAllPoints(row)
   bg:SetColorTexture(unpack(THEME.buttonBg))
+  row.themeBg = bg
   local hl = row:CreateTexture(nil, "HIGHLIGHT")
   hl:SetAllPoints(row)
   hl:SetColorTexture(unpack(THEME.accent))
+  row.themeHighlight = hl
   local cb = CreateFrame("Button", nil, row)
   cb:SetSize(16, 16)
   cb:SetPoint("LEFT", row, "LEFT", 2, 0)
@@ -644,7 +750,7 @@ end
 -- pane's widgets
 local PANE_ELS = {
   "overview", "exportBox", "debugBox", "exportHint", "exportStatus",
-  "debugHint", "exportSaveBtn", "debugSaveBtn", "debugCopyBtn", "shareBtn",
+  "debugHint", "exportSaveBtn", "debugSaveBtn", "debugCopyBtn", "shareBtn", "settingsPane",
 }
 for _, k in ipairs(OV_CARD_KEYS) do PANE_ELS[#PANE_ELS + 1] = k end
 
@@ -679,14 +785,240 @@ local PANES = {
     show = { "debugBox", "debugHint", "debugSaveBtn", "debugCopyBtn" },
     render = function() GMF.UI.fillDebugBox() end,
   },
+  settings = {
+    show = { "settingsPane" },
+    render = function() GMF.UI.refreshSettings() end,
+  },
 }
+
+local function layoutSettingsSliders()
+  if not settingsChild then return end
+  local width = settingsChild:GetWidth()
+  if GMF.isSecret(width) or type(width) ~= "number" or width <= 0 then width = FRAME_W - 200 end
+  for key, slider in pairs(settingsSliders) do
+    slider:SetWidth(math.max(120, width - 80))
+    local label = settingsSliderValues[key]
+    if label then
+      if label.ClearAllPoints then label:ClearAllPoints() end
+      label:SetPoint("TOPLEFT", settingsChild, "TOPLEFT", math.max(0, width - 60), slider.gmfY - 62)
+    end
+  end
+end
+
+local function layoutPresetCards()
+  if not settingsChild then return end
+  local width = settingsChild:GetWidth()
+  if GMF.isSecret(width) or type(width) ~= "number" or width <= 0 then width = FRAME_W - 200 end
+  local cardWidth = math.max(90, math.floor((width - 44) / 2))
+  local index = 0
+  for _, id in ipairs(THEME_PRESET_ORDER) do
+    local card = settingsPresetCards[id]
+    if card then
+      local column = index % 2
+      local row = math.floor(index / 2)
+      card.button:SetWidth(cardWidth)
+      card.button:SetPoint("TOPLEFT", settingsChild, "TOPLEFT",
+        16 + column * (cardWidth + 12), -82 - row * 72)
+      if card.preview then card.preview:SetWidth(cardWidth - 12) end
+      if card.accentStrip then card.accentStrip:SetWidth(cardWidth - 12) end
+      index = index + 1
+    end
+  end
+end
+
+function GMF.UI.refreshSettings()
+  if not settingsPane then return end
+  local s = GMF.Store.settings()
+  local general = GMF.UI.state.settingsMenu ~= "theme"
+  if settingsChild then settingsChild:SetHeight(general and 430 or 530) end
+  for _, w in ipairs(settingsGroupWidgets.general) do
+    if general then w:Show() else w:Hide() end
+  end
+  for _, w in ipairs(settingsGroupWidgets.theme) do
+    if general then w:Hide() else w:Show() end
+  end
+  for key, cb in pairs(settingsChecks) do
+    local value = s[key]
+    if value == nil then value = GMF.Schema.SETTING_DEFAULTS[key] end
+    local enabled = value == true
+    cb:SetChecked(enabled)
+    local status = settingsStatus[key]
+    if status then
+      status:SetText(enabled and GMF.L.SETTINGS_ON or GMF.L.SETTINGS_OFF)
+      status:SetTextColor(unpack(enabled and THEME.kill or THEME.death))
+    end
+  end
+  for key, box in pairs(settingsInputs) do
+    local value = s[key]
+    if key == "nemesisThreshold" then
+      value = GMF.Nemesis.threshold()
+    elseif key == "themeAccent" then
+      value = value or GMF.Schema.SETTING_DEFAULTS.themeAccent
+    elseif key == "themeBgAlpha" then
+      value = tonumber(value) or GMF.Schema.SETTING_DEFAULTS.themeBgAlpha
+    end
+    if not (box.IsKeyboardFocus and box:IsKeyboardFocus()) then
+      box:SetText(tostring(value))
+    end
+  end
+  for key, slider in pairs(settingsSliders) do
+    local value = s[key]
+    if key == "nemesisThreshold" then
+      value = GMF.Nemesis.threshold()
+    else
+      value = tonumber(value) or GMF.Schema.SETTING_DEFAULTS[key]
+    end
+    settingsSliderUpdating[key] = true
+    slider:SetValue(value)
+    settingsSliderUpdating[key] = false
+    local label = settingsSliderValues[key]
+    if label then
+      if key == "themeBgAlpha" then
+        label:SetText(string.format("%d%%", math.floor(value * 100 + 0.5)))
+      else
+        label:SetText(tostring(math.floor(value + 0.5)))
+      end
+    end
+  end
+  layoutSettingsSliders()
+  layoutPresetCards()
+  if quickControls.quickNemesisAlert then
+    local enabled = s.nemesisAlert
+    if enabled == nil then enabled = GMF.Schema.SETTING_DEFAULTS.nemesisAlert end
+    quickControls.quickNemesisAlert:SetChecked(enabled == true)
+  end
+  if quickControls.quickOpacity then
+    local value = tonumber(s.themeBgAlpha) or GMF.Schema.SETTING_DEFAULTS.themeBgAlpha
+    if quickControls.quickOpacityIsBox then
+      local box = quickControls.quickOpacity
+      if not (box.IsKeyboardFocus and box:IsKeyboardFocus()) then box:SetText(tostring(value)) end
+    else
+      quickOpacityUpdating = true
+      quickControls.quickOpacity:SetValue(value)
+      quickOpacityUpdating = false
+    end
+    if quickControls.opacityLabel then
+      quickControls.opacityLabel:SetText(string.format("%d%%", math.floor(value * 100 + 0.5)))
+    end
+  end
+  if settingsButtonsByKey.general then
+    if general then settingsButtonsByKey.general:LockHighlight()
+    else settingsButtonsByKey.general:UnlockHighlight() end
+  end
+  if settingsButtonsByKey.theme then
+    if general then settingsButtonsByKey.theme:UnlockHighlight()
+    else settingsButtonsByKey.theme:LockHighlight() end
+  end
+  for _, id in ipairs(THEME_PRESET_ORDER) do
+    local button = settingsButtonsByKey["preset_" .. id]
+    if button then
+      local selected = s.themePreset == id
+      if not selected and (s.themePreset == "auto" or s.themePreset == nil) then
+        selected = presetForAccent(s.themeAccent) == id
+      end
+      if selected then button:LockHighlight() else button:UnlockHighlight() end
+    end
+  end
+end
+
+GMF.UI._settingControl = function(key)
+  return settingsChecks[key] or settingsInputs[key] or settingsButtonsByKey[key] or quickControls[key]
+end
+
+GMF.UI._settingStatus = function(key)
+  return settingsStatus[key]
+end
+
+GMF.UI._theme = function() return THEME end
+
+local function paintButton(b)
+  if not b then return end
+  local bg = b.presetButtonBg or THEME.buttonBg
+  local highlight = b.presetAccent or THEME.accent
+  local text = b.presetText or THEME.text
+  if b.themeBg then b.themeBg:SetColorTexture(unpack(bg)) end
+  if b.themeHighlight then b.themeHighlight:SetColorTexture(unpack(highlight)) end
+  if b.themeText then b.themeText:SetTextColor(unpack(text)) end
+end
+
+local function paintText(el, color)
+  if el and el.SetTextColor then el:SetTextColor(unpack(color)) end
+end
+
+-- apply the current theme to widgets that already exist; refreshTheme only
+-- rebuilds the color table, so this pass is what makes settings visible live.
+local function paintTheme()
+  if not frame then return end
+  frame:SetBackdropColor(unpack(THEME.bg))
+  frame:SetBackdropBorderColor(unpack(THEME.border))
+  if titleBar then
+    titleBar:SetBackdropColor(unpack(THEME.titleBg))
+    titleBar:SetBackdropBorderColor(unpack(THEME.border))
+    paintText(titleBar.themeText, THEME.text)
+  end
+  if popup then
+    popup:SetBackdropColor(unpack(THEME.bg))
+    popup:SetBackdropBorderColor(unpack(THEME.border))
+  end
+  if settingsNav and settingsNav.themeBg then
+    settingsNav.themeBg:SetColorTexture(unpack(THEME.buttonBg))
+  end
+  if quickSettings then
+    quickSettings:SetBackdropColor(unpack(THEME.bg))
+    quickSettings:SetBackdropBorderColor(unpack(THEME.border))
+  end
+  for _, b in pairs(tabButtons) do paintButton(b) end
+  for _, d in pairs(dropdowns) do paintButton(d.btn) end
+  for _, b in ipairs(headerButtons) do
+    if b.themeHighlight then b.themeHighlight:SetColorTexture(unpack(THEME.accent)) end
+    paintText(b.label, THEME.head)
+  end
+  for _, row in ipairs(rows) do
+    if row.themeHighlight then row.themeHighlight:SetColorTexture(unpack(THEME.accent)) end
+    for _, fs in ipairs(row.texts or {}) do paintText(fs, THEME.text) end
+  end
+  if popup then
+    for _, row in ipairs(popup.rows or {}) do
+      if row.themeBg then row.themeBg:SetColorTexture(unpack(THEME.buttonBg)) end
+      if row.themeHighlight then row.themeHighlight:SetColorTexture(unpack(THEME.accent)) end
+      paintText(row.label, THEME.text)
+    end
+  end
+  for _, b in ipairs(settingsButtons) do paintButton(b) end
+  for _, label in ipairs(settingsLabels) do
+    if label.themeRole ~= "status" then
+      local color = label.themeRole == "dim" and THEME.dim
+        or label.themeRole == "head" and THEME.head or THEME.text
+      paintText(label, color)
+    end
+  end
+  paintText(els.overview, THEME.text)
+  paintText(els.detail, THEME.text)
+  paintText(els.footer, THEME.dim)
+  paintText(els.exportHint, THEME.dim)
+  paintText(els.exportStatus, THEME.dim)
+  paintText(els.debugHint, THEME.dim)
+  for i = 1, OV_CARDS do
+    paintText(els["ovCardL" .. i], THEME.dim)
+    paintText(els["ovCardV" .. i], THEME.text)
+  end
+end
 
 -- repaint the whole window for the current tab: tab highlight + dropdown
 -- labels, one hide pass over every pane widget (the reset transition), then
 -- the current pane's widgets + content
 function GMF.UI.refresh()
   if not frame then return end
+  if settingsChild then
+    local w = frame:GetWidth()
+    if GMF.isSecret(w) or type(w) ~= "number" or w <= 0 then w = FRAME_W end
+    settingsChild:SetWidth(math.max(240, w - 200))
+    layoutSettingsSliders()
+    layoutPresetCards()
+  end
+  paintTheme()
   local s = GMF.UI.state
+  if quickSettings and (s.tab ~= "settings" or not s.visible) then quickSettings:Hide() end
   -- title-bar faction banner (re-read: the faction can be Secret early at login)
   if factionIconTex then
     local f = UnitFactionGroup and UnitFactionGroup("player") or nil
@@ -784,6 +1116,7 @@ function GMF.UI.apply()
     frame:Show()
     GMF.UI.refresh()
   else
+    if quickSettings then quickSettings:Hide() end
     frame:Hide()
   end
 end
@@ -844,13 +1177,404 @@ local function themedButton(parent, w, h)
   local bg = b:CreateTexture(nil, "BACKGROUND")
   bg:SetAllPoints(b)
   bg:SetColorTexture(unpack(THEME.buttonBg))
+  b.themeBg = bg
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetAllPoints(b)
   hl:SetColorTexture(unpack(THEME.accent))
+  b.themeHighlight = hl
   b:SetNormalFontObject("GameFontNormalSmall")
   local fs = b.GetFontString and b:GetFontString()
+  b.themeText = fs
   if fs and fs.SetTextColor then fs:SetTextColor(unpack(THEME.text)) end
   return b
+end
+
+local function trackSettingsWidget(group, widget)
+  settingsGroupWidgets[group][#settingsGroupWidgets[group] + 1] = widget
+  widget:Show()
+end
+
+local function settingsLabel(parent, text, x, y, role, group)
+  local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  label:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+  label:SetText(text)
+  label.themeRole = role
+  local color = role == "dim" and THEME.dim or role == "head" and THEME.head or THEME.text
+  label:SetTextColor(unpack(color))
+  settingsLabels[#settingsLabels + 1] = label
+  if group then trackSettingsWidget(group, label) else label:Show() end
+  return label
+end
+
+local function settingsStatusLabel(parent, key, y, group)
+  local status = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  status:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -16, y - 2)
+  status:SetText(GMF.L.SETTINGS_OFF)
+  status:SetTextColor(unpack(THEME.death))
+  status.themeRole = "status"
+  settingsLabels[#settingsLabels + 1] = status
+  settingsStatus[key] = status
+  trackSettingsWidget(group, status)
+  return status
+end
+
+local function registerSettingsButton(key, button, group)
+  settingsButtons[#settingsButtons + 1] = button
+  settingsButtonsByKey[key] = button
+  if group then trackSettingsWidget(group, button) else button:Show() end
+  return button
+end
+
+local function settingsCheck(parent, key, text, y, group)
+  local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+  cb:SetPoint("TOPLEFT", parent, "TOPLEFT", 16, y)
+  cb:SetScript("OnClick", function(self)
+    GMF.Store.settings()[key] = self:GetChecked() and true or false
+    if key == "nameplateDistance" and GMF.Events.applyPlateCVars then
+      GMF.Events.applyPlateCVars()
+    end
+    if key == "debugAll" and GMF.Events.applyCaptureAll then
+      GMF.Events.applyCaptureAll()
+    end
+    GMF.UI.refresh()
+  end)
+  settingsChecks[key] = cb
+  trackSettingsWidget(group, cb)
+  settingsLabel(parent, text, 44, y - 2, "text", group)
+  settingsLabel(parent, GMF.L["SETTINGS_DESC_" .. key:upper()] or "", 44, y - 18, "dim", group)
+  settingsStatusLabel(parent, key, y, group)
+  return cb
+end
+
+local function createSettingsSlider(parent)
+  local ok, slider = pcall(CreateFrame, "Slider", nil, parent, "OptionsSliderTemplate")
+  if not ok or not slider then return nil end
+  if not (slider.SetMinMaxValues and slider.SetValueStep and slider.SetValue) then return nil end
+  return slider
+end
+
+local function settingsInput(parent, key, text, y, width, group, validate, step, minValue, maxValue)
+  settingsLabel(parent, text, 16, y - 3, "text", group)
+  settingsLabel(parent, GMF.L["SETTINGS_DESC_" .. key:upper()] or "", 16, y - 18, "dim", group)
+  local controlY = y - 36
+  local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+  box:SetSize(width, 20)
+  box:SetPoint("TOPLEFT", parent, "TOPLEFT", 16, controlY)
+  box:SetAutoFocus(false)
+  local function apply()
+    local value = validate(box:GetText())
+    if value ~= nil then
+      GMF.Store.settings()[key] = value
+      if key == "themeAccent" then GMF.Store.settings().themePreset = "custom" end
+      if (key == "themeAccent" or key == "themeBgAlpha") and GMF.UI.refreshTheme then
+        GMF.UI.refreshTheme()
+      end
+    end
+    box:ClearFocus()
+    GMF.UI.refresh()
+  end
+  box:SetScript("OnEnterPressed", apply)
+  settingsInputs[key] = box
+  trackSettingsWidget(group, box)
+
+  local nextX = 16 + width + 8
+  if step then
+    local function stepValue(direction)
+      local current = tonumber(GMF.Store.settings()[key]) or GMF.Schema.SETTING_DEFAULTS[key]
+      local value = current + direction * step
+      if key == "nemesisThreshold" then
+        value = math.floor(value)
+      else
+        value = math.floor(value * 100 + 0.5) / 100
+      end
+      value = math.max(minValue, math.min(maxValue, value))
+      box:SetText(tostring(value))
+      apply()
+    end
+    local decrease = themedButton(parent, 24, 20)
+    decrease:SetPoint("TOPLEFT", parent, "TOPLEFT", nextX, controlY)
+    decrease:SetText("-")
+    decrease:SetScript("OnClick", function() stepValue(-1) end)
+    registerSettingsButton("decrease_" .. key, decrease, group)
+    local increase = themedButton(parent, 24, 20)
+    increase:SetPoint("TOPLEFT", parent, "TOPLEFT", nextX + 28, controlY)
+    increase:SetText("+")
+    increase:SetScript("OnClick", function() stepValue(1) end)
+    registerSettingsButton("increase_" .. key, increase, group)
+    nextX = nextX + 64
+  end
+
+  local applyButton = themedButton(parent, 60, 20)
+  applyButton:SetPoint("TOPLEFT", parent, "TOPLEFT", nextX, controlY)
+  applyButton:SetText(GMF.L.SETTINGS_APPLY)
+  applyButton:SetScript("OnClick", apply)
+  registerSettingsButton("apply_" .. key, applyButton, group)
+
+  if step then
+    local slider = createSettingsSlider(parent)
+    if slider then
+      slider:SetPoint("TOPLEFT", parent, "TOPLEFT", 16, y - 62)
+      slider:SetHeight(16)
+      slider:SetWidth(180)
+      slider:SetMinMaxValues(minValue, maxValue)
+      slider:SetValueStep(step)
+      slider:SetValue(tonumber(GMF.Store.settings()[key]) or GMF.Schema.SETTING_DEFAULTS[key])
+      slider.gmfY = y
+      slider.gmfStep = step
+      slider:SetScript("OnValueChanged", function(self, value)
+        if settingsSliderUpdating[key] then return end
+        value = tonumber(value) or GMF.Store.settings()[key] or GMF.Schema.SETTING_DEFAULTS[key]
+        if key == "nemesisThreshold" then
+          value = math.floor(value + 0.5)
+        else
+          value = math.floor(value * 100 + 0.5) / 100
+        end
+        value = math.max(minValue, math.min(maxValue, value))
+        GMF.Store.settings()[key] = value
+        if (key == "themeAccent" or key == "themeBgAlpha") and GMF.UI.refreshTheme then
+          GMF.UI.refreshTheme()
+        end
+        box:SetText(tostring(value))
+        GMF.UI.refresh()
+      end)
+      settingsSliders[key] = slider
+      settingsButtonsByKey["slider_" .. key] = slider
+      trackSettingsWidget(group, slider)
+      local valueLabel = settingsLabel(parent, "", 0, y - 62, "text", group)
+      slider.gmfValueLabel = valueLabel
+      settingsSliderValues[key] = valueLabel
+    end
+  end
+  return box
+end
+
+local function validateThreshold(text)
+  local n = tonumber(text)
+  if n and n >= 1 and n <= 20 then return math.floor(n) end
+  return nil
+end
+
+local function validateAccent(text)
+  local hex = tostring(text or ""):gsub("^#", ""):lower()
+  if #hex == 6 and hex:match("^%x%x%x%x%x%x$") then return hex end
+  return nil
+end
+
+local function validateAlpha(text)
+  local a = tonumber(text)
+  if a and a >= 0 and a <= 1 then return a end
+  return nil
+end
+
+local function buildSettingsUI()
+  settingsPane = CreateFrame("Frame", nil, frame)
+  settingsPane:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(TITLE_H + 86))
+  settingsPane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 44)
+  els.settingsPane = settingsPane
+
+  settingsLabel(settingsPane, GMF.L.SETTINGS_TITLE or "Settings", 16, 2, "head")
+
+  settingsNav = CreateFrame("Frame", nil, settingsPane)
+  settingsNav:SetPoint("TOPLEFT", settingsPane, "TOPLEFT", 0, -42)
+  settingsNav:SetPoint("BOTTOMLEFT", settingsPane, "BOTTOMLEFT", 0, 0)
+  settingsNav:SetWidth(140)
+  settingsNav:EnableMouse(true)
+  settingsNav.themeBg = settingsNav:CreateTexture(nil, "BACKGROUND")
+  settingsNav.themeBg:SetAllPoints(settingsNav)
+  settingsNav.themeBg:SetColorTexture(unpack(THEME.buttonBg))
+  els.settingsNav = settingsNav
+
+  local settingsScroll = CreateFrame("ScrollFrame", nil, settingsPane)
+  settingsScroll:SetPoint("TOPLEFT", settingsPane, "TOPLEFT", 152, -42)
+  settingsScroll:SetPoint("BOTTOMRIGHT", settingsPane, "BOTTOMRIGHT", 0, 0)
+  settingsScroll:EnableMouse(true)
+  els.settingsScroll = settingsScroll
+  settingsChild = CreateFrame("Frame", nil, settingsScroll)
+  settingsChild:SetWidth(FRAME_W - 200)
+  settingsChild:SetHeight(530)
+  settingsScroll:SetScrollChild(settingsChild)
+  settingsChild:Show()
+  settingsScroll:SetScript("OnMouseWheel", function(self, delta)
+    if self.GetVerticalScroll and self.SetVerticalScroll then
+      self:SetVerticalScroll(self:GetVerticalScroll() - delta * 20)
+    end
+  end)
+
+  local generalBtn = themedButton(settingsNav, 120, 22)
+  generalBtn:SetPoint("TOPLEFT", settingsNav, "TOPLEFT", 8, 0)
+  generalBtn:SetText(GMF.L.SETTINGS_GENERAL)
+  generalBtn:SetScript("OnClick", function() GMF.UI.set({ settingsMenu = "general" }) end)
+  registerSettingsButton("general", generalBtn)
+
+  local themeBtn = themedButton(settingsNav, 120, 22)
+  themeBtn:SetPoint("TOPLEFT", settingsNav, "TOPLEFT", 8, -32)
+  themeBtn:SetText(GMF.L.SETTINGS_THEME)
+  themeBtn:SetScript("OnClick", function() GMF.UI.set({ settingsMenu = "theme" }) end)
+  registerSettingsButton("theme", themeBtn)
+
+  settingsLabel(settingsNav, GMF.L.SETTINGS_NAV or "Sections", 10, -70, "dim")
+
+  local doneBtn = themedButton(settingsPane, 80, 22)
+  doneBtn:SetPoint("TOPRIGHT", settingsPane, "TOPRIGHT", 0, 0)
+  doneBtn:SetText(GMF.L.SETTINGS_DONE)
+  doneBtn:SetScript("OnClick", function()
+    if quickSettings then quickSettings:Hide() end
+    GMF.UI.set({ tab = "overview" })
+  end)
+  registerSettingsButton("doneSettings", doneBtn)
+
+  local quickBtn = themedButton(settingsPane, 80, 22)
+  quickBtn:SetPoint("TOPRIGHT", doneBtn, "TOPLEFT", -6, 0)
+  quickBtn:SetText(GMF.L.SETTINGS_QUICK or "Quick")
+  quickBtn:SetScript("OnClick", function()
+    if not quickSettings then return end
+    if quickSettings:IsShown() then quickSettings:Hide() else quickSettings:Show() end
+  end)
+  registerSettingsButton("quickSettings", quickBtn)
+
+  settingsLabel(settingsChild, GMF.L.SETTINGS_GENERAL_TITLE, 16, -36, "head", "general")
+  settingsCheck(settingsChild, "nemesisAlert", GMF.L.SETTINGS_ALERT, -68, "general")
+  settingsInput(settingsChild, "nemesisThreshold", GMF.L.SETTINGS_THRESHOLD,
+    -112, 40, "general", validateThreshold, 1, 1, 20)
+  settingsCheck(settingsChild, "suppressInInstances", GMF.L.SETTINGS_SUPPRESS, -214, "general")
+  settingsCheck(settingsChild, "nameplateDistance", GMF.L.SETTINGS_PLATES, -256, "general")
+  settingsCheck(settingsChild, "shareSightings", GMF.L.SETTINGS_SHARE, -298, "general")
+  settingsCheck(settingsChild, "debugAll", GMF.L.SETTINGS_DEBUG, -340, "general")
+  settingsLabel(settingsChild, GMF.L.SETTINGS_HINT, 16, -388, "dim", "general")
+
+  settingsLabel(settingsChild, GMF.L.SETTINGS_THEME_TITLE, 16, -36, "head", "theme")
+  settingsLabel(settingsChild, GMF.L.SETTINGS_PRESETS, 16, -58, "dim", "theme")
+  for _, id in ipairs(THEME_PRESET_ORDER) do
+    local preset = THEME_PRESETS[id]
+    local presetId = id
+    local button = themedButton(settingsChild, 188, 64)
+    button:SetText("")
+    button.presetButtonBg = preset.buttonBg
+    button.presetAccent = preset.accent
+    button.presetText = preset.text
+    local preview = button:CreateTexture(nil, "ARTWORK")
+    preview:SetPoint("TOPLEFT", button, "TOPLEFT", 6, -6)
+    preview:SetSize(176, 24)
+    preview:SetColorTexture(unpack(preset.bg))
+    local accentStrip = button:CreateTexture(nil, "ARTWORK")
+    accentStrip:SetPoint("TOPLEFT", preview, "BOTTOMLEFT", 0, 0)
+    accentStrip:SetSize(176, 4)
+    accentStrip:SetColorTexture(unpack(preset.accent))
+    local cardLabel = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    cardLabel:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 6, 6)
+    cardLabel:SetText(GMF.L["THEME_" .. id:upper()] or preset.label)
+    cardLabel:SetTextColor(unpack(preset.text))
+    trackSettingsWidget("theme", cardLabel)
+    settingsPresetCards[id] = { button = button, preview = preview, accentStrip = accentStrip, preset = preset }
+    button:SetScript("OnClick", function() GMF.UI.selectThemePreset(presetId) end)
+    registerSettingsButton("preset_" .. id, button, "theme")
+  end
+  settingsInput(settingsChild, "themeAccent", GMF.L.SETTINGS_ACCENT,
+    -318, 80, "theme", validateAccent)
+  settingsInput(settingsChild, "themeBgAlpha", GMF.L.SETTINGS_ALPHA,
+    -374, 50, "theme", validateAlpha, 0.05, 0, 1)
+  local reset = themedButton(settingsChild, 180, 20)
+  reset:SetPoint("TOPLEFT", settingsChild, "TOPLEFT", 16, -474)
+  reset:SetText(GMF.L.SETTINGS_RESET_THEME)
+  reset:SetScript("OnClick", function()
+    local defaults = GMF.Schema.SETTING_DEFAULTS
+    local s = GMF.Store.settings()
+    s.themePreset = "bloodred"
+    s.themeAccent = defaults.themeAccent
+    s.themeBgAlpha = defaults.themeBgAlpha
+    GMF.UI.refreshTheme()
+    GMF.UI.refresh()
+  end)
+  registerSettingsButton("resetTheme", reset, "theme")
+  settingsLabel(settingsChild, GMF.L.SETTINGS_HINT, 16, -506, "dim", "theme")
+
+  quickSettings = CreateFrame("Frame", "GankMemoryForeverQuickSettings", UIParent, "BackdropTemplate")
+  quickSettings:SetSize(240, 150)
+  quickSettings:SetPoint("TOPLEFT", quickBtn, "BOTTOMLEFT", 0, -4)
+  quickSettings:SetFrameStrata("DIALOG")
+  quickSettings:SetFrameLevel(40)
+  quickSettings:SetBackdrop(themedBackdrop())
+  quickSettings:SetBackdropColor(unpack(THEME.bg))
+  quickSettings:SetBackdropBorderColor(unpack(THEME.border))
+  quickSettings:EnableMouse(true)
+  els.quickSettingsFrame = quickSettings
+  settingsLabel(quickSettings, GMF.L.SETTINGS_QUICK_TITLE or "Quick settings", 12, 10, "head")
+
+  local quickAlert = CreateFrame("CheckButton", nil, quickSettings, "UICheckButtonTemplate")
+  quickAlert:SetPoint("TOPLEFT", quickSettings, "TOPLEFT", 12, -42)
+  quickAlert:SetScript("OnClick", function(self)
+    GMF.Store.settings().nemesisAlert = self:GetChecked() and true or false
+    GMF.UI.refresh()
+  end)
+  quickControls.quickNemesisAlert = quickAlert
+  settingsLabel(quickSettings, GMF.L.SETTINGS_ALERT, 40, -44, "text")
+
+  local function setQuickOpacity(value)
+    value = tonumber(value) or GMF.Schema.SETTING_DEFAULTS.themeBgAlpha
+    value = math.floor(value * 100 + 0.5) / 100
+    value = math.max(0, math.min(1, value))
+    GMF.Store.settings().themeBgAlpha = value
+    GMF.UI.refreshTheme()
+    GMF.UI.refresh()
+  end
+  local quickOpacity = createSettingsSlider(quickSettings)
+  if quickOpacity then
+    quickOpacity:SetPoint("TOPLEFT", quickSettings, "TOPLEFT", 12, -76)
+    quickOpacity:SetSize(200, 16)
+    quickOpacity:SetMinMaxValues(0, 1)
+    quickOpacity:SetValueStep(0.05)
+    quickOpacity:SetValue(tonumber(GMF.Store.settings().themeBgAlpha) or GMF.Schema.SETTING_DEFAULTS.themeBgAlpha)
+    quickOpacity:SetScript("OnValueChanged", function(self, value)
+      if quickOpacityUpdating then return end
+      setQuickOpacity(value)
+    end)
+    quickControls.quickOpacity = quickOpacity
+  else
+    local box = CreateFrame("EditBox", nil, quickSettings, "InputBoxTemplate")
+    box:SetSize(80, 20)
+    box:SetPoint("TOPLEFT", quickSettings, "TOPLEFT", 12, -76)
+    box:SetAutoFocus(false)
+    box:SetText(tostring(GMF.Store.settings().themeBgAlpha or GMF.Schema.SETTING_DEFAULTS.themeBgAlpha))
+    box:SetScript("OnEnterPressed", function(self)
+      local value = validateAlpha(self:GetText())
+      if value ~= nil then setQuickOpacity(value) end
+      self:ClearFocus()
+      GMF.UI.refresh()
+    end)
+    quickControls.quickOpacity = box
+    quickControls.quickOpacityIsBox = true
+    local apply = themedButton(quickSettings, 60, 20)
+    apply:SetPoint("TOPLEFT", quickSettings, "TOPLEFT", 100, -76)
+    apply:SetText(GMF.L.SETTINGS_APPLY)
+    apply:SetScript("OnClick", function()
+      local value = validateAlpha(box:GetText())
+      if value ~= nil then setQuickOpacity(value) end
+      box:ClearFocus()
+      GMF.UI.refresh()
+    end)
+    registerSettingsButton("quickApplyOpacity", apply)
+  end
+  quickControls.opacityLabel = settingsLabel(quickSettings, "", 12, -100, "dim")
+
+  local allBtn = themedButton(quickSettings, 100, 20)
+  allBtn:SetPoint("BOTTOMLEFT", quickSettings, "BOTTOMLEFT", 12, 10)
+  allBtn:SetText(GMF.L.SETTINGS_ALL or "All settings")
+  allBtn:SetScript("OnClick", function()
+    quickSettings:Hide()
+    GMF.UI.set({ tab = "settings" })
+  end)
+  registerSettingsButton("quickAllSettings", allBtn)
+
+  local closeBtn = themedButton(quickSettings, 60, 20)
+  closeBtn:SetPoint("BOTTOMRIGHT", quickSettings, "BOTTOMRIGHT", -12, 10)
+  closeBtn:SetText(GMF.L.SETTINGS_CLOSE or "Close")
+  closeBtn:SetScript("OnClick", function() quickSettings:Hide() end)
+  registerSettingsButton("quickClose", closeBtn)
+  quickSettings:Hide()
+
+  layoutSettingsSliders()
+  layoutPresetCards()
+  settingsPane:Hide()
 end
 
 local function makeRow(i)
@@ -861,6 +1585,7 @@ local function makeRow(i)
   local hl = row:CreateTexture(nil, "HIGHLIGHT")
   hl:SetAllPoints(row)
   hl:SetColorTexture(unpack(THEME.accent))
+  row.themeHighlight = hl
   row.texts = {}
   for c = 1, MAX_COLS do
     local fs = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -880,6 +1605,7 @@ local function makeHeaderButton(i)
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetAllPoints(b)
   hl:SetColorTexture(unpack(THEME.accent))
+  b.themeHighlight = hl
   b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   b.label:SetPoint("LEFT", b, "LEFT", 2, 0)
   b.label:SetTextColor(unpack(THEME.head))
@@ -923,6 +1649,7 @@ end
 -- tabs, filter dropdowns, pooled list rows, overview/export/debug panes
 function GMF.UI.init()
   if frame then return end
+  GMF.UI.refreshTheme()
   frame = CreateFrame("Frame", "GankMemoryForeverFrame", UIParent, "BackdropTemplate")
   frame:SetFrameStrata("DIALOG")
   frame:SetWidth(FRAME_W)
@@ -961,6 +1688,7 @@ function GMF.UI.init()
   title:SetPoint("LEFT", titleIcon, "RIGHT", 6, 0)
   title:SetText("GankMemoryForever")
   title:SetTextColor(unpack(THEME.text))
+  titleBar.themeText = title
   -- the player's own faction banner next to the title
   factionIconTex = titleBar:CreateTexture(nil, "ARTWORK")
   factionIconTex:SetSize(16, 16)
@@ -973,7 +1701,7 @@ function GMF.UI.init()
   local labels = {
     overview = GMF.L.TAB_OVERVIEW, kills = GMF.L.TAB_KILLS, deaths = GMF.L.TAB_DEATHS,
     players = GMF.L.TAB_PLAYERS, zones = GMF.L.TAB_ZONES, classes = GMF.L.TAB_CLASSES,
-    export = GMF.L.TAB_EXPORT, debug = GMF.L.TAB_DEBUG,
+    export = GMF.L.TAB_EXPORT, debug = GMF.L.TAB_DEBUG, settings = GMF.L.TAB_SETTINGS,
   }
   for _, id in ipairs(GMF.UI.TABS) do
     local b = themedButton(frame, 80, 20)
@@ -1107,6 +1835,8 @@ function GMF.UI.init()
   els.shareBtn:SetText(GMF.L.SHARE_LIST_BTN)
   els.shareBtn:SetScript("OnClick", function() GMF.UI.shareNemeses(10) end)
   els.shareBtn:Hide()
+
+  buildSettingsUI()
 
   els.detail = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   els.detail:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 22)

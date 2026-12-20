@@ -4,7 +4,7 @@
 -- so every field here lands verbatim in WTF\...\SavedVariables.
 GMF.Schema = {}
 
-GMF.Schema.VERSION = 3        -- bump when the DB shape changes; migrate() adapts old DBs
+GMF.Schema.VERSION = 4        -- bump when the DB shape changes; migrate() adapts old DBs
 GMF.Schema.MAX_EVENTS = 5000  -- event log cap (oldest dropped first)
 GMF.Schema.MAX_PLAYERS = 2000 -- players-map cap (LRU-pruned by lastSeen in Store.prune)
 GMF.Schema.MAX_CACHE = 500    -- enemy-cache cap (identity snapshots per name)
@@ -22,6 +22,7 @@ GMF.Schema.SETTING_DEFAULTS = {
   debugAll = true,          -- capture-all: record every hooked chat line (debug buffer)
   themeAccent = "ff2010",   -- accent/border color RRGGBB (blood-red default)
   themeBgAlpha = 0.94,      -- window background opacity 0.0-1.0
+  themePreset = "auto",     -- auto matches the accent to a complete preset; custom uses derived colors
 }
 
 -- one recorded kill/death. `type` is "kill" (name = victim) or "death"
@@ -66,6 +67,7 @@ function GMF.Schema.newCharDB()
       debugAll = GMF.Schema.SETTING_DEFAULTS.debugAll,
       themeAccent = GMF.Schema.SETTING_DEFAULTS.themeAccent,
       themeBgAlpha = GMF.Schema.SETTING_DEFAULTS.themeBgAlpha,
+      themePreset = GMF.Schema.SETTING_DEFAULTS.themePreset,
     },
   }
 end
