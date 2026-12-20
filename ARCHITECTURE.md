@@ -147,7 +147,7 @@ The repo started empty, so this analysis was run on the design and then verified
 ### Prioritized action list
 
 1. Keep the three machines explicit as the code grows — any new state goes through `GMF.UI.set` / a recorder step / `Schema.migrate`, never through scattered flags. (impact: high, risk: none — convention)
-2. Phase 3: the minimap button and compartment callback are done (`Core/Launcher.lua`); both toggle via `GMF.UI.set({ visible = ... })` so the frame state stays single-sourced. Remaining: frFR locale, perf pass, smoke checklist.
+2. Phase 3 done: the minimap button and compartment callback are done (`Core/Launcher.lua`); both toggle via `GMF.UI.set({ visible = ... })` so the frame state stays single-sourced. frFR locale done, perf pass done (dedupe index + UI debounce), smoke checklist remains.
 3. Phase 4 done: the `v*`-tag release workflow is the single packaging path — it builds the zip, publishes the GitHub release, then uploads the same zip to CurseForge (`CURSEFORGE_API_TOKEN` secret + `CURSEFORGE_PROJECT_ID` variable, game version 17053 = WoW Forever 1.60.1); CI stays removed, `npm run validate` guards toc/XML locally.
 
 ## Performance notes
@@ -155,3 +155,5 @@ The repo started empty, so this analysis was run on the design and then verified
 - The `UNIT_HEALTH` handler does O(1) work per event and only touches state on a dead/alive transition.
 - Event log capped at 5000 entries; players map capped at 2000 (LRU); enemy cache capped at 500 with 1 h TTL.
 - UI renders at most 20 pooled rows per list tab (no per-refresh `CreateFrame`).
+- Dedupe check is O(1) via a hash index (`dedupeIndex`) mapping `(type|name)` to the most recent timestamp — rebuilt on init/prune/reset, updated on every insert.
+- UI refresh is debounced (0.3s after the last event) to avoid frame rate dips during fast PvP.

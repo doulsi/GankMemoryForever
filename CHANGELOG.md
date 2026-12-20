@@ -1,5 +1,26 @@
 # Changelog
 
+## [Unreleased]
+
+### Added — nemesis alerts suppressed in BG/arena by default
+- Mass PvP in battlegrounds/arenas no longer spams nemesis raid-warning alerts. A new `suppressInInstances` setting (default **on**) disables nemesis alerts when `IsInInstance()` returns `pvp` or `arena`. Toggle via the Options -> AddOns checkbox or `/gmf suppress on|off`
+
+### Fixed — killer attribution in multi-ganks prefers the finisher
+- `resolveDeathAttackers` now checks whether the chat-parsed last attacker is also targeting you at the death moment. If the chat attacker is **not** among the targeting players but other hostiles are, the last targeting player is recorded as the killer instead — in a gank the last chat attacker is often a healer or chip-damage dealer, not the finisher. If the chat attacker IS also targeting you, they still win (backward compatible). Tests updated in `tests/test_recap.lua`
+
+### Added — theme customization
+- New `themeAccent` (RRGGBB hex color) and `themeBgAlpha` (0.0-1.0 opacity) settings. Configure via Options -> AddOns (text inputs) or `/gmf theme accent <RRGGBB>` / `/gmf theme alpha <0.0-1.0>`. Blood-red is the default
+
+### Added — French (frFR) locale
+- `Locales/frFR.lua` overrides `GMF.L` strings when the client locale is `frFR`. Loaded after `enUS.lua` in the XML manifest
+
+### Changed — all settings in Options -> AddOns
+- Nemesis BG suppression checkbox, theme accent color input, and theme background opacity input added to the Options -> AddOns panel. No slash commands needed for configuration
+
+### Performance — O(1) dedupe index + debounced UI refresh
+- `Store` now maintains a hash index (`dedupeIndex`) mapping `(type|name)` to the most recent event timestamp, making duplicate detection O(1) instead of scanning the last 20 events linearly. Rebuilt on init/prune/reset, updated on every insert
+- UI refresh is debounced: rapid successive events trigger a single `GMF.UI.refresh()` 0.3s after the last event instead of one per event, preventing frame rate dips during fast PvP
+
 ## [0.2.26]
 
 ### Fixed — the Debug tab can no longer render empty when you are trying to report an error
