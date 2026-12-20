@@ -36,6 +36,7 @@ local tests = {
   "tests/test_nemesis_share.lua",
   "tests/test_theme.lua",
   "tests/test_ui_settings.lua",
+  "tests/test_ui_modern.lua",
 }
 
 for _, t in ipairs(tests) do dofile(t) end

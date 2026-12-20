@@ -29,6 +29,9 @@ local THEME = {
   head     = { 1.00, 0.35, 0.25 },
   kill     = { 0.30, 0.95, 0.35 },
   death    = { 0.95, 0.25, 0.18 },
+  surface  = { 0.14, 0.02, 0.03, 1.0 },
+  surfaceAlt = { 0.20, 0.03, 0.04, 1.0 },
+  line     = { 0.85, 0.12, 0.08, 0.35 },
 }
 
 local THEME_PRESET_ORDER = { "bloodred", "ocean", "forest", "violet", "gold" }
@@ -84,11 +87,18 @@ local function copyThemeColor(color, alpha)
   return { color[1], color[2], color[3], alpha or color[4] or 1.0 }
 end
 
+local function deriveSurfaceColors()
+  THEME.surface = copyThemeColor(THEME.buttonBg)
+  THEME.surfaceAlt = copyThemeColor(THEME.titleBg)
+  THEME.line = copyThemeColor(THEME.border, 0.35)
+end
+
 local function applyThemePreset(preset, alpha)
   THEME.bg = copyThemeColor(preset.bg, alpha)
   for _, key in ipairs(THEME_COLOR_KEYS) do
     THEME[key] = copyThemeColor(preset[key])
   end
+  deriveSurfaceColors()
 end
 
 local function presetForAccent(hex)
@@ -145,13 +155,16 @@ function GMF.UI.refreshTheme()
   THEME.head     = { accent[1], 0.35 * accent[2] + 0.25, 0.25 * accent[3] }
   THEME.kill     = { 0.30, 0.95, 0.35 }
   THEME.death    = { 0.95, 0.25, 0.18 }
+  deriveSurfaceColors()
 end
 
-local MIN_W, MIN_H = 460, 320
-local MAX_W, MAX_H = 1100, 900
-local FRAME_W, FRAME_H = 620, 480
-local TITLE_H = 28
-local ROW_H, MAX_ROWS, MAX_COLS = 18, 20, 8
+local MIN_W, MIN_H = 700, 460
+local MAX_W, MAX_H = 1400, 1000
+local FRAME_W, FRAME_H = 920, 640
+local TITLE_H = 36
+local CONTENT_Y = TITLE_H + 104
+local FILTER_Y = TITLE_H + 38
+local ROW_H, MAX_ROWS, MAX_COLS = 24, 18, 8
 
 local frame, titleBar, scrollFrame, scrollChild, popup, factionIconTex, settingsPane, settingsChild, settingsNav, quickSettings
 local tabButtons = {}
@@ -168,6 +181,9 @@ local quickOpacityUpdating = false
 local settingsButtons, settingsButtonsByKey = {}, {}
 local settingsLabels = {}
 local settingsGroupWidgets = { general = {}, theme = {} }
+local uiLabels, uiPanels, filterWidgets = {}, {}, {}
+local columnWidths
+local selectedEntry = nil
 local scrollOffset, lastTotal, lastTab = 0, 0, nil
 local popupKey = nil
 
@@ -543,6 +559,7 @@ end
 
 function GMF.UI.showDetail(e)
   if not els.detail or not e then return end
+  selectedEntry = e
   if e.type then
     els.detail:SetText(string.format(GMF.L.EVENT, e.type, eventDisplayName(e) or "?", e.class or GMF.L.UNKNOWN, e.level or "?", e.zone or "?", e.subzone or "", e.context))
   else
@@ -680,17 +697,21 @@ end
 -------------------------------------------------------------------------------
 
 local function layoutHeaders(cols)
-  local x = 14
+  local widths = columnWidths(cols)
+  local x = 6
   for i = 1, MAX_COLS do
     local b = headerButtons[i]
     if i <= #cols then
       local col = cols[i]
       b:Show()
-      b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(TITLE_H + 58))
-      b:SetWidth(col[3])
-      b.label:SetText(col[2])
+      b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(CONTENT_Y - 26))
+      b:SetWidth(widths[i])
+      b.colWidth = widths[i]
       b.colKey = col[1]
-      x = x + col[3] + 4
+      local s = GMF.UI.state
+      local marker = s.sortCol == col[1] and (s.sortAsc and " ^" or " v") or ""
+      b.label:SetText(col[2] .. marker)
+      x = x + widths[i] + 4
     else
       b:Hide()
     end
@@ -698,13 +719,14 @@ local function layoutHeaders(cols)
 end
 
 local function fillRow(row, cols, e, tab)
-  local x = 4
+  local x = 6
   for i, col in ipairs(cols) do
     local fs = row.texts[i]
-    fs:SetPoint("TOPLEFT", row, "TOPLEFT", x, -3)
-    fs:SetWidth(col[3])
+    local width = row.colWidths and row.colWidths[i] or col[3]
+    fs:SetPoint("TOPLEFT", row, "TOPLEFT", x, -5)
+    fs:SetWidth(width)
     fs:SetText(GMF.UI.cellDisplay(e, col[1], tab))
-    x = x + col[3] + 4
+    x = x + width + 4
   end
   for i = #cols + 1, MAX_COLS do row.texts[i]:SetText("") end
 end
@@ -712,6 +734,7 @@ end
 -- paint a list tab: headers + the pooled rows for the current scroll offset
 local function renderList(tab)
   local cols = COLUMNS[tab]
+  local widths = columnWidths(cols)
   layoutHeaders(cols)
   local data = GMF.UI.collect(tab)
   local total = #data
@@ -728,10 +751,22 @@ local function renderList(tab)
     if idx <= total then
       row:Show()
       row.entry = data[idx]
+      row.colWidths = widths
+      if row.themeBg then
+        row.themeBg:SetColorTexture(unpack(idx % 2 == 0 and THEME.surfaceAlt or THEME.surface))
+      end
       fillRow(row, cols, data[idx], tab)
     else
       row:Hide()
       row.entry = nil
+    end
+  end
+  if els.listEmpty then
+    if total == 0 then
+      els.listEmpty:SetText(GMF.L.NO_MATCHES or GMF.L.EMPTY)
+      els.listEmpty:Show()
+    else
+      els.listEmpty:Hide()
     end
   end
   els.footer:SetText(string.format(GMF.L.SHOWING, shown, total))
@@ -769,6 +804,8 @@ local PANES = {
       for i = 1, OV_CARDS do
         els["ovCardL" .. i]:SetText(cards[i].label)
         els["ovCardV" .. i]:SetText(GMF.UI.colorTag(cards[i].color) .. cards[i].value .. "|r")
+        local bg = els["ovCardBg" .. i]
+        if bg and bg.themeAccent then bg.themeAccent:SetColorTexture(unpack(cards[i].color)) end
       end
       els.overview:SetText(GMF.UI.overviewText())
     end,
@@ -824,6 +861,93 @@ local function layoutPresetCards()
       index = index + 1
     end
   end
+end
+
+local function layoutFilters()
+  if not frame then return end
+  local function place(widget, ...)
+    if not widget then return end
+    if widget.ClearAllPoints then widget:ClearAllPoints() end
+    widget:SetPoint(...)
+  end
+  local function track(widget)
+    for _, existing in ipairs(filterWidgets) do if existing == widget then return end end
+    filterWidgets[#filterWidgets + 1] = widget
+  end
+  local w = frame:GetWidth()
+  if GMF.isSecret(w) or type(w) ~= "number" or w <= 0 then w = FRAME_W end
+  if els.filterPanel then
+    els.filterPanel:ClearAllPoints()
+    els.filterPanel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -FILTER_Y)
+    els.filterPanel:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -FILTER_Y)
+    els.filterPanel:SetHeight(28)
+  end
+  local available = math.max(420, w - 184)
+  local searchW = math.max(110, math.min(180, math.floor(available * 0.25)))
+  local dropW = math.max(90, math.min(140, math.floor((available - searchW - 24) / 3)))
+  local x = 24
+  if GMF.UI._search then
+    place(GMF.UI._search, "TOPLEFT", frame, "TOPLEFT", x, -(FILTER_Y + 5))
+    GMF.UI._search:SetSize(searchW, 22)
+    track(GMF.UI._search)
+    x = x + searchW + 12
+  end
+  for _, key in ipairs({ "factions", "classes", "contexts" }) do
+    local d = dropdowns[key]
+    if d then
+      place(d.btn, "TOPLEFT", frame, "TOPLEFT", x, -(FILTER_Y + 5))
+      d.btn:SetSize(dropW, 22)
+      track(d.btn)
+      x = x + dropW + 12
+    end
+  end
+  for _, b in ipairs({ els.exportSaveBtn, els.debugSaveBtn, els.shareBtn }) do
+    if b then
+      place(b, "TOPRIGHT", frame, "TOPRIGHT", -14, -(FILTER_Y + 5))
+      b:SetHeight(22)
+    end
+  end
+  if els.debugCopyBtn then els.debugCopyBtn:SetHeight(22) end
+end
+
+local function layoutOverviewCards()
+  if not frame then return end
+  local w = frame:GetWidth()
+  if GMF.isSecret(w) or type(w) ~= "number" or w <= 0 then w = FRAME_W end
+  local gap = 12
+  local cardW = math.max(120, math.floor((w - 32 - (OV_CARDS - 1) * gap) / OV_CARDS))
+  for i = 1, OV_CARDS do
+    local bg = els["ovCardBg" .. i]
+    if bg then
+      bg:ClearAllPoints()
+      bg:SetPoint("TOPLEFT", frame, "TOPLEFT", 16 + (i - 1) * (cardW + gap), -(CONTENT_Y + 12))
+      bg:SetSize(cardW, 76)
+      local lab = els["ovCardL" .. i]
+      if lab then
+        if lab.ClearAllPoints then lab:ClearAllPoints() end
+        lab:SetPoint("TOPLEFT", bg, "TOPLEFT", 12, -10)
+      end
+      local val = els["ovCardV" .. i]
+      if val then
+        if val.ClearAllPoints then val:ClearAllPoints() end
+        val:SetPoint("TOPLEFT", bg, "TOPLEFT", 12, -34)
+      end
+    end
+  end
+end
+
+columnWidths = function(cols)
+  local total = 0
+  for _, col in ipairs(cols) do total = total + col[3] end
+  local available = 320
+  if scrollChild then
+    local w = scrollChild:GetWidth()
+    if not GMF.isSecret(w) and type(w) == "number" and w > 0 then available = w - 12 end
+  end
+  local scale = math.max(1, available / math.max(1, total))
+  local widths = {}
+  for i, col in ipairs(cols) do widths[i] = math.floor(col[3] * scale) end
+  return widths
 end
 
 function GMF.UI.refreshSettings()
@@ -929,6 +1053,7 @@ GMF.UI._settingStatus = function(key)
   return settingsStatus[key]
 end
 
+function GMF.UI.getTheme() return THEME end
 GMF.UI._theme = function() return THEME end
 
 local function paintButton(b)
@@ -967,13 +1092,23 @@ local function paintTheme()
     quickSettings:SetBackdropColor(unpack(THEME.bg))
     quickSettings:SetBackdropBorderColor(unpack(THEME.border))
   end
-  for _, b in pairs(tabButtons) do paintButton(b) end
+  if settingsPane then
+    settingsPane:SetBackdropColor(unpack(THEME.bg))
+    settingsPane:SetBackdropBorderColor(unpack(THEME.border))
+  end
+  for _, b in pairs(tabButtons) do
+    paintButton(b)
+    if b.themeAccentBar then b.themeAccentBar:SetColorTexture(unpack(THEME.accent)) end
+  end
   for _, d in pairs(dropdowns) do paintButton(d.btn) end
   for _, b in ipairs(headerButtons) do
+    if b.themeBg then b.themeBg:SetColorTexture(unpack(THEME.surfaceAlt or THEME.buttonBg)) end
     if b.themeHighlight then b.themeHighlight:SetColorTexture(unpack(THEME.accent)) end
     paintText(b.label, THEME.head)
   end
   for _, row in ipairs(rows) do
+    if row.themeBg then row.themeBg:SetColorTexture(unpack(THEME.surface)) end
+    if row.themeLine then row.themeLine:SetColorTexture(unpack(THEME.line)) end
     if row.themeHighlight then row.themeHighlight:SetColorTexture(unpack(THEME.accent)) end
     for _, fs in ipairs(row.texts or {}) do paintText(fs, THEME.text) end
   end
@@ -992,6 +1127,17 @@ local function paintTheme()
       paintText(label, color)
     end
   end
+  for _, p in pairs(uiPanels) do
+    p:SetBackdropColor(unpack(THEME.surface or THEME.buttonBg))
+    p:SetBackdropBorderColor(unpack(THEME.line or THEME.border))
+  end
+  for _, label in ipairs(uiLabels) do
+    local color = label.themeRole == "dim" and THEME.dim
+      or label.themeRole == "head" and THEME.head or THEME.text
+    paintText(label, color)
+  end
+  paintText(titleBar and titleBar.themeSubtitle, THEME.dim)
+  paintText(els.footerRight, THEME.dim)
   paintText(els.overview, THEME.text)
   paintText(els.detail, THEME.text)
   paintText(els.footer, THEME.dim)
@@ -1002,6 +1148,7 @@ local function paintTheme()
     paintText(els["ovCardL" .. i], THEME.dim)
     paintText(els["ovCardV" .. i], THEME.text)
   end
+  if GMF.Options and GMF.Options.refreshTheme then GMF.Options.refreshTheme() end
 end
 
 -- repaint the whole window for the current tab: tab highlight + dropdown
@@ -1009,13 +1156,16 @@ end
 -- the current pane's widgets + content
 function GMF.UI.refresh()
   if not frame then return end
+  local w = frame:GetWidth()
+  if GMF.isSecret(w) or type(w) ~= "number" or w <= 0 then w = FRAME_W end
   if settingsChild then
-    local w = frame:GetWidth()
-    if GMF.isSecret(w) or type(w) ~= "number" or w <= 0 then w = FRAME_W end
     settingsChild:SetWidth(math.max(240, w - 200))
     layoutSettingsSliders()
     layoutPresetCards()
   end
+  if scrollChild then scrollChild:SetWidth(math.max(320, w - 64)) end
+  layoutFilters()
+  layoutOverviewCards()
   paintTheme()
   local s = GMF.UI.state
   if quickSettings and (s.tab ~= "settings" or not s.visible) then quickSettings:Hide() end
@@ -1032,26 +1182,47 @@ function GMF.UI.refresh()
     end
   end
   for id, b in pairs(tabButtons) do
-    if id == s.tab then b:LockHighlight() else b:UnlockHighlight() end
+    if id == s.tab then
+      b:LockHighlight()
+      if b.themeAccentBar then b.themeAccentBar:Show() end
+    else
+      b:UnlockHighlight()
+      if b.themeAccentBar then b.themeAccentBar:Hide() end
+    end
   end
   for key, d in pairs(dropdowns) do
     d.btn:SetText(d.label .. ": " .. summaryFor(key))
   end
-  if els.detail then els.detail:SetText("") end
+  local pane = PANES[s.tab]
+  local isList = pane == nil
+  if els.detail then
+    if isList and selectedEntry then
+      GMF.UI.showDetail(selectedEntry)
+    elseif isList then
+      els.detail:SetText(GMF.L.SELECT_ROW or "Select a row to inspect it.")
+    else
+      els.detail:SetText("")
+    end
+  end
   for _, k in ipairs(PANE_ELS) do els[k]:Hide() end
   for i = 1, MAX_COLS do headerButtons[i]:Hide() end
   scrollFrame:Hide()
-  local pane = PANES[s.tab]
   if pane then
     for _, k in ipairs(pane.show) do els[k]:Show() end
     if pane.render then pane.render() end
   else
+    if els.filterPanel then els.filterPanel:Show() end
+    for _, widget in ipairs(filterWidgets) do widget:Show() end
+    if els.listPanel then els.listPanel:Show() end
+    if els.detailPanel then els.detailPanel:Show() end
+    if els.detail then els.detail:Show() end
     -- list pane: the "Share nemeses" button lives on the Players tab
-    -- (top-right of the filter row, where the Export/Debug tabs put their
-    -- "Save to file")
     if s.tab == "players" then els.shareBtn:Show() end
     scrollFrame:Show()
     renderList(s.tab)
+  end
+  if not isList then
+    for _, widget in ipairs(filterWidgets) do widget:Hide() end
   end
 end
 
@@ -1171,6 +1342,33 @@ local function themedBackdrop()
 end
 
 -- plain themed button (tabs, filter dropdowns): dark metal fill + red hover
+local function makePanel(parent, key)
+  local p = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+  p:SetBackdrop(themedBackdrop())
+  p:SetBackdropColor(unpack(THEME.surface or THEME.buttonBg))
+  p:SetBackdropBorderColor(unpack(THEME.line or THEME.border))
+  p:SetFrameLevel(1)
+  if p.Lower then p:Lower() end
+  if key then
+    els[key] = p
+    uiPanels[key] = p
+  end
+  return p
+end
+
+local function uiLabel(parent, text, x, y, role, font)
+  local label = parent:CreateFontString(nil, "OVERLAY", font or "GameFontNormalSmall")
+  label:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+  label:SetText(text)
+  label:SetJustifyH("LEFT")
+  label.themeRole = role or "text"
+  local color = role == "dim" and THEME.dim or role == "head" and THEME.head or THEME.text
+  label:SetTextColor(unpack(color))
+  uiLabels[#uiLabels + 1] = label
+  label:Show()
+  return label
+end
+
 local function themedButton(parent, w, h)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(w, h)
@@ -1367,8 +1565,8 @@ local function validateAlpha(text)
 end
 
 local function buildSettingsUI()
-  settingsPane = CreateFrame("Frame", nil, frame)
-  settingsPane:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(TITLE_H + 86))
+  settingsPane = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+  settingsPane:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -CONTENT_Y)
   settingsPane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 44)
   els.settingsPane = settingsPane
 
@@ -1577,6 +1775,163 @@ local function buildSettingsUI()
   settingsPane:Hide()
 end
 
+local function buildModernShell()
+  local function repoint(widget, ...)
+    if not widget then return end
+    if widget.ClearAllPoints then widget:ClearAllPoints() end
+    widget:SetPoint(...)
+  end
+  local function registerPane(key)
+    PANE_ELS[#PANE_ELS + 1] = key
+  end
+  local function showInPane(name, key)
+    PANES[name].show[#PANES[name].show + 1] = key
+  end
+
+  -- title bar subtitle and active-tab indicators
+  local subtitle = uiLabel(titleBar, (GMF.L.UI_SUBTITLE or "PvP kill / death tracker") .. "  |  v" .. GMF.VERSION, 0, 0, "dim")
+  repoint(subtitle, "TOPRIGHT", titleBar, "TOPRIGHT", -36, -10)
+  subtitle:SetJustifyH("RIGHT")
+  titleBar.themeSubtitle = subtitle
+  for _, id in ipairs(GMF.UI.TABS) do
+    local b = tabButtons[id]
+    if b then
+      els["tab_" .. id] = b
+      b:SetHeight(26)
+      local bar = b:CreateTexture(nil, "ARTWORK")
+      bar:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 6, 2)
+      bar:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -6, 2)
+      bar:SetHeight(2)
+      bar:SetColorTexture(unpack(THEME.accent))
+      bar:Hide()
+      b.themeAccentBar = bar
+    end
+  end
+
+  -- contextual filter surface; filters are shown only on data tabs
+  local filterPanel = makePanel(frame, "filterPanel")
+  registerPane("filterPanel")
+  layoutFilters()
+
+  -- list surface and empty state
+  local listPanel = makePanel(frame, "listPanel")
+  listPanel:ClearAllPoints()
+  listPanel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -CONTENT_Y)
+  listPanel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -36, 80)
+  registerPane("listPanel")
+  scrollFrame:ClearAllPoints()
+  scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -CONTENT_Y)
+  scrollFrame:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -36, 80)
+  scrollFrame:SetFrameLevel(2)
+  els.listEmpty = uiLabel(listPanel, GMF.L.EMPTY or "No records", 20, 60, "dim", "GameFontNormal")
+  repoint(els.listEmpty, "CENTER", listPanel, "CENTER", 0, 0)
+  els.listEmpty:SetJustifyH("CENTER")
+  els.listEmpty:Hide()
+  registerPane("listEmpty")
+
+  -- selection detail card and footer
+  local detailPanel = makePanel(frame, "detailPanel")
+  detailPanel:ClearAllPoints()
+  detailPanel:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 32)
+  detailPanel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -36, 32)
+  detailPanel:SetHeight(38)
+  registerPane("detailPanel")
+  repoint(els.detail, "BOTTOMLEFT", frame, "BOTTOMLEFT", 24, 40)
+  els.detail:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -48, 40)
+  registerPane("detail")
+  local footerPanel = makePanel(frame, "footerPanel")
+  footerPanel:ClearAllPoints()
+  footerPanel:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 6)
+  footerPanel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 6)
+  footerPanel:SetHeight(20)
+  footerPanel:Show()
+  repoint(els.footer, "BOTTOMLEFT", frame, "BOTTOMLEFT", 24, 12)
+  els.footerRight = uiLabel(frame, "v" .. GMF.VERSION, 0, 0, "dim")
+  repoint(els.footerRight, "BOTTOMRIGHT", frame, "BOTTOMRIGHT", -24, 12)
+
+  -- overview dashboard cards and body surface
+  local overviewPanel = makePanel(frame, "overviewPanel")
+  overviewPanel:ClearAllPoints()
+  overviewPanel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -CONTENT_Y)
+  overviewPanel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 44)
+  registerPane("overviewPanel")
+  showInPane("overview", "overviewPanel")
+  for i = 1, OV_CARDS do
+    local bg = makePanel(frame, "ovCardBg" .. i)
+    local stripe = bg:CreateTexture(nil, "ARTWORK")
+    stripe:SetPoint("TOPLEFT", bg, "TOPLEFT", 0, 0)
+    stripe:SetPoint("TOPRIGHT", bg, "TOPRIGHT", 0, 0)
+    stripe:SetHeight(3)
+    stripe:SetColorTexture(unpack(THEME.accent))
+    bg.themeAccent = stripe
+    registerPane("ovCardBg" .. i)
+    showInPane("overview", "ovCardBg" .. i)
+  end
+  layoutOverviewCards()
+  repoint(els.overview, "TOPLEFT", overviewPanel, "TOPLEFT", 16, -104)
+  els.overview:SetPoint("TOPRIGHT", overviewPanel, "TOPRIGHT", -16, -104)
+
+  -- export and debug work surfaces
+  local exportPanel = makePanel(frame, "exportPanel")
+  exportPanel:ClearAllPoints()
+  exportPanel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -CONTENT_Y)
+  exportPanel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 44)
+  registerPane("exportPanel")
+  showInPane("export", "exportPanel")
+  els.exportTitle = uiLabel(exportPanel, GMF.L.TAB_EXPORT or "Export", 12, -12, "head", "GameFontNormalLarge")
+  registerPane("exportTitle")
+  showInPane("export", "exportTitle")
+  repoint(els.exportHint, "TOPLEFT", exportPanel, "TOPLEFT", 12, -38)
+  repoint(els.exportStatus, "TOPRIGHT", exportPanel, "TOPRIGHT", -12, -38)
+  els.exportBox:ClearAllPoints()
+  els.exportBox:SetPoint("TOPLEFT", exportPanel, "TOPLEFT", 12, -66)
+  els.exportBox:SetPoint("BOTTOMRIGHT", exportPanel, "BOTTOMRIGHT", -12, -12)
+
+  local debugPanel = makePanel(frame, "debugPanel")
+  debugPanel:ClearAllPoints()
+  debugPanel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -CONTENT_Y)
+  debugPanel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 44)
+  registerPane("debugPanel")
+  showInPane("debug", "debugPanel")
+  els.debugTitle = uiLabel(debugPanel, GMF.L.TAB_DEBUG or "Debug", 12, -12, "head", "GameFontNormalLarge")
+  registerPane("debugTitle")
+  showInPane("debug", "debugTitle")
+  repoint(els.debugHint, "TOPLEFT", debugPanel, "TOPLEFT", 12, -38)
+  els.debugBox:ClearAllPoints()
+  els.debugBox:SetPoint("TOPLEFT", debugPanel, "TOPLEFT", 12, -66)
+  els.debugBox:SetPoint("BOTTOMRIGHT", debugPanel, "BOTTOMRIGHT", -12, -12)
+
+  -- settings uses the same surface language while retaining its sidebar
+  settingsPane:SetBackdrop(themedBackdrop())
+  settingsPane:SetBackdropColor(unpack(THEME.bg))
+  settingsPane:SetBackdropBorderColor(unpack(THEME.border))
+  settingsPane:ClearAllPoints()
+  settingsPane:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -CONTENT_Y)
+  settingsPane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 44)
+
+  -- row and header surfaces are shared by every data tab
+  for _, row in ipairs(rows) do
+    local bg = row:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(row)
+    bg:SetColorTexture(unpack(THEME.surface))
+    row.themeBg = bg
+    local line = row:CreateTexture(nil, "BORDER")
+    line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+    line:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+    line:SetHeight(1)
+    line:SetColorTexture(unpack(THEME.line))
+    row.themeLine = line
+  end
+  for _, b in ipairs(headerButtons) do
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(b)
+    bg:SetColorTexture(unpack(THEME.surfaceAlt))
+    b.themeBg = bg
+    b:SetHeight(22)
+    b:SetFrameLevel(3)
+  end
+end
+
 local function makeRow(i)
   local row = CreateFrame("Button", nil, scrollChild)
   row:SetWidth(FRAME_W - 60)
@@ -1626,8 +1981,9 @@ local function layoutTabs()
   local tabW = (w - 24) / #GMF.UI.TABS
   for i, id in ipairs(GMF.UI.TABS) do
     local b = tabButtons[id]
-    b:SetPoint("TOPLEFT", frame, "TOPLEFT", 12 + (i - 1) * tabW, -(TITLE_H + 6))
-    b:SetWidth(tabW - 4)
+    b:SetPoint("TOPLEFT", frame, "TOPLEFT", 12 + (i - 1) * tabW, -(TITLE_H + 8))
+    b:SetHeight(26)
+    b:SetWidth(tabW - 6)
   end
 end
 
@@ -1883,5 +2239,6 @@ function GMF.UI.init()
   popup.rows = {}
   popup:Hide()
 
+  buildModernShell()
   GMF.UI.refresh()
 end
